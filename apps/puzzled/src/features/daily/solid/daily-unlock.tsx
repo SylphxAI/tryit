@@ -2,6 +2,7 @@
 import { Lock } from 'lucide-solid'
 import { createEffect, createResource, createSignal, For, onCleanup, onMount, Show } from 'solid-js'
 import { trackBehavioralEvent } from '@/features/analytics/lib/behavioral-events'
+import { observePricingOrPaywall } from '@/features/analytics/solid/pricing-offer-visit'
 import type { GamePageData } from '@/features/catalog/solid/game-data'
 import { playButton } from '@/features/catalog/solid/game-landing'
 import { PassOfferCard } from '@/features/plus/solid/pass-offer-card'
@@ -116,12 +117,14 @@ export function DailyUnlock(props: {
 			</a>
 		</div>
 	)
+	let heading!: HTMLHeadingElement
+	onMount(() => observePricingOrPaywall(heading, trigger))
 	return (
 		<div
 			data-unlock-panel={archive ? 'archive' : 'picks'}
 			class="play-entry editorial-surface mx-auto w-full max-w-lg space-y-4 rounded-3xl p-4 sm:p-6"
 		>
-			<h2 class="flex items-center gap-2 font-display text-xl font-bold">
+			<h2 ref={heading} class="flex items-center gap-2 font-display text-xl font-bold">
 				<Lock size={20} class="shrink-0" aria-hidden="true" />
 				{archive ? t('plus.unlock.archiveTitle') : t('plus.name')}
 			</h2>

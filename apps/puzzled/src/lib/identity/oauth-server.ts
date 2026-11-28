@@ -13,6 +13,7 @@ import { isAcceptedPrivacyVersion } from './policy-consent'
 import { requestUserAgent, resolveUser } from './request-identity'
 import { LEGACY_SESSION_COOKIE, SESSION_COOKIE } from './session-cookie'
 import { expiredSessionCookie } from './session-response'
+import { markSignalSignUp } from './signal-sign-up'
 import { recordSignupAttribution } from './signup-attribution'
 
 const TRYIT_AUTH_PORTAL = 'https://auth.tryit.fun'
@@ -34,7 +35,7 @@ export async function handleOAuth(request: Request): Promise<Response> {
 	const instanceId = authIdValue(config?.instanceId)
 	if (!config || !instanceId) return unavailable()
 	try {
-		let newAccount = false
+		let signup: { token: string; userId: string } | undefined
 		const handle = createSylphxAuthHandler({
 			origin: oauthOrigin(),
 			trustSylphxEdge: true,
@@ -89,7 +90,7 @@ export async function handleOAuth(request: Request): Promise<Response> {
 						await recordSignupAttribution(session.token, browser.headers, userAgent)
 					const age = expires - Math.ceil(Date.now() / 1000)
 					if (age < 1) return undefined
-					newAccount = session.isNewUser
+					if (session.isNewUser === true) signup = { token: session.token, userId: user.id }
 					return [[SESSION_COOKIE, session.token, age]]
 				},
 				// The public handler only mounts config/start/callback. Settings still
@@ -102,7 +103,10 @@ export async function handleOAuth(request: Request): Promise<Response> {
 		const response = await handle(request)
 		if (response.headers.getSetCookie().some((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`))) {
 			response.headers.append('set-cookie', expiredSessionCookie(LEGACY_SESSION_COOKIE, true))
-			if (newAccount) response.headers.append('set-cookie', signUpCookieHeader('oauth'))
+			if (signup) {
+				response.headers.append('set-cookie', signUpCookieHeader('oauth'))
+				markSignalSignUp(response, signup.token, signup.userId, 'oauth')
+			}
 		}
 		return response
 	} catch {

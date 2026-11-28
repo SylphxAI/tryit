@@ -82,7 +82,7 @@ analytics batcher are deleted.
 ## Consented Signal stream
 
 Signal uses the environment's `SYLPHX_PUBLISHABLE_KEY` with `analytics:ingest`
-on `SYLPHX_API_URL` (default `https://api.sylphx.com`). Both senders use
+on `SYLPHX_API_URL` (default `https://api.sylphx.com`). Web and API senders use
 `POST /v1/analytics/events:batch`, a fresh request with `X-Sylphx-Key`, and
 an explicit granted consent snapshot. GPC is enforced locally, not forwarded.
 
@@ -97,15 +97,15 @@ session, without player identifiers. Delivery is best effort with a 10 s timeout
 missing scopes, failed requests and exhausted capacity do not delay checkout.
 The existing settled-conversion outbox is unchanged.
 
-Browser funnel stages for ad optimisation use the same gate as page views
-(`features/analytics/lib/signal-stages.ts`):
+Browser stages use the same consent gate as page views. The API owns `begin_checkout`:
 
 | Stage | Sent when | Properties (allowlisted) |
 | --- | --- | --- |
 | `game_start` | a playable daily or archive board is first shown | `game_slug`, `mode` |
 | `game_finish` | the api accepted a finish (`valid`, matching status) | `game_slug`, `mode`, `status` |
-| `plus_view` | a Plus offer card mounts, once per surface per page load | `entry_surface` |
-| `checkout_started` | api, after Money creates the checkout (above) | `entry_surface` |
+| `pricing_or_paywall_view` | a price row or lock panel heading is visible, once per surface per page load | `entry_surface` |
+| `begin_checkout` | API, after Money creates the checkout and before returning the redirect URL | `entry_surface` |
+| `sign_up` | Auth confirmed creation and the new verified session was issued | `method` |
 | `purchase` | the return page received the api's Money-settled receipt | `value`, `currency` |
 
 `entry_surface` is the `trustedEntrySurface` enum; anything else is `other`.

@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test'
 import killerGoldens from '../../../crates/puzzled-core/tests/fixtures/generate/killer-sudoku.json'
 import pathGoldens from '../../../crates/puzzled-core/tests/fixtures/generate/number-path.json'
-import { getGameSlugs } from '../src/games/registry'
+import { gameSupportsDifficulty, getGameSlugs } from '../src/games/registry'
+import { gameSlugFromPage } from '../src/lib/game-slug'
 import { nextProductDayStart, productDayKey } from '../src/lib/product-day'
 import {
 	CONSENT_KEY,
@@ -210,7 +211,15 @@ test('generic pricing, archive and unrelated callbacks keep the fresh-guest free
 	}
 	await freeExit.click()
 	await expect(page).toHaveURL(origin.origin + featured)
-	await expect(page.locator('a[data-start-intent]').first()).toBeVisible()
+	// Level pickers render one Play link per level; only the checked level's is visible.
+	const slug = gameSlugFromPage(new URL(page.url()).pathname.slice('/games/'.length))
+	const play = page.getByRole('link', { name: "Play today's puzzle", exact: true })
+	await expect(play).toBeVisible()
+	await expect(play).toHaveAttribute('data-start-intent', slug)
+	await expect(play).toHaveAttribute(
+		'href',
+		`${featured}?${gameSupportsDifficulty(slug) ? 'difficulty=medium&' : ''}start=1#play`,
+	)
 	await expect(page.locator('[data-unlock-panel]')).toHaveCount(0)
 })
 

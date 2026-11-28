@@ -1,7 +1,11 @@
 import { useIsRouting, useLocation } from '@solidjs/router'
 import { createEffect, onCleanup, onMount } from 'solid-js'
 import { subscriptionReturn } from '@/features/settings/solid/subscription-return'
-import { consumeSignUpCookie, type SignUpMethod } from '@/lib/identity/after-sign-up'
+import {
+	consumeSignUpCookie,
+	type SignUpMethod,
+	signUpMethodFrom,
+} from '@/lib/identity/after-sign-up'
 import { CONSENT_KEY } from '@/lib/storage-keys'
 import { syncEntrySurface } from '../lib/checkout-entry-surface'
 import { setCheckoutMeasurementId } from '../lib/checkout-signal'
@@ -13,6 +17,7 @@ import {
 	rememberLanding,
 	type SignalStream,
 	setConsentContext,
+	trackSignalEvent,
 	trackSignalPage,
 } from '../lib/consent'
 import { trackGa4KeyEvent } from '../lib/ga4-key-events'
@@ -128,7 +133,7 @@ export function ConsentRuntime() {
 			try {
 				const response = await fetch('/api/consent-context', {
 					cache: 'no-store',
-					credentials: 'omit',
+					credentials: 'same-origin',
 					redirect: 'error',
 					signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]),
 				})
@@ -176,6 +181,14 @@ export function ConsentRuntime() {
 					optOutMarket: data.optOutMarket === true,
 					stream,
 				})
+				const verifiedMethod = signUpMethodFrom(data.signup?.method)
+				const signupId = data.signup?.id
+				if (verifiedMethod && typeof signupId === 'string' && /^[\w-]{43}$/.test(signupId))
+					trackSignalEvent(
+						'sign_up',
+						{ method: verifiedMethod },
+						{ eventId: `sign_up:${signupId}` },
+					)
 				ready = true
 			} catch {
 				// If the HTTP privacy signal could not be read, leave measurement off.

@@ -136,6 +136,12 @@ pub(crate) async fn create_retained_session(
             attempts::Error::Pending => CheckoutError::AttemptPending,
             _ => CheckoutError::Failed("checkout_unavailable".into()),
         })?;
+    let url = session
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|url| !url.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| CheckoutError::Failed("checkout_unavailable".into()))?;
     if let Some(id) = session["name"]
         .as_str()
         .and_then(|name| name.rsplit('/').next())
@@ -144,12 +150,7 @@ pub(crate) async fn create_retained_session(
         checkout_aliases::remember(Some(pool), processor, id).await;
         money.bind_checkout_attribution(id, &measurement).await;
     }
-    session
-        .get("url")
-        .and_then(Value::as_str)
-        .filter(|url| !url.is_empty())
-        .map(str::to_owned)
-        .ok_or_else(|| CheckoutError::Failed("checkout_unavailable".into()))
+    Ok(url)
 }
 
 #[allow(clippy::too_many_arguments)]

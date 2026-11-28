@@ -13,7 +13,7 @@ use super::checkout_attribution::CheckoutAttribution;
 const INGEST_PATH: &str = "/v1/analytics/events:batch";
 const INGEST_TIMEOUT: Duration = Duration::from_secs(10);
 
-pub(super) fn checkout_started(
+pub(super) fn begin_checkout(
     origin: &str,
     key: Option<&str>,
     session_id: &str,
@@ -87,7 +87,7 @@ fn batch(session_id: &str, measurement: &CheckoutAttribution<'_>) -> Option<Valu
     Some(json!({
         "consent": "granted",
         "events": [{
-            "event_name": "checkout_started",
+            "event_name": "begin_checkout",
             "event_id": format!("{checkout}:started"),
             "distinct_id": checkout,
             "session_id": checkout,

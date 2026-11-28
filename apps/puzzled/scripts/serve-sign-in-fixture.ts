@@ -130,7 +130,7 @@ Bun.serve({
 			return response({
 				session: { token: fixtureToken, expires_at: Math.floor(Date.now() / 1000) + 600 },
 				user: { id: user.principal_id, email_verified: true },
-				is_new_user: mode === 'new',
+				is_new_user: mode === 'inferred' ? undefined : mode === 'new',
 			})
 		}
 		if (
@@ -141,7 +141,12 @@ Bun.serve({
 			if (mode === 'slow-session') await Bun.sleep(1250)
 			return response({
 				principal: user,
-				session: browserSession('this-browser', 'Fixture Chromium'),
+				session: {
+					...browserSession('this-browser', 'Fixture Chromium'),
+					...(mode === 'inferred'
+						? { principal: { ...user, created_at_unix_seconds: 1_773_000_000 } }
+						: {}),
+				},
 			})
 		}
 		if (auth === `Bearer ${fixtureToken}` && path === '/v1/sessions') {

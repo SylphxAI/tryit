@@ -1,6 +1,6 @@
 /**
  * Consented ad-optimization funnel stages on the Signal stream:
- * game_start -> game_finish -> plus_view -> (server) checkout_started -> purchase.
+ * game_start, game_finish, pricing_or_paywall_view, and purchase.
  *
  * Every property is rebuilt from an allowlist, so no free-form text, player,
  * auth or customer identifier, or email can reach the payload. Delivery uses
@@ -54,16 +54,16 @@ export function trackGameFinishStage(
 
 const viewedSurfaces = new Set<string>()
 
-/** One Plus offer view per surface per page load. */
-export function trackPlusViewStage(surface: unknown): boolean {
+/** One pricing or paywall exposure per surface per page load. */
+export function trackPricingOrPaywallView(surface: unknown): boolean {
 	const entry_surface = stageEntrySurface(surface)
 	if (viewedSurfaces.has(entry_surface)) return false
-	const sent = trackSignalEvent('plus_view', { entry_surface })
+	const sent = trackSignalEvent('pricing_or_paywall_view', { entry_surface })
 	if (sent) viewedSurfaces.add(entry_surface)
 	return sent
 }
 
-export function resetPlusViewStages(): void {
+export function resetPricingOrPaywallViews(): void {
 	viewedSurfaces.clear()
 }
 

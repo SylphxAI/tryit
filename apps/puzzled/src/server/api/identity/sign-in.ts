@@ -17,6 +17,7 @@ import { recordPolicyAcceptance } from '@/lib/identity/policy-consent-server'
 import { resolveUser } from '@/lib/identity/request-identity'
 import { issueSession } from '@/lib/identity/session-response'
 import { completeSignIn, userAgentOf } from '@/lib/identity/sign-in'
+import { markSignalSignUp } from '@/lib/identity/signal-sign-up'
 import { isLoopbackHostname } from '@/lib/site-origin'
 import { requestSiteOrigin } from '@/lib/site-origin-request'
 
@@ -69,7 +70,7 @@ async function finish(
 	acceptance: PolicyAcceptance,
 	viaEmail: boolean,
 ) {
-	const { token, newAccount } = await completeSignIn(config, request, ticket)
+	const { token, newAccount, verifiedNewAccount } = await completeSignIn(config, request, ticket)
 	const userAgent = userAgentOf(request)
 	// Continue verifies the inbox and may create an account; it doesn't accept policy fields.
 	// Bind the explicit acceptance to the actual verified session before releasing the cookie.
@@ -79,7 +80,10 @@ async function finish(
 	const response = reply({ signedIn: true, newAccount: viaEmail && newAccount })
 	if (viaEmail && newAccount) response.headers.append('set-cookie', signUpCookieHeader('email'))
 	// In particular, do not replace or expire the existing guest or checkout claim cookie.
-	return issueSession(response, token, env.NODE_ENV === 'production')
+	issueSession(response, token, env.NODE_ENV === 'production')
+	if (viaEmail && verifiedNewAccount && user.emailVerified)
+		markSignalSignUp(response, token, user.id, 'email')
+	return response
 }
 
 export async function POST(request: Request) {

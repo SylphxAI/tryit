@@ -13,7 +13,7 @@ impl Money {
         let Some(payload) = measurement.binding(session_id, self.public_url()) else {
             return;
         };
-        signal::checkout_started(
+        signal::begin_checkout(
             &self.origin,
             self.publishable_key.as_deref(),
             session_id,
