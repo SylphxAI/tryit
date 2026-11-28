@@ -75,6 +75,23 @@ async fn checkout_binds_full_split_or_denied_signal_snapshots_to_events() {
         .unwrap();
         assert_eq!(result.created.url, "https://checkout.example/pay/cs_1");
     }
+    fake.lock().unwrap().reject_checkout = true;
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert("x-puzzled-signal-consent", full.parse().unwrap());
+    assert!(super::super::checkout::create_guest_session(
+        &money,
+        &catalog,
+        "individual_monthly",
+        "en-US",
+        "USD",
+        None,
+        None,
+        consent,
+        super::super::checkout_attribution::CheckoutAttribution::from_headers(&headers),
+        None,
+    )
+    .await
+    .is_err());
     tokio::time::timeout(Duration::from_secs(3), async {
         while fake.lock().unwrap().signals.len() < 2 {
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -87,12 +104,17 @@ async fn checkout_binds_full_split_or_denied_signal_snapshots_to_events() {
     for batch in &fake.signals {
         assert_eq!(batch["consent"], "granted");
         let event = &batch["events"][0];
-        assert_eq!(event["event_name"], "checkout_started");
+        assert_eq!(event["event_name"], "begin_checkout");
         assert_eq!(
             event["properties"],
             json!({"entry_surface": "seo_vs-nyt-games"})
         );
+        assert_eq!(
+            event["event_id"],
+            "checkout:8jKkhsYPutbkNdjIYVnTWul7ndmOATa4UaR107l8jh4:started"
+        );
         assert!(!event.to_string().contains("chk_1"));
+        assert!(!event.to_string().contains("cs_1"));
     }
     assert_eq!(
         fake.signals[0]["events"][0]["event_id"],

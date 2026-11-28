@@ -888,6 +888,7 @@ jobs:
           NODE_ENV: production
           API_INTERNAL_URL: http://127.0.0.1:8788
           SYLPHX_PUBLIC_URL: https://tryit.fun
+          SYLPHX_API_URL: https://signal.example.test
           SOLID_AUTH_FIXTURE_URL: https://127.0.0.1:18875
           SYLPHX_AUTH_URL: https://127.0.0.1:18875
           SYLPHX_AUTH_ORGANIZATION_ID: organization-00000000-0000-4000-8000-000000000123

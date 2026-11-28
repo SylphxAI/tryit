@@ -27,6 +27,7 @@ struct FakeMoney {
     answer: Value,
     checks: Vec<Value>,
     sessions: Vec<Value>,
+    reject_checkout: bool,
     bindings: Vec<Value>,
     signals: Vec<Value>,
     catalog: Value,
@@ -43,10 +44,17 @@ async fn check(State(fake): State<Fake>, Json(body): Json<Value>) -> (StatusCode
     )
 }
 
-async fn session(State(fake): State<Fake>, Json(body): Json<Value>) -> Json<Value> {
-    fake.lock().unwrap().sessions.push(body);
-    Json(
-        json!({"name": "orgs/o/projects/p/envs/e/checkout_sessions/chk_1", "url": "https://checkout.example/pay/cs_1", "state": "open"}),
+async fn session(State(fake): State<Fake>, Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
+    let mut fake = fake.lock().unwrap();
+    fake.sessions.push(body);
+    if fake.reject_checkout {
+        return (StatusCode::SERVICE_UNAVAILABLE, Json(json!({})));
+    }
+    (
+        StatusCode::OK,
+        Json(
+            json!({"name": "orgs/o/projects/p/envs/e/checkout_sessions/chk_1", "url": "https://checkout.example/pay/cs_1", "processor_session_id": "cs_1", "state": "open"}),
+        ),
     )
 }
 

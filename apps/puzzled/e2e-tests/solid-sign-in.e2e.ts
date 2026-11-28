@@ -35,9 +35,12 @@ async function routeThroughEdge(page: Page, endpoint: string) {
 }
 
 test.describe.configure({ mode: 'serial' })
-test.beforeEach(() =>
-	test.skip(!authFixture, 'requires the local Auth fixture and Solid production build'),
-)
+test.beforeEach(async ({ page }) => {
+	test.skip(!authFixture, 'requires the local Auth fixture and Solid production build')
+	await page.route('https://signal.example.test/v1/analytics/events:batch', (route) =>
+		route.fulfill({ status: 202 }),
+	)
+})
 
 async function fixture(
 	mode?: string,
@@ -127,6 +130,17 @@ test('a fresh guest gets server-rendered Sign in and reaches the practice offer'
 	page,
 }) => {
 	await fixture('enabled')
+	const names: string[] = []
+	await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'US' })
+	await page.route('https://signal.example.test/v1/analytics/events:batch', (route) => {
+		names.push(
+			...route
+				.request()
+				.postDataJSON()
+				.events.map((event: { event_name: string }) => event.event_name),
+		)
+		return route.fulfill({ status: 202 })
+	})
 	await page.route('**/puzzled.v1.PuzzleService/GetPracticePuzzle', (route) =>
 		route.fulfill({ status: 401, json: { code: 'unauthenticated', message: 'sign_in_required' } }),
 	)
@@ -134,6 +148,9 @@ test('a fresh guest gets server-rendered Sign in and reaches the practice offer'
 	await expect(
 		page.locator('[data-unlock-panel="practice"] a[href="/pricing?trigger=practice_upsell"]'),
 	).toBeVisible()
+	await page.locator('[data-unlock-panel="practice"] h3').scrollIntoViewIfNeeded()
+	await expect.poll(() => names).toContain('pricing_or_paywall_view')
+	expect(names).not.toContain('sign_up')
 	expect((await fixture()).filter(({ path }) => path === '/v1/sessions/current')).toEqual([])
 })
 
@@ -453,24 +470,32 @@ test('real passkey sign-in records acceptance and sets the session cookie', asyn
 	expectConsentWriteAfterProof(calls, passkeyVerifyPath)
 })
 
-for (const [isNew, consent, expected] of [
-	[true, 'accepted', 1],
-	[true, 'pending', 1],
-	[true, 'declined', 0],
-	[false, 'accepted', 0],
+for (const [mode, consent, expectedGa, expectedSignal] of [
+	['new', 'accepted', 1, 1],
+	['new', 'pending', 1, 1],
+	['new', 'declined', 0, 0],
+	['new', 'gpc', 0, 0],
+	['enabled', 'accepted', 0, 0],
+	['inferred', 'accepted', 1, 0],
 ] as const) {
-	test(`GA4 signup: ${isNew ? 'new' : 'returning'} account with ${consent} analytics`, async ({
-		page,
-		context,
-	}) => {
-		await fixture(isNew ? 'new' : 'enabled')
+	test(`Signup: ${mode} account with ${consent} analytics`, async ({ page, context }) => {
+		await fixture(mode)
+		const signals: unknown[] = []
+		await page.route('https://signal.example.test/v1/analytics/events:batch', (route) => {
+			for (const event of route.request().postDataJSON().events)
+				if (event.event_name === 'sign_up') signals.push(event)
+			return route.fulfill({ status: 202 })
+		})
 		await capture(page)
 		await routeThroughEdge(page, 'sign-in')
-		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'US' })
+		await page.setExtraHTTPHeaders({
+			'CF-IPCountry': 'US',
+			...(consent === 'gpc' ? { 'Sec-GPC': '1' } : {}),
+		})
 		await page.addInitScript(
 			({ consent, key }) => {
 				if (consent !== 'pending')
-					localStorage.setItem(key, consent === 'accepted' ? 'analytics_only' : 'denied')
+					localStorage.setItem(key, consent === 'declined' ? 'denied' : 'analytics_only')
 				window.addEventListener('consent-change', () => {
 					document.documentElement.dataset.fixtureConsentReady = 'true'
 				})
@@ -487,12 +512,26 @@ for (const [isNew, consent, expected] of [
 		const events = async () => (await commands(page)).filter((row) => row[1] === 'sign_up')
 		await expect(page.locator('html')).toHaveAttribute('data-fixture-consent-ready', 'true')
 		expect(await events()).toEqual(
-			expected ? [['event', 'sign_up', { method: 'email', send_to: id }]] : [],
+			expectedGa ? [['event', 'sign_up', { method: 'email', send_to: id }]] : [],
 		)
 		expect((await commands(page)).filter((row) => row[1] === 'page_view')).toEqual([])
+		if (expectedSignal) await expect.poll(() => signals).toHaveLength(expectedSignal)
+		expect(signals).toEqual(
+			expectedSignal
+				? [
+						expect.objectContaining({
+							event_id: expect.stringMatching(/^sign_up:[\w-]{43}$/),
+							properties: { method: 'email' },
+						}),
+					]
+				: [],
+		)
 		expect((await context.cookies()).some(({ name }) => name === SIGNUP_COOKIE)).toBe(false)
+		await page.reload()
+		await expect(page.locator('html')).toHaveAttribute('data-fixture-consent-ready', 'true')
 		await page.goto('/archive?signedUp=1')
 		await expect(page.locator('html')).toHaveAttribute('data-fixture-consent-ready', 'true')
 		expect(await events()).toEqual([])
+		expect(signals).toHaveLength(expectedSignal)
 	})
 }

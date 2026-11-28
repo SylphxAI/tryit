@@ -2,11 +2,11 @@ import { afterEach, expect, test } from 'bun:test'
 import { CONSENT_KEY } from '@/lib/storage-keys'
 import { setConsentContext } from './consent'
 import {
-	resetPlusViewStages,
+	resetPricingOrPaywallViews,
 	stageEntrySurface,
 	trackGameFinishStage,
 	trackGameStartStage,
-	trackPlusViewStage,
+	trackPricingOrPaywallView,
 	trackPurchaseStage,
 } from './signal-stages'
 
@@ -41,13 +41,13 @@ function page(choice: string | null) {
 async function everyStage() {
 	trackGameStartStage('sudoku', 'daily')
 	trackGameFinishStage('sudoku', 'daily', 'won')
-	trackPlusViewStage('game_unlock')
+	trackPricingOrPaywallView('game_unlock')
 	await trackPurchaseStage({ orderId: 'pi_fixture_paid', value: 4.99, currency: 'USD' })
 }
 
 afterEach(() => {
 	setConsentContext(null)
-	resetPlusViewStages()
+	resetPricingOrPaywallViews()
 	globalThis.fetch = realFetch
 	globals.window = undefined
 	globals.document = undefined
@@ -72,14 +72,14 @@ test('a saved grant emits each stage with only allowlisted properties', async ()
 	const sent = page('analytics_only')
 	setConsentContext({ region: 'EEA', gpc: false, stream })
 	await everyStage()
-	trackPlusViewStage('game_unlock') // Same surface on the same page load: once.
-	trackPlusViewStage('free-form <script>')
+	trackPricingOrPaywallView('game_unlock') // Same surface on the same page load: once.
+	trackPricingOrPaywallView('free-form <script>')
 	expect(sent.map((e) => [e.event_name, e.properties])).toEqual([
 		['game_start', { game_slug: 'sudoku', mode: 'daily' }],
 		['game_finish', { game_slug: 'sudoku', mode: 'daily', status: 'won' }],
-		['plus_view', { entry_surface: 'game_unlock' }],
+		['pricing_or_paywall_view', { entry_surface: 'game_unlock' }],
 		['purchase', { value: 4.99, currency: 'USD' }],
-		['plus_view', { entry_surface: 'other' }],
+		['pricing_or_paywall_view', { entry_surface: 'other' }],
 	])
 	const purchase = sent[3]
 	expect(purchase?.event_id).toMatch(/^purchase:[A-Za-z0-9_-]{43}$/)

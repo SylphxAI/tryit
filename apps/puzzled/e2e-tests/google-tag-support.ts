@@ -42,7 +42,10 @@ export async function capture(page: Page, stubIds = true) {
 	await page.route(
 		'**/api/consent-context',
 		whileTargetOpen(page, async (route) => {
-			const response = await route.fetch()
+			// APIRequestContext does not reproduce Chromium's fetch metadata.
+			const response = await route.fetch({
+				headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' },
+			})
 			await route.fulfill({
 				response,
 				json: {

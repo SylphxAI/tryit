@@ -445,3 +445,39 @@ test('Signal CSP and context admit only a publishable key at a configured HTTPS 
 	)
 	expect(buildCsp(undefined)).not.toContain('signal.example.test')
 })
+
+for (const revoke of [null, 'denied', 'gpc'] as const) {
+	test(`SDK retries a 503 with identical bytes only while eligible (${revoke ?? 'granted'})`, async () => {
+		const { store } = signalBrowser()
+		store.set(CONSENT_KEY, 'analytics_only')
+		await context('DE', undefined, stream)
+		const bodies: string[] = []
+		let release!: (response: Response) => void
+		let retried!: () => void
+		const retry = new Promise<void>((resolve) => {
+			retried = resolve
+		})
+		globalThis.fetch = ((_url, init) => {
+			bodies.push(String(init?.body))
+			if (bodies.length === 1)
+				return new Promise<Response>((resolve) => {
+					release = resolve
+				})
+			retried()
+			return Promise.resolve(new Response(null, { status: 202 }))
+		}) as typeof fetch
+		trackSignalEvent('sign_up', { method: 'email' }, { eventId: 'sign_up:fixture' })
+		if (revoke === 'denied') store.set(CONSENT_KEY, 'denied')
+		if (revoke === 'gpc')
+			Object.defineProperty(navigator, 'globalPrivacyControl', { value: true, configurable: true })
+		release(new Response(null, { status: 503, headers: { 'retry-after': '0' } }))
+		if (revoke) {
+			await Bun.sleep(30)
+			expect(bodies).toHaveLength(1)
+		} else {
+			await retry
+			expect(bodies).toHaveLength(2)
+			expect(bodies[1]).toBe(bodies[0])
+		}
+	})
+}

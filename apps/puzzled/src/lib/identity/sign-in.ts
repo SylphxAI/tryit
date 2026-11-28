@@ -27,7 +27,7 @@ export async function completeSignIn(
 	config: AuthConfig,
 	request: Request,
 	ticket: string,
-): Promise<{ token: string; newAccount: boolean }> {
+): Promise<{ token: string; newAccount: boolean; verifiedNewAccount: boolean }> {
 	const userAgent = requestUserAgent(request)
 	const session = await redeemTicket(config, ticket, userAgent)
 	let newAccount = false
@@ -44,5 +44,5 @@ export async function completeSignIn(
 		// Attribution never blocks a sign-in.
 		if (!(error instanceof AuthCallError)) throw error
 	}
-	return { token: session.token, newAccount }
+	return { token: session.token, newAccount, verifiedNewAccount: session.isNewUser === true }
 }

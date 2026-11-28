@@ -2,6 +2,7 @@ import { resolveEffectiveConsent } from '@sylphx/sdk/signal'
 import { googleTagIds } from '@/features/analytics/lib/google-tag'
 import { metaPixelId } from '@/features/analytics/lib/meta-pixel'
 import { env } from '@/lib/env'
+import { takeSignalSignUp } from '@/lib/identity/signal-sign-up'
 import { signalStreamConfig } from '@/lib/signal-config'
 
 // Tryit adds South Korea, European territories, and regional aliases to the SDK's opt-in set.
@@ -18,18 +19,22 @@ export function GET({ request }: { request: Request }) {
 	const country = request.headers.get('CF-IPCountry') ?? ''
 	const candidate = /^[A-Z]{2}$/.test(country) && !STRICT_TERRITORIES.has(country) ? country : 'EEA'
 	const { analytics_storage } = resolveEffectiveConsent({ region: candidate })
+	const headers = new Headers({ 'cache-control': 'private, no-store' })
+	const gpc =
+		request.headers
+			.get('Sec-GPC')
+			?.split(',')
+			.some((value) => value.trim() === '1') ?? false
+	const signup = takeSignalSignUp(request, headers)
 	return Response.json(
 		{
 			region: analytics_storage === 'granted' ? 'ROW' : 'EEA',
 			optOutMarket: OPT_OUT_MARKETS.has(country),
-			gpc:
-				request.headers
-					.get('Sec-GPC')
-					?.split(',')
-					.some((value) => value.trim() === '1') ?? false,
+			gpc,
+			signup: gpc ? undefined : signup,
 			ids: { ...googleTagIds(env), meta: metaPixelId(env) },
 			stream: signalStreamConfig(),
 		},
-		{ headers: { 'Cache-Control': 'private, no-store' } },
+		{ headers },
 	)
 }

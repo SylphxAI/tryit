@@ -1,6 +1,7 @@
 /** @jsxImportSource solid-js */
 import { Lock } from 'lucide-solid'
 import { createEffect, createResource, createSignal, onMount, Show } from 'solid-js'
+import { observePricingOrPaywall } from '@/features/analytics/solid/pricing-offer-visit'
 import type { GamePageData } from '@/features/catalog/solid/game-data'
 import { UnlockPlanList } from '@/features/daily/solid/unlock-plan-list'
 import { readUnlockPrices } from '@/features/daily/solid/unlock-prices'
@@ -23,6 +24,8 @@ export function PracticeUnlock(props: { data: GamePageData; isGuest: boolean }) 
 	createEffect(() => {
 		if (!prices.loading) recordImpression(picks.latest, prices.latest?.currency)
 	})
+	let heading!: HTMLHeadingElement
+	onMount(() => observePricingOrPaywall(heading, 'practice_upsell'))
 	return (
 		<div
 			data-unlock-panel="practice"
@@ -32,7 +35,7 @@ export function PracticeUnlock(props: { data: GamePageData; isGuest: boolean }) 
 				<Lock size={15} aria-hidden="true" />
 				{t('plus.name')}
 			</span>
-			<h3 class="font-display text-2xl leading-tight font-bold text-balance">
+			<h3 ref={heading} class="font-display text-2xl leading-tight font-bold text-balance">
 				{t('practice.unlockTitle')}
 			</h3>
 			<p class="text-muted-foreground">{t('practice.unlockBody')}</p>

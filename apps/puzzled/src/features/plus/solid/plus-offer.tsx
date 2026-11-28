@@ -1,8 +1,10 @@
 /** @jsxImportSource solid-js */
 import { Check } from 'lucide-solid'
-import { createEffect, createMemo, createSignal, For, type JSX, onMount, Show } from 'solid-js'
-import { trackPlusViewStage } from '@/features/analytics/lib/signal-stages'
-import { usePricingOfferVisibility } from '@/features/analytics/solid/pricing-offer-visit'
+import { createEffect, createMemo, createSignal, For, type JSX, Show } from 'solid-js'
+import {
+	observePricingOrPaywall,
+	usePricingOfferVisibility,
+} from '@/features/analytics/solid/pricing-offer-visit'
 import { formatMonthlyEquivalentPrice, formatPrice, type PlanCard } from '@/lib/billing/plus'
 import type { Locale } from '@/lib/i18n/config'
 import { createTranslator } from '@/lib/i18n/translate'
@@ -79,7 +81,6 @@ export function PlusOffer(props: Props) {
 				props.once?.interval)
 	const [interval, setInterval] = createSignal(defaultInterval())
 	createEffect(() => setInterval(defaultInterval()))
-	onMount(() => trackPlusViewStage(props.checkoutTrigger))
 	const current = createMemo(() => options().find((card) => card.interval === interval()))
 	const price = (card: PlanCard) => formatPrice(card.amountMinor, card.currency, props.locale)
 	const chargeCadence = (card: PlanCard) => {
@@ -141,6 +142,10 @@ export function PlusOffer(props: Props) {
 								const isYear = card.interval === 'year'
 								const checked = () => card.interval === interval()
 								let row!: HTMLLabelElement
+								createEffect(() => {
+									if (!props.subscribed)
+										observePricingOrPaywall(row, props.checkoutTrigger ?? 'pricing_card')
+								})
 								createEffect(() => {
 									if (props.pricingPage && !props.subscribed && current()?.id === card.id)
 										observePricingRow(row, props.id, card.id)
