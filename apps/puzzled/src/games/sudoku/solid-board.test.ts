@@ -13,7 +13,16 @@ test('keyboard focus selects the Sudoku square without Enter and follows arrow m
 	const result = await build({
 		configFile: false,
 		logLevel: 'error',
-		resolve: { alias: { '@': fileURLToPath(new URL('../../', import.meta.url)) } },
+		resolve: {
+			alias: [
+				{ find: '@', replacement: fileURLToPath(new URL('../../', import.meta.url)) },
+				{
+					// Keep the real icons without compiling the entire Lucide barrel for one fixture.
+					find: /^lucide-solid$/,
+					replacement: fileURLToPath(new URL('./solid-board.test-icons.ts', import.meta.url)),
+				},
+			],
+		},
 		plugins: [solid],
 		build: {
 			write: false,
