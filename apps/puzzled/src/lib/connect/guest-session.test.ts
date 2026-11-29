@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { createClient } from '@connectrpc/connect'
 import { StatsService } from '@/gen/connect/puzzled/v1/stats_pb'
-import { GUEST_DAY_ID_KEY } from '@/lib/storage-keys'
 import { startDaily } from './puzzle-client'
 import { ensureGuestSession, getConnectTransport, resetConnectTransportCache } from './transport'
 
@@ -153,53 +152,33 @@ describe('browser guest cookie admission', () => {
 		expect(await ensureGuestSession()).toEqual({ issued: false })
 	})
 
-	test('sends the legacy id once and forgets it after the server claims it', async () => {
-		const store = new Map<string, string>()
-		const id = '7f5d3b0a-1c2e-4a6b-9d8f-0123456789ab'
+	test('bootstrap leaves old progress metadata untouched', async () => {
 		const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-		Object.defineProperty(globalThis, 'localStorage', {
-			configurable: true,
-			value: {
-				getItem: (k: string) => store.get(k) ?? null,
-				setItem: (k: string, v: string) => void store.set(k, v),
-				removeItem: (k: string) => void store.delete(k),
-			},
-		})
+		const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
+		const access: string[] = []
+		for (const name of ['localStorage', 'document']) {
+			Object.defineProperty(globalThis, name, {
+				configurable: true,
+				get: () => {
+					access.push(name)
+					return undefined
+				},
+			})
+		}
 		try {
-			store.set(GUEST_DAY_ID_KEY, id)
 			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 				calls.push(new Request(input, init))
-				return respond({ issued: true, claimed: true })
+				return respond({ issued: true })
 			}) as unknown as typeof fetch
-			await ensureGuestSession('https://puzzled.test')
-			expect(await calls[0]?.json()).toEqual({ legacyGuestId: id })
-			expect(store.has(GUEST_DAY_ID_KEY)).toBe(false)
+			expect(await ensureGuestSession('https://puzzled.test')).toEqual({ issued: true })
+			expect(calls).toHaveLength(1)
+			expect(await calls[0]?.json()).toEqual({})
+			expect(access).toEqual([])
 		} finally {
 			if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
 			else Reflect.deleteProperty(globalThis, 'localStorage')
-		}
-	})
-
-	test('removes the legacy key on any 200, including a refused claim', async () => {
-		const store = new Map<string, string>([
-			[GUEST_DAY_ID_KEY, '7f5d3b0a-1c2e-4a6b-9d8f-0123456789ab'],
-		])
-		const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-		Object.defineProperty(globalThis, 'localStorage', {
-			configurable: true,
-			value: {
-				getItem: (k: string) => store.get(k) ?? null,
-				setItem: (k: string, v: string) => void store.set(k, v),
-				removeItem: (k: string) => void store.delete(k),
-			},
-		})
-		try {
-			globalThis.fetch = (async () => respond({ issued: false })) as unknown as typeof fetch
-			await ensureGuestSession('https://puzzled.test')
-			expect(store.has(GUEST_DAY_ID_KEY)).toBe(false)
-		} finally {
-			if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
-			else Reflect.deleteProperty(globalThis, 'localStorage')
+			if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument)
+			else Reflect.deleteProperty(globalThis, 'document')
 		}
 	})
 
@@ -218,18 +197,6 @@ describe('browser guest cookie admission', () => {
 						return run
 					},
 				},
-			},
-		})
-		const store = new Map<string, string>([
-			[GUEST_DAY_ID_KEY, '7f5d3b0a-1c2e-4a6b-9d8f-0123456789ab'],
-		])
-		const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-		Object.defineProperty(globalThis, 'localStorage', {
-			configurable: true,
-			value: {
-				getItem: (k: string) => store.get(k) ?? null,
-				setItem: (k: string, v: string) => void store.set(k, v),
-				removeItem: (k: string) => void store.delete(k),
 			},
 		})
 		const bodies: unknown[] = []
@@ -260,13 +227,9 @@ describe('browser guest cookie admission', () => {
 			releases[1]?.(respond({ issued: false }))
 			expect(await b).toEqual({ issued: false })
 			expect(events).toEqual(['start0', 'done0', 'start1', 'done1'])
-			// Tab A claimed and dropped the key, so tab B never offers the legacy id again.
-			expect(bodies[0]).toEqual({ legacyGuestId: '7f5d3b0a-1c2e-4a6b-9d8f-0123456789ab' })
-			expect(bodies[1]).toEqual({})
+			expect(bodies).toEqual([{}, {}])
 			expect(lockNames).toEqual(['puzzled-guest-session', 'puzzled-guest-session'])
 		} finally {
-			if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
-			else Reflect.deleteProperty(globalThis, 'localStorage')
 			if (previousNav) Object.defineProperty(globalThis, 'navigator', previousNav)
 			else Reflect.deleteProperty(globalThis, 'navigator')
 		}

@@ -252,11 +252,6 @@ async fn bootstrap_without_database(body: Value) -> (StatusCode, Value) {
     )
 }
 
-pub(super) async fn legacy_claim_without_database_is_unavailable_so_the_client_keeps_its_key() {
-    let (status, _) = bootstrap_without_database(json!({"legacyGuestId": Uuid::now_v7()})).await;
-    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-}
-
 pub(super) async fn plain_bootstrap_without_database_still_issues() {
     let (status, body) = bootstrap_without_database(json!({})).await;
     assert_eq!(status, StatusCode::OK);
