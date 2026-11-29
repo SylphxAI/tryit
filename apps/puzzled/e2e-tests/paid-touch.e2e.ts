@@ -20,7 +20,21 @@ const paidQuery = new URLSearchParams(paid).toString()
 const touchKey = `${SIGNAL_STORAGE_KEY}.touch`
 const granted = 'granted,granted,granted,granted'
 const denied = 'denied,denied,denied,denied'
-const metaBrowserId = 'fb.1.1234567890.444'
+const metaBrowserId = `fb.1.${Date.now()}.444`
+const signalOrigin = 'https://signal.example.test'
+const checkoutId = 'chk_paid_touch'
+const signalPath = `${signalOrigin}/v1/events/attribution_bindings`
+
+async function checkout(page: Page, trigger?: string) {
+	const binding = page.waitForRequest(
+		(request) => request.url() === signalPath && request.method() === 'POST',
+		{ timeout: 5000 },
+	)
+	const [money, request] = await Promise.all([checkoutHeaders(page, trigger), binding])
+	await expect(page).toHaveURL('/__fixture-paid-checkout')
+	for (const field of ['fbclid', 'fbc', 'fbp']) expect(money.touch).not.toHaveProperty(field)
+	return { money, native: request.postDataJSON() }
+}
 
 async function assertTouch(page: Page, touch: typeof paid) {
 	await expect
@@ -73,14 +87,57 @@ test.beforeEach(async ({ page, baseURL }) => {
 		if (new URL(route.request().url()).origin !== origin.origin) return route.abort()
 		return route.continue()
 	})
-	// Keep the real region/GPC handler but configure no measurement destinations.
+	// Keep real region/GPC decisions and the fixture stream. No external writes.
 	await page.route('**/api/consent-context', async (route) => {
 		const response = await route.fetch({ maxRedirects: 0 })
-		const { region, gpc } = await response.json()
-		await route.fulfill({ response, json: { region, gpc } })
+		const data = await response.json()
+		expect(data.stream?.baseUrl).toBe(signalOrigin)
+		await route.fulfill({ response, json: { ...data, ids: {} } })
 	})
+	const cors = {
+		'access-control-allow-origin': '*',
+		'access-control-allow-methods': 'POST, OPTIONS',
+		'access-control-allow-headers': 'content-type, x-sylphx-key',
+	}
+	await page.route(`${signalOrigin}/v1/analytics/events:batch`, async (route) => {
+		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+		await route.fulfill({
+			status: 202,
+			headers: cors,
+			json: { accepted_events: route.request().postDataJSON().events.length },
+		})
+	})
+	await page.route(signalPath, async (route) => {
+		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+		await route.fulfill({
+			status: 201,
+			headers: cors,
+			json: {
+				binding_id: 'paid-touch',
+				checkout_session_id: checkoutId,
+				processor_session_id: null,
+				expires_at: '2027-01-01T00:00:00Z',
+			},
+		})
+	})
+	await page.route('**/__fixture-paid-checkout', (route) =>
+		route.fulfill({ body: 'Checkout fixture' }),
+	)
 	await page.route('**/v1/guest/session', (route) => route.fulfill({ json: { issued: true } }))
-	await page.route('**/puzzled.v1.BillingService/CreateCheckout', (route) => route.abort())
+	await page.route('**/puzzled.v1.BillingService/CreateCheckout', async (route) => {
+		const headers = await route.request().allHeaders()
+		const eligible = headers['x-puzzled-signal-consent'] !== denied
+		await route.fulfill({
+			json: {
+				url: new URL('/__fixture-paid-checkout', origin).href,
+				checkoutSessionId: eligible ? checkoutId : '',
+				...(eligible &&
+					headers.cookie?.includes('puzzled_session=') && {
+						signalMemberId: '12887b86-ccc1-4ddd-a18d-4419bc151f83',
+					}),
+			},
+		})
+	})
 })
 
 for (const { surface, path, selector, identity } of [
@@ -126,14 +183,20 @@ for (const { surface, path, selector, identity } of [
 		await expect
 			.poll(() => page.evaluate((key) => sessionStorage.getItem(key), ENTRY_SURFACE_KEY))
 			.toBe(surface)
-		// Check the real wire payload before the href so the old build fails on lost click IDs.
-		expect(await checkoutHeaders(page, surface)).toMatchObject({
-			consent: granted,
-			surface,
-			touch: { ...paid, fbc: expect.stringMatching(/\.test-meta-click$/) },
-		})
 		expect(href).toBe(`/es/pricing?entry_surface=${surface}`)
 		await expect(page).toHaveURL(`/es/pricing?entry_surface=${surface}`)
+		const { money, native } = await checkout(page, surface)
+		expect(money).toMatchObject({
+			consent: granted,
+			surface,
+			touch: { utm_source: paid.utm_source, utm_medium: paid.utm_medium, gclid: paid.gclid },
+		})
+		expect(native).toMatchObject({
+			checkout_session_id: checkoutId,
+			gclid: paid.gclid,
+			fbc: expect.stringMatching(/\.test-meta-click$/),
+			consent: { meta_capi: 'granted' },
+		})
 	})
 }
 
@@ -147,15 +210,24 @@ for (const { name, choice, version, gpc } of [
 		await context.addCookies([{ name: '_fbp', value: metaBrowserId, url: baseURL! }])
 		await page.goto(`/pricing?${paidQuery}&entry_surface=stats_banner`)
 		await expect(page.locator('html')).toHaveAttribute('data-consent-ready', 'true')
-		const result = await checkoutHeaders(page, 'stats_banner')
+		const bindings: string[] = []
+		page.on('request', (request) => {
+			if (request.url() === signalPath && request.method() === 'POST') bindings.push(request.url())
+		})
 		if (version) {
+			const { money: result, native } = await checkout(page, 'stats_banner')
 			expect(result).toMatchObject({
 				consent: granted,
 				surface: 'stats_banner',
 				touch: { gclid: paid.gclid },
 			})
-			for (const field of ['fbclid', 'fbc', 'fbp']) expect(result.touch).not.toHaveProperty(field)
+			expect(native).toMatchObject({ checkout_session_id: checkoutId, gclid: paid.gclid })
+			expect(native.consent).not.toHaveProperty('meta_capi', 'granted')
+			for (const field of ['fbclid', 'fbc', 'fbp']) expect(native).not.toHaveProperty(field)
 		} else {
+			const result = await checkoutHeaders(page, 'stats_banner')
+			await expect(page).toHaveURL('/__fixture-paid-checkout')
+			expect(bindings).toHaveLength(0)
 			expect(result).toEqual({ consent: denied, surface: undefined, touch: undefined })
 			expect(await page.evaluate((key) => localStorage.getItem(key), touchKey)).toBeNull()
 		}
@@ -175,8 +247,19 @@ test('a genuine second campaign still replaces the checkout touch', async ({
 		referer: 'https://campaign.example/',
 	})
 	await assertTouch(page, nextCampaign)
-	expect(await checkoutHeaders(page)).toMatchObject({
+	const { money, native } = await checkout(page)
+	expect(money).toMatchObject({
 		consent: granted,
-		touch: { ...nextCampaign, fbp: metaBrowserId },
+		touch: {
+			utm_source: nextCampaign.utm_source,
+			utm_medium: nextCampaign.utm_medium,
+			gclid: nextCampaign.gclid,
+		},
+	})
+	expect(native).toMatchObject({
+		checkout_session_id: checkoutId,
+		gclid: nextCampaign.gclid,
+		fbc: expect.stringMatching(/\.test-meta-second$/),
+		fbp: metaBrowserId,
 	})
 })
