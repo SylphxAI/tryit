@@ -157,6 +157,17 @@ async fn money_checkout(
     let plan = pricing::plan(&catalog, plan_id).ok_or(CheckoutError::PlanNotOnSale)?;
     let consent =
         money_checkout::Consent::for_plan(plan.is_one_time_pass(), req.immediate_supply_consent)?;
+    if !plan.is_one_time_pass() {
+        let subscriptions =
+            super::subscription::player_subscriptions(billing, money, &identity.user_id)
+                .await
+                .map_err(|error| CheckoutError::Failed(error.to_string()))?;
+        // Billing status, not a cached entitlement, blocks a second recurring
+        // checkout. Also covers a cancellation that has not yet taken effect.
+        if subscriptions.iter().any(|(_, sub)| !sub.ended()) {
+            return Err(CheckoutError::AlreadySubscribed);
+        }
+    }
     let stored = if measurement.analytics_granted() {
         attribution_for_user(pool, &identity.user_id)
             .await

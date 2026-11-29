@@ -49,12 +49,17 @@ async fn check(State(fake): State<Fake>, Json(body): Json<Value>) -> (StatusCode
         }
         return (
             StatusCode::OK,
-            Json(json!({"entitled": true, "limit": "4"})),
+            Json(json!({"decision": "entitled", "entitled": true, "limit": "4"})),
         );
     }
     let held = fake.paid.iter().any(|p| p == subject);
     let entitled = held && (body["feature"] == "plus" || body["feature"] == "family");
-    (StatusCode::OK, Json(json!({"entitled": entitled})))
+    (
+        StatusCode::OK,
+        Json(
+            json!({"decision": if entitled { "entitled" } else { "not_entitled" }, "entitled": entitled}),
+        ),
+    )
 }
 
 /// One product with `plus` so sales are open.

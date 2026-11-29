@@ -6,7 +6,8 @@ use super::{catalog_fixture, fake_money, granted, parsed, USER};
 
 #[tokio::test]
 async fn checkout_creates_a_money_session_and_returns_its_url() {
-    let (money, fake) = fake_money(200, json!({"entitled": false})).await;
+    let (money, fake) =
+        fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
     let catalog = parsed(catalog_fixture(&[]));
     let consent = Consent::for_plan(false, false).unwrap();
     let created = create_session(
@@ -63,7 +64,8 @@ async fn one_time_pass_requires_reg37_waiver_while_recurring_uses_reg36() {
             "prices": [{"key": "weekend_once", "unit_amounts": {"USD": "299", "GBP": "299"}}]
         }));
     let catalog = parsed(value);
-    let (money, fake) = fake_money(200, json!({"entitled": false})).await;
+    let (money, fake) =
+        fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
 
     // One-off 3-Day Pass refuses checkout without explicit Reg 37 waiver.
     assert_eq!(
@@ -113,7 +115,8 @@ async fn one_time_pass_requires_reg37_waiver_while_recurring_uses_reg36() {
 
 #[tokio::test]
 async fn checkout_drops_a_currency_money_does_not_price() {
-    let (money, fake) = fake_money(200, json!({"entitled": false})).await;
+    let (money, fake) =
+        fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
     let catalog = parsed(catalog_fixture(&[]));
     let consent = Consent::for_plan(false, false).unwrap();
     create_session(
@@ -161,7 +164,8 @@ fn no_consent_no_checkout() {
 #[tokio::test]
 async fn checkout_refuses_unknown_archived_and_already_subscribed() {
     let consent = Consent::for_plan(false, false).unwrap();
-    let (money, fake) = fake_money(200, json!({"entitled": false})).await;
+    let (money, fake) =
+        fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
     let catalog = parsed(catalog_fixture(&[]));
     assert_eq!(
         create_session(

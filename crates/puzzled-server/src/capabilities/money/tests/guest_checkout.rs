@@ -228,7 +228,7 @@ async fn guest_checkout_and_claim_work_in_both_webhook_orderings_and_verified_em
                     let guard = s.lock().unwrap();
                     let asked = body["subject"]["end_user"].as_str().unwrap_or_default();
                     let entitled = guard.webhook_landed && guard.owner.as_deref() == Some(asked);
-                    Json(json!({"entitled": entitled}))
+                    Json(json!({"decision": if entitled { "entitled" } else { "not_entitled" }, "entitled": entitled}))
                 }
             }),
         );

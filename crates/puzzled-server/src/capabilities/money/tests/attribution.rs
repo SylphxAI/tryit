@@ -8,7 +8,8 @@ use super::{catalog_fixture, fake_money, parsed, USER};
 async fn checkout_only_sends_allowed_money_metadata() {
     use super::super::checkout_attribution::CheckoutAttribution;
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-    let (money, fake) = fake_money(200, json!({"entitled": false})).await;
+    let (money, fake) =
+        fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
     let catalog = parsed(catalog_fixture(&[]));
     let consent = Consent::for_plan(false, false).unwrap();
     let full = "granted,granted,granted,granted";
