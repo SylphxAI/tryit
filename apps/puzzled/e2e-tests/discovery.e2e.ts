@@ -292,3 +292,59 @@ test('the sitemap index serves one canonical XML URL set per locale', async ({ p
 	expect(new Set(allLocs).size).toBe(allLocs.length)
 	expect((await request.get('/sitemap.xx.xml', { maxRedirects: 0 })).status()).toBe(404)
 })
+
+test('route head and structured data match SSR after navigation and Back', async ({
+	page,
+	request,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 })
+	await page.goto('/')
+	const readDiscovery = (html: string | undefined) => {
+		const doc = html ? new DOMParser().parseFromString(html, 'text/html') : document
+		return {
+			title: Array.from(doc.head.querySelectorAll('title'), (tag) => tag.textContent),
+			meta: Array.from(
+				doc.head.querySelectorAll(
+					'meta[name="description"], meta[name="robots"], meta[property^="og:"], meta[name^="twitter:"]',
+				),
+				(tag) => [
+					tag.getAttribute('name') ?? tag.getAttribute('property'),
+					tag.getAttribute('content'),
+				],
+			).sort(),
+			links: Array.from(
+				doc.head.querySelectorAll('link[rel="canonical"], link[rel="alternate"][hreflang]'),
+				(tag) => [tag.getAttribute('rel'), tag.getAttribute('hreflang'), tag.getAttribute('href')],
+			).sort(),
+			jsonLd: Array.from(doc.querySelectorAll('script[type="application/ld+json"]'), (tag) =>
+				JSON.parse(tag.textContent ?? ''),
+			),
+		}
+	}
+	const [home, stats] = await Promise.all(
+		['/', '/stats'].map(async (path) => {
+			const response = await request.get(path)
+			expect(response.status(), path).toBe(200)
+			return page.evaluate(readDiscovery, await response.text())
+		}),
+	)
+	expect(home.title).toHaveLength(1)
+	expect(home.links.map(([rel]) => rel)).toContain('alternate')
+	expect(stats.title).toHaveLength(1)
+	expect(stats.links.map(([rel]) => rel)).toContain('alternate')
+	expect(stats.meta).toContainEqual(['robots', 'noindex, nofollow'])
+	await expect.poll(() => page.evaluate(readDiscovery, undefined)).toEqual(home)
+
+	// A reload would also render correct metadata; the marker proves router navigation.
+	await page.evaluate(() => {
+		document.documentElement.dataset.discoveryProbe = 'same-document'
+	})
+	await page.locator('header a[href="/stats"]').click()
+	await expect(page).toHaveURL(/\/stats(?:\?.*)?$/)
+	await expect.poll(() => page.evaluate(readDiscovery, undefined)).toEqual(stats)
+	await expect(page.locator('html')).toHaveAttribute('data-discovery-probe', 'same-document')
+
+	await page.goBack()
+	await expect.poll(() => page.evaluate(readDiscovery, undefined)).toEqual(home)
+	await expect(page.locator('html')).toHaveAttribute('data-discovery-probe', 'same-document')
+})

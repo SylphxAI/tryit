@@ -1,8 +1,8 @@
 /** @jsxImportSource solid-js */
 
-import { Meta, Title } from '@solidjs/meta'
 import { createAsync, query, redirect, revalidate, useLocation, useParams } from '@solidjs/router'
 import { HttpHeader, HttpStatusCode } from '@solidjs/start'
+import { PageMeta } from '@sylphx/solid-web/meta'
 import { Show } from 'solid-js'
 import { getRequestEvent } from 'solid-js/web'
 import { defaultLocale, isValidLocale } from '@/lib/i18n/config'
@@ -72,8 +72,10 @@ export function AdminPage(props: { section: AdminSection; gameDetail?: boolean }
 			<HttpHeader name="Cache-Control" value="private, no-store" />
 			<HttpHeader name="Referrer-Policy" value="no-referrer" />
 			<HttpHeader name="X-Robots-Tag" value="noindex, nofollow" />
-			<Meta name="robots" content="noindex, nofollow" />
-			<Title>Admin Console | Tryit</Title>
+			<PageMeta
+				title="Admin Console | Tryit"
+				meta={[{ name: 'robots', content: 'noindex, nofollow' }]}
+			/>
 			<Show when={data()} keyed>
 				{(page) => {
 					if (page.kind === 'denied' || page.kind === 'missing')
