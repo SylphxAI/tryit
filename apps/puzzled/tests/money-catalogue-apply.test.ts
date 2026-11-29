@@ -37,19 +37,28 @@ answer() { # body code
 }
 case "$url" in
   *audience=sylphx-access*) answer '{"value":"jwt-fixture"}' 200 ;;
-  */v1/access/github/token) answer "$FAKE_EXCHANGE_BODY" "$FAKE_EXCHANGE_CODE" ;;
+  */v1/access/github/token)
+    printf '%s' "$data" > "$RUNNER_TEMP/exchange-request.json"
+    answer "$FAKE_EXCHANGE_BODY" "$FAKE_EXCHANGE_CODE" ;;
   */merchant_accounts/default)
     body='{"processor":"stripe","account_id":"acct_fixture","state":"connected","credential":"connect"}'
     if [ -n "$FAKE_MERCHANT_BODY" ]; then body="$FAKE_MERCHANT_BODY"; fi
     answer "$body" "\${FAKE_MERCHANT_GET_CODE:-200}" ;;
   */licence_keys:generate) touch "$RUNNER_TEMP/generated-licence-key"; answer '{}' 200 ;;
   */licence_keys/*)
-    if [ -n "$FAKE_KEY_EXISTS" ] || [ -f "$RUNNER_TEMP/generated-licence-key" ]; then
+    if [ -n "$FAKE_LICENCE_GET_CODE" ]; then
+      answer '{}' "$FAKE_LICENCE_GET_CODE"
+    elif [ -n "$FAKE_KEY_EXISTS" ] || [ -f "$RUNNER_TEMP/generated-licence-key" ]; then
       answer '{}' 200
     else
       answer '{"error":"not found"}' 404
     fi ;;
-  */price_catalogs/default:sync) answer "\${FAKE_SYNC_BODY:-{}}" "\${FAKE_SYNC_CODE:-200}" ;;
+  */price_catalogs/default:sync)
+    if [ -n "$FAKE_SYNC_TRANSPORT_FAILURE" ]; then
+      printf '000'
+      exit 7
+    fi
+    answer "\${FAKE_SYNC_BODY:-{}}" "\${FAKE_SYNC_CODE:-200}" ;;
   */price_catalogs/default*)
     cp "\${data#@}" "$RUNNER_TEMP/patch-request.json"
     answer "\${FAKE_MONEY_BODY:-$(cat "$RUNNER_TEMP/patch-request.json")}" "\${FAKE_MONEY_CODE:-200}" ;;
@@ -95,8 +104,10 @@ function run(env: Record<string, string>) {
 			...env,
 		},
 	})
+	const exchange = join(dir, 'exchange-request.json')
 	return {
 		status: result.exitCode,
+		exchange: existsSync(exchange) ? readFileSync(exchange, 'utf8') : undefined,
 		stderr: result.stderr.toString(),
 		stdout: result.stdout.toString(),
 		calls: readFileSync(log, 'utf8').split('\n').filter(Boolean),
@@ -113,6 +124,7 @@ describe('money catalogue apply script', () => {
 	test('writes only through price_catalogs/default: PATCH allow_missing, then :sync', () => {
 		const result = run({ FAKE_EXCHANGE_BODY: GRANTED, FAKE_EXCHANGE_CODE: '200' })
 		expect(result.status).toBe(0)
+		expect(result.exchange).toBe('{"name":"puzzled-money-catalogue-preview","token":"jwt-fixture"}')
 		expect(result.patch.spec.checkout_branding.display_name).toBe('Tryit')
 		const writes = result.calls.filter((c) => c.startsWith('PATCH') || c.includes(':sync'))
 		expect(writes).toEqual([
@@ -148,6 +160,44 @@ describe('money catalogue apply script', () => {
 		expect(result.status).toBe(0)
 		expect(result.calls.filter((c) => c.includes('licence_keys:generate'))).toEqual([])
 		expect(result.calls.filter((c) => c.includes('/licence_keys/puzzled_plus'))).toHaveLength(1)
+	})
+
+	const staging = {
+		ACCESS_ORG: 'org_fs01afbdccgn8xdk1ghj5y47w0vtph',
+		ACCESS_NAME: 'tryit-money-catalogue-staging',
+		LICENCE_KEYS_PREPROVISIONED: 'true',
+		FAKE_EXCHANGE_BODY: GRANTED,
+		FAKE_EXCHANGE_CODE: '200',
+	}
+
+	test('staging exchanges with the tenant org and only reads its existing licence key before sync', () => {
+		const result = run({ ...staging, FAKE_KEY_EXISTS: '1' })
+		expect(result.status).toBe(0)
+		expect(JSON.parse(result.exchange ?? '')).toEqual({
+			org: staging.ACCESS_ORG,
+			name: staging.ACCESS_NAME,
+			token: 'jwt-fixture',
+		})
+		expect(result.calls.filter((call) => call.includes('/licence_keys'))).toEqual([
+			'GET https://api.sylphx.com/v1/orgs/o/projects/p/envs/e/licence_keys/puzzled_plus',
+		])
+		expect(result.calls.at(-1)).toBe(
+			'POST https://api.sylphx.com/v1/orgs/o/projects/p/envs/e/price_catalogs/default:sync',
+		)
+	})
+
+	test('staging distinguishes missing from unreadable licences and stops before any write', () => {
+		for (const [code, message] of [
+			['404', 'required licence key puzzled_plus is missing; provision it in Money'],
+			['403', 'GET licence key puzzled_plus answered 403'],
+		]) {
+			const result = run({ ...staging, FAKE_LICENCE_GET_CODE: code })
+			expect(result.status).not.toBe(0)
+			expect(result.stdout).toContain(message)
+			expect(result.calls.some((call) => /licence_keys:generate|price_catalogs/.test(call))).toBe(
+				false,
+			)
+		}
 	})
 
 	test('Connect test accounts accept omitted false fields without onboarding credentials', () => {
@@ -269,19 +319,24 @@ describe('money catalogue apply script', () => {
 		expect(result.calls.filter((c) => c.includes(':sync'))).toEqual([])
 	})
 
-	test('every sync failure is fatal, including a missing test merchant', () => {
+	test('every staging sync failure is fatal, including a missing test merchant and a transport failure', () => {
 		for (const [code, body] of [
+			['302', '{}'],
 			['400', '{"details":[{"reason":"merchant_not_connected"}]}'],
 			['500', '{"code":"INTERNAL"}'],
 		]) {
 			const result = run({
-				FAKE_EXCHANGE_BODY: GRANTED,
-				FAKE_EXCHANGE_CODE: '200',
+				...staging,
+				FAKE_KEY_EXISTS: '1',
 				FAKE_SYNC_CODE: code,
 				FAKE_SYNC_BODY: body,
 			})
 			expect(result.status).not.toBe(0)
+			expect(result.stdout).toContain(`POST price_catalogs/default:sync answered ${code}`)
 		}
+		const transport = run({ ...staging, FAKE_KEY_EXISTS: '1', FAKE_SYNC_TRANSPORT_FAILURE: '1' })
+		expect(transport.status).not.toBe(0)
+		expect(transport.stdout).not.toContain('catalogue applied')
 	})
 })
 
@@ -295,6 +350,7 @@ describe('money catalogue workflow and reader', () => {
 			{
 				needs?: string
 				if: string
+				'runs-on': string
 				'continue-on-error'?: boolean
 				env?: Record<string, string>
 				steps: { run?: string; 'continue-on-error'?: boolean }[]
@@ -308,8 +364,16 @@ describe('money catalogue workflow and reader', () => {
 		expect(workflow.on.push.branches).toEqual(['main'])
 	})
 
-	test('production stays gated on a successful connected test catalogue', () => {
+	test('staging is independent and production stays gated on preview', () => {
 		expect(workflow.jobs.production.needs).toBe('preview')
+		expect(workflow.jobs.staging.needs).toBeUndefined()
+		expect(workflow.jobs.staging['runs-on']).toBe('sylphx-linux-standard')
+		expect(workflow.jobs.staging.env).toEqual({
+			ACCESS_ORG: 'org_fs01afbdccgn8xdk1ghj5y47w0vtph',
+			ACCESS_NAME: 'tryit-money-catalogue-staging',
+			MONEY_MODE: 'test',
+			LICENCE_KEYS_PREPROVISIONED: 'true',
+		})
 		expect(workflow.jobs.preview.env?.MONEY_MODE).toBe('test')
 		expect(workflow.jobs.production.env?.MONEY_MODE).toBe('live')
 		for (const job of [workflow.jobs.preview, workflow.jobs.production]) {
@@ -317,7 +381,7 @@ describe('money catalogue workflow and reader', () => {
 			expect(job.env?.SYNC_FAILURE_NONFATAL).toBeUndefined()
 		}
 
-		for (const job of [workflow.jobs.preview, workflow.jobs.production]) {
+		for (const job of [workflow.jobs.staging, workflow.jobs.preview, workflow.jobs.production]) {
 			// GitHub adds success() to this condition: a failed prerequisite skips production.
 			expect(job.if).toBe(
 				"github.ref == 'refs/heads/main' && github.event.repository.private == false",

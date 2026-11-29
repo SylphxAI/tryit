@@ -49,10 +49,11 @@ one test file into another. Keep `--isolate` in both test scripts.
 ## Gotchas the code will not teach you
 
 - **No manual catalogue writes:** `config/commercial/catalogue.json` is applied
-  to Sylphx Money only by `.github/workflows/money-catalogue.yml` (preview, then
-  production, with a 15-minute key from GitHub OIDC, no stored secret; the path
-  must match its Access declaration, do not rename it); change prices, features
-  and seats by PR to that file.
+  to Sylphx Money only by `.github/workflows/money-catalogue.yml` (staging in test
+  mode; preview still gates production). The workflow uses short-lived GitHub
+  OIDC credentials, not stored secrets; do not rename its Access-registered
+  path. Provision staging licence keys in Money before referencing them. Change
+  prices, features and seats by PR to the catalogue.
 
 - **Day key is `Asia/Hong_Kong`, computed on the server.** Never derive "today"
   from a client clock or UTC; the shared daily puzzle and the finish rule depend on it.

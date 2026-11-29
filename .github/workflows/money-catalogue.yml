@@ -1,13 +1,13 @@
 # optimistic-merge: advisory (applies the Money catalogue; not part of the verify suite)
 # Applies config/commercial/catalogue.json to Sylphx Money: PATCH price_catalogs/default
-# (allow_missing) then :sync, first to preview and then to production. This
-# workflow is the ONLY writer of the catalogue: no manual catalogue writes.
+# (allow_missing) then :sync. Staging applies independently; production still
+# follows preview. This workflow is the ONLY writer: no manual catalogue writes.
 # Change the catalogue by PR to that file.
 #
 # No stored Sylphx key: after supported Access admission, each job trades a GitHub OIDC
 # token (audience sylphx-access) for a 15-minute billing:write key bound to this
-# repository, this file's path and refs/heads/main. The key's own name gives
-# the org, project and env it belongs to, so none is written here. The path of
+# repository, this file's path and refs/heads/main. ACCESS_ORG selects the tenant
+# federation for staging; the returned key determines the Money target. The path of
 # this file must match the registered manifest declaration: do not rename it.
 # Admission must grant billing:write for this workflow_ref; no runtime key fallback is allowed.
 name: Money catalogue
@@ -33,6 +33,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  staging:
+    name: Apply to staging
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: sylphx-linux-standard
+    timeout-minutes: 10
+    env:
+      ACCESS_ORG: org_fs01afbdccgn8xdk1ghj5y47w0vtph
+      ACCESS_NAME: tryit-money-catalogue-staging
+      MONEY_MODE: test
+      LICENCE_KEYS_PREPROVISIONED: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - name: Apply the catalogue
+        run: bash scripts/money-catalogue-apply.sh
+
   preview:
     name: Apply to preview
     if: github.ref == 'refs/heads/main' && github.event.repository.private == false

@@ -3,9 +3,9 @@
 # Run only by .github/workflows/money-catalogue.yml, which is the only writer of
 # the catalogue: no manual catalogue writes.
 #
-# Needs: ACCESS_NAME (the tenant-manifest entry) and the runner's OIDC request
-# variables (id-token: write). The org, project and env are the key's own: they
-# come from the exchange answer, never from configuration.
+# Needs: ACCESS_NAME (the federation entry) and the runner's OIDC request
+# variables (id-token: write). ACCESS_ORG optionally selects a tenant federation.
+# The key's resource name alone determines the destination for Money calls.
 set -euo pipefail
 
 missing=""
@@ -30,7 +30,8 @@ echo "::add-mask::${jwt}"
 
 # 2. Trade it for a short-lived key. The answer is
 #    {"api_key": "sylphx_sk_...", "key": {ApiKey resource}, "expires_at": ..., "active_after_ms": ...}.
-body=$(jq -cn --arg name "$ACCESS_NAME" --arg token "$jwt" '{name: $name, token: $token}')
+body=$(jq -cn --arg org "${ACCESS_ORG:-}" --arg name "$ACCESS_NAME" --arg token "$jwt" \
+  'if $org == "" then {name: $name, token: $token} else {org: $org, name: $name, token: $token} end')
 code=$(curl -sS -o "$work/access.out" -w '%{http_code}' -X POST \
   "https://api.sylphx.com/v1/access/github/token" \
   -H 'Content-Type: application/json' --data "$body")
@@ -62,7 +63,7 @@ call_with_retry() {
   local attempt=1 code
   while :; do
     code=$(curl -sS -o "$out" -w '%{http_code}' -X "$method" "$url" \
-      -H "Authorization: Bearer ${key}" -H 'Content-Type: application/json' "$@")
+      -H "Authorization: Bearer ${key}" -H 'Content-Type: application/json' "$@") || return $?
     if [ "$code" = "401" ] && grep -q 'not_yet_propagated' "$out" \
       && [ "$attempt" -lt 8 ]; then
       attempt=$((attempt + 1))
@@ -91,8 +92,8 @@ fi
 bun scripts/money-merchant.ts "$work/merchant-get.out" "$MONEY_MODE"
 
 # 5. Ensure every declared licence key exists before the catalogue references it.
-# Existing keys are reused. Only a 404 generates; a concurrent creator's 409 is
-# settled by a readback, never by replaying the create request.
+# Existing keys are reused. A job without licence key approval requires prior
+# provisioning. For other jobs, only a 404 generates; a 409 is settled by a readback.
 ensure_licence_keys() {
   local catalogue="$1" key_id url code
   while IFS= read -r key_id; do
@@ -106,6 +107,9 @@ ensure_licence_keys() {
     fi
     if [ "$code" != 404 ]; then
       echo "::error::GET licence key ${key_id} answered ${code}"; cat "$work/licence-get.out"; exit 1
+    fi
+    if [ "${LICENCE_KEYS_PREPROVISIONED:-}" = true ]; then
+      echo "::error::required licence key ${key_id} is missing; provision it in Money before applying the catalogue"; exit 1
     fi
     code=$(call_with_retry POST "https://api.sylphx.com/v1/${resource}/licence_keys:generate" \
       "$work/licence-generate.out" --data "$(jq -cn --arg id "$key_id" '{licence_key_id: $id}')")
@@ -141,7 +145,9 @@ fi
 echo "checkout branding verified in Money PATCH response"
 
 code=$(call_with_retry POST "${base}:sync" "$work/sync.out" --data '{}')
-if [ "$code" -ge 300 ]; then
-  echo "::error::POST price_catalogs/default:sync answered ${code}"; cat "$work/sync.out"; exit 1
+if [[ ! "$code" =~ ^2[0-9][0-9]$ ]]; then
+  echo "::error::POST price_catalogs/default:sync answered ${code}"
+  if [ -f "$work/sync.out" ]; then cat "$work/sync.out"; fi
+  exit 1
 fi
-echo "catalogue applied to ${resource##*/}"
+echo "catalogue applied to ${resource##*/} (:sync HTTP ${code})"
