@@ -146,7 +146,6 @@
 		"quotePlanChange": "Mudar para {plan}",
 		"planChangeQuote": "Mude para {plan} em {date} por {price} na próxima renovação. Não haverá cobrança hoje.",
 		"schedulePlanChange": "Agendar mudança",
-		"dismissPlanQuote": "Voltar",
 		"planChangeScheduled": "A mudança de plano foi agendada.",
 		"scheduledPlan": "Seu plano mudará para {plan} em {date}.",
 		"undoPlanChange": "Desfazer mudança agendada",

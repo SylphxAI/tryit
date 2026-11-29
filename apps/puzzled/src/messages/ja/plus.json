@@ -146,7 +146,6 @@
 		"quotePlanChange": "{plan}に変更",
 		"planChangeQuote": "{date}に{plan}へ切り替わり、次回更新時に{price}が請求されます。本日の請求はありません。",
 		"schedulePlanChange": "プラン変更を予約",
-		"dismissPlanQuote": "戻る",
 		"planChangeScheduled": "プラン変更を予約しました。",
 		"scheduledPlan": "{date}に{plan}へ切り替わります。",
 		"undoPlanChange": "変更予約を取り消す",

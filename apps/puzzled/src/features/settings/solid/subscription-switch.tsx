@@ -8,6 +8,7 @@ import type { SubscriptionActions, SubscriptionCopy, SubscriptionView } from './
 export function SubscriptionSwitch(props: {
 	current: Accessor<SubscriptionView>
 	locale: string
+	back: string
 	t: SubscriptionCopy
 	date: (ms: number | null) => string
 	actions: SubscriptionActions
@@ -113,7 +114,7 @@ export function SubscriptionSwitch(props: {
 									disabled={busy()}
 									onClick={() => setQuote(undefined)}
 								>
-									{t('dismissPlanQuote')}
+									{props.back}
 								</button>
 							</div>
 						</div>

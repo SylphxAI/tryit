@@ -10,6 +10,7 @@ import { SubscriptionSwitch } from './subscription-switch'
 type Props = {
 	current: Accessor<SubscriptionView>
 	locale: string
+	back: string
 	t: SubscriptionCopy
 	trial: (key: string, values: Record<string, string>) => string
 	date: (ms: number | null) => string
@@ -55,6 +56,7 @@ export function SubscriptionPlan(props: Props) {
 					<SubscriptionSwitch
 						current={current}
 						locale={locale}
+						back={props.back}
 						t={t}
 						date={date}
 						actions={props.actions}

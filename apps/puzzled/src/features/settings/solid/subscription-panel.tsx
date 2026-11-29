@@ -66,6 +66,7 @@ export function SubscriptionPanel(props: SubscriptionPanelProps) {
 							current={current}
 							locale={locale}
 							t={t}
+							back={props.t('common.back')}
 							trial={trial}
 							date={date}
 							unlock={() => props.t('plus.unlock.cta')}
