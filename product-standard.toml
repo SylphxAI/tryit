@@ -1,0 +1,45 @@
+# Layer 3 profile of org:standards/universal-application-engineering-standard.
+# Required means applicable, not that adoption has passed an audit.
+schema_version = 1
+product = "tryit"
+owner_rd = "maya"
+owner_ops = "nora"
+layers = ["layer0-app", "layer2-consumer-saas"]
+
+[budgets]
+first_value_seconds = 60 # Target, not a measured result.
+desktop_viewport = "1440x900"
+mobile_viewport = "390x844"
+
+[gates]
+subscription_7path = "required" # Recurring Plus and Family; lifecycle adoption is tracked in #19380.
+fail_closed_safety = "required"
+promise_equals_reality = "required"
+platform_first_contracts = "required"
+cold_user_60s = "required"
+visual_craft_dual_viewport = "required"
+runtime_budgets = "required"
+human_authentic_ux = "required"
+ledger_and_data_rights = "required"
+
+[gates.runtime]
+"web.cold_start" = "required" # Browser startup performance remains in scope.
+"web.mobile_matrix" = "opt_out"
+"ui.typography_a11y" = "required"
+"native.lifecycle" = "opt_out"
+"render.budgets" = "opt_out"
+
+[opt_outs."web.mobile_matrix"]
+reason = "SolidStart renders browser UI without a Keel WebGPU/WebGL2 renderer; browser mobile coverage remains required."
+reviewed_at = "2026-11-29"
+expires_at = "2027-02-27"
+
+[opt_outs."native.lifecycle"]
+reason = "This repo ships a browser application, not a native Android/iOS binary or a GPU-device lifecycle."
+reviewed_at = "2026-11-29"
+expires_at = "2027-02-27"
+
+[opt_outs."render.budgets"]
+reason = "Hardware frame timing, shader profiles and GPU texture streaming do not apply to the SolidStart UI; browser Lighthouse and web-vitals budgets remain in scope."
+reviewed_at = "2026-11-29"
+expires_at = "2027-02-27"
