@@ -177,6 +177,9 @@ end of Times Puzzles in pounds. We do not undercut on cost.
   checkout sessions, reads `catalogs/default` for prices, and asks
   `entitlement_grants:check` for Plus access. It holds no Stripe keys,
   processor webhooks, billing subscriptions or payment ledger.
+- Signed-in Settings quotes and manages period-end changes on the account's
+  own recurring plan. Money reads back the active and scheduled plans.
+  Immediate changes are not offered until Money provides native payment recovery.
 - Checkout return reads Money's subscription status; a browser redirect
   cannot assert a paid entitlement. Cancellation at period end is a
   request to Money; Money owns invoice, refund and tax

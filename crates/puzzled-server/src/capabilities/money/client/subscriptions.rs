@@ -32,16 +32,20 @@ impl Subscription {
         self.live() && !self.cancel_at_period_end
     }
 
+    pub fn ended(&self) -> bool {
+        matches!(
+            self.status.as_str(),
+            "canceled" | "incomplete_expired" | "expired"
+        )
+    }
+
     /// Erasure guard: may this subscription still bill? Fail closed: every
     /// status except the ones known to be over counts, so a status Money adds
     /// later blocks erasure. Not an entitlement or display rule; those use
     /// [`live`](Self::live) and [`renews`](Self::renews).
     #[must_use]
     pub fn renews_for_erasure(&self) -> bool {
-        !matches!(
-            self.status.as_str(),
-            "canceled" | "incomplete_expired" | "expired"
-        ) && !self.cancel_at_period_end
+        !self.ended() && !self.cancel_at_period_end
     }
 }
 

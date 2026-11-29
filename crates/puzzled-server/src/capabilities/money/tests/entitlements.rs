@@ -17,7 +17,7 @@ async fn granted_check_makes_the_account_premium() {
 
 #[tokio::test]
 async fn denied_check_is_not_premium() {
-    let (money, _) = fake_money(200, json!({"entitled": false})).await;
+    let (money, _) = fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
     assert!(!is_premium(&money, USER).await);
     assert!(!family_active(&money, USER).await);
 }
@@ -65,7 +65,7 @@ async fn cache_never_runs_past_expire_time() {
     let ends = chrono::Utc::now() + chrono::Duration::milliseconds(1200);
     let (money, fake) = fake_money(
         200,
-        json!({"entitled": true, "expire_time": ends.to_rfc3339()}),
+        json!({"decision": "entitled", "entitled": true, "expire_time": ends.to_rfc3339()}),
     )
     .await;
     assert!(is_premium(&money, USER).await);
@@ -81,7 +81,7 @@ async fn an_answer_already_past_its_end_grants_nothing() {
     let past = chrono::Utc::now() - chrono::Duration::seconds(5);
     let (money, _) = fake_money(
         200,
-        json!({"entitled": true, "expire_time": past.to_rfc3339()}),
+        json!({"decision": "entitled", "entitled": true, "expire_time": past.to_rfc3339()}),
     )
     .await;
     assert!(!is_premium(&money, USER).await);
@@ -89,10 +89,14 @@ async fn an_answer_already_past_its_end_grants_nothing() {
 
 #[tokio::test]
 async fn seats_is_a_limit_feature() {
-    let (money, fake) = fake_money(200, json!({"entitled": true, "limit": "4"})).await;
+    let (money, fake) = fake_money(
+        200,
+        json!({"decision": "entitled", "entitled": true, "limit": "4"}),
+    )
+    .await;
     assert_eq!(seats(&money, USER).await, Ok(Some(4)));
     assert_eq!(fake.lock().unwrap().checks[0]["feature"], FEATURE_SEATS);
-    let (money, _) = fake_money(200, json!({"entitled": false})).await;
+    let (money, _) = fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
     assert_eq!(seats(&money, USER).await, Ok(None));
     // Money unable to answer is an error, not "no seats".
     let (down, _) = fake_money(503, json!({})).await;
@@ -121,7 +125,7 @@ async fn access_is_money_alone_and_fails_closed() {
     let Some(pool) = crate::test_support::fresh_database().await else {
         return;
     };
-    let (granted, _) = fake_money(200, json!({"entitled": true})).await;
+    let (granted, _) = fake_money(200, json!({"decision": "entitled", "entitled": true})).await;
     let e = crate::capabilities::billing::service::access(&pool, Some(&granted), USER)
         .await
         .unwrap();
@@ -138,24 +142,23 @@ async fn access_is_money_alone_and_fails_closed() {
 }
 
 #[tokio::test]
-async fn an_empty_check_answer_is_not_entitled_and_not_an_error() {
-    // Money omits a false boolean: a 2xx `{}` is `entitled: false`.
+async fn an_empty_check_answer_is_unavailable_not_an_authoritative_denial() {
     let (money, _) = fake_money(200, json!({})).await;
-    let grant = money
-        .try_check(USER, "plus")
-        .await
-        .expect("a 2xx `{}` answered");
-    assert!(!grant.entitled);
+    assert!(money.try_check(USER, "plus").await.is_err());
+    assert!(super::super::access::seats(&money, USER).await.is_err());
+    let (money, _) = fake_money(200, json!({"decision": "not_entitled"})).await;
+    assert!(!money.try_check(USER, "plus").await.unwrap().entitled);
     assert_eq!(super::super::access::seats(&money, USER).await, Ok(None));
 }
 
 #[tokio::test]
 async fn checkout_refresh_rechecks_only_the_buyers_grants_without_granting_access() {
-    let (money, fake) = fake_money(200, json!({"entitled": false})).await;
+    let (money, fake) =
+        fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
     let other = "0190a0a0-0000-7000-8000-000000000002";
     assert!(!is_premium(&money, USER).await);
     assert!(!is_premium(&money, other).await);
-    fake.lock().unwrap().answer = json!({"entitled": true});
+    fake.lock().unwrap().answer = json!({"decision": "entitled", "entitled": true});
     assert!(!is_premium(&money, USER).await, "denial is still cached");
     money.refresh_grants(USER);
     assert!(
@@ -168,7 +171,7 @@ async fn checkout_refresh_rechecks_only_the_buyers_grants_without_granting_acces
     );
     assert_eq!(fake.lock().unwrap().checks.len(), 3);
 
-    fake.lock().unwrap().answer = json!({"entitled": false});
+    fake.lock().unwrap().answer = json!({"decision": "not_entitled", "entitled": false});
     money.refresh_grants(USER);
     assert!(
         !is_premium(&money, USER).await,

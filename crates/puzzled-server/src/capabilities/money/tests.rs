@@ -162,5 +162,5 @@ fn parsed(value: Value) -> Catalog {
 }
 
 fn granted() -> Value {
-    json!({"entitled": true, "entitlement_grant": "g1"})
+    json!({"decision": "entitled", "entitled": true, "entitlement_grant": "g1"})
 }

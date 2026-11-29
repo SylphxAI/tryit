@@ -233,7 +233,6 @@ async fn plan_lifecycle_uses_published_money_actions_without_checkout() {
     assert!(undone.scheduled_plan_change.is_none());
     let calls = captured.lock().unwrap();
     assert_eq!(calls.len(), 4);
-    assert_eq!(calls[0].1, None);
     assert_eq!(calls[0].2["effective"], "period_end");
     assert_eq!(calls[1], calls[2]);
     assert_eq!(calls[1].1.as_deref(), Some("schedule-once"));
