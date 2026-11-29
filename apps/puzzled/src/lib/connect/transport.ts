@@ -13,8 +13,6 @@
 
 import type { Interceptor, Transport } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
-import { getOrCreateGuestDayId } from '@/lib/guest-day-id'
-import { GUEST_DAY_ID_KEY } from '@/lib/storage-keys'
 
 const DEV_DEFAULT_BASE = 'http://127.0.0.1:3001'
 
@@ -88,15 +86,12 @@ export function ensureGuestSession(base = resolveConnectBaseUrl()): Promise<Gues
 	if (guestSession) return guestSession
 	const url = `${normalizeConnectBaseUrl(base)}/v1/guest/session`
 	const bootstrap = async (): Promise<GuestSessionResult> => {
-		// Old progress lives under a raw id; the server claims it once into the new namespace.
-		const legacy = getOrCreateGuestDayId()
-		const body = JSON.stringify(legacy ? { legacyGuestId: legacy } : {})
 		const request = async () =>
 			fetch(url, {
 				method: 'POST',
 				credentials: 'include',
 				headers: { 'Content-Type': 'application/json' },
-				body,
+				body: '{}',
 			})
 		let response = await request().catch(() => undefined)
 		if (!response || [0, 502, 503, 504].includes(response.status)) {
@@ -114,19 +109,9 @@ export function ensureGuestSession(base = resolveConnectBaseUrl()): Promise<Gues
 		) {
 			throw new Error('guest_session_invalid_response')
 		}
-		// A 200 is final: a refused claim is never retried, so the key goes either way. It goes
-		// before the lock is released, so the next tab never offers it again.
-		if (legacy) {
-			try {
-				localStorage.removeItem(GUEST_DAY_ID_KEY)
-			} catch {
-				// Storage may be unavailable; the server refuses a second claim anyway.
-			}
-		}
 		return { issued: result.issued }
 	}
-	// Tabs bootstrap one at a time so a later Set-Cookie cannot overwrite the cookie that
-	// owns the claimed legacy progress.
+	// Serialize across tabs so concurrent first visits keep the same cookie.
 	const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
 	const pending = (async (): Promise<GuestSessionResult> =>
 		locks ? await locks.request('puzzled-guest-session', bootstrap) : await bootstrap())()
@@ -137,8 +122,7 @@ export function ensureGuestSession(base = resolveConnectBaseUrl()): Promise<Gues
 	return pending
 }
 
-// These requests use credentials already present. Practice never creates a guest
-// session or claims legacy daily state; only an account can be admitted.
+// These requests use credentials already present. Practice requires an account.
 const noGuestBootstrap = new Set([
 	'GetDaily',
 	'GetTodayProgress',

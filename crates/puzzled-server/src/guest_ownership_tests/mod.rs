@@ -7,7 +7,7 @@ mod concurrent_first_writes;
 mod cookie_issuance;
 mod daily_play;
 mod identity_isolation;
-mod legacy_claim;
+mod legacy_preservation;
 mod support;
 
 // Register tests here to keep the flat names checked by Migration Integrity.
@@ -77,12 +77,6 @@ async fn bootstrap_is_zero_database_and_unknown_read_does_not_allocate() {
 }
 
 #[tokio::test]
-async fn legacy_claim_without_database_is_unavailable_so_the_client_keeps_its_key() {
-    cookie_issuance::legacy_claim_without_database_is_unavailable_so_the_client_keeps_its_key()
-        .await;
-}
-
-#[tokio::test]
 async fn plain_bootstrap_without_database_still_issues() {
     cookie_issuance::plain_bootstrap_without_database_still_issues().await;
 }
@@ -123,31 +117,6 @@ async fn legacy_guest_write_and_completion_paths_have_no_player_effects() {
 }
 
 #[tokio::test]
-async fn legacy_claim_keeps_streak_and_history_and_leaves_nothing_under_legacy() {
-    legacy_claim::legacy_claim_keeps_streak_and_history_and_leaves_nothing_under_legacy().await;
-}
-
-#[tokio::test]
-async fn replaying_the_legacy_id_with_another_token_claims_nothing() {
-    legacy_claim::replaying_the_legacy_id_with_another_token_claims_nothing().await;
-}
-
-#[tokio::test]
-async fn account_backed_or_registered_legacy_id_is_refused() {
-    legacy_claim::account_backed_or_registered_legacy_id_is_refused().await;
-}
-
-#[tokio::test]
-async fn two_concurrent_legacy_claims_have_exactly_one_winner() {
-    legacy_claim::two_concurrent_legacy_claims_have_exactly_one_winner().await;
-}
-
-#[tokio::test]
-async fn wrong_origin_legacy_claim_is_forbidden_without_database_effect() {
-    legacy_claim::wrong_origin_legacy_claim_is_forbidden_without_database_effect().await;
-}
-
-#[tokio::test]
-async fn signed_in_player_with_legacy_id_ends_with_history_on_the_account() {
-    legacy_claim::signed_in_player_with_legacy_id_ends_with_history_on_the_account().await;
+async fn bootstrap_refuses_ownership_metadata_and_preserves_progress() {
+    legacy_preservation::bootstrap_refuses_ownership_metadata_and_preserves_progress().await;
 }

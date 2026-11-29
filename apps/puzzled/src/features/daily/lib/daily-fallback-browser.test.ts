@@ -4,9 +4,9 @@ import { create, toJson } from '@bufbuild/protobuf'
 import { GetDailyResponseSchema } from '@/gen/connect/puzzled/v1/puzzle_pb'
 import { createPuzzleServiceClient } from '@/lib/connect/puzzle-client'
 import { resetConnectTransportCache } from '@/lib/connect/transport'
-import { GUEST_DAY_ID_KEY } from '@/lib/storage-keys'
 import { loadDailySnapshot } from './daily-fallback'
 
+const LEGACY_PROGRESS_KEY = 'puzzled:guest:day-id'
 const CONNECT_BASE = 'https://guest-transport.test'
 type BrowserGlobals = {
 	window?: unknown
@@ -32,7 +32,7 @@ afterEach(() => {
 test('fallback GetDaily does not bootstrap a guest or mutate stored progress', async () => {
 	resetConnectTransportCache()
 	const legacyData = 'test-local-progress-reference'
-	const store = new Map<string, string>([[GUEST_DAY_ID_KEY, legacyData]])
+	const store = new Map<string, string>([[LEGACY_PROGRESS_KEY, legacyData]])
 	globals.window = globalThis
 	globals.localStorage = {
 		getItem: (key: string) => store.get(key) ?? null,
@@ -69,7 +69,7 @@ test('fallback GetDaily does not bootstrap a guest or mutate stored progress', a
 	expect(requests[0]?.url).toBe(`${CONNECT_BASE}/puzzled.v1.PuzzleService/GetDaily`)
 	expect(requests[0]?.credentials).toBe('include')
 	expect(requests.every((request) => request.headers.get('x-puzzled-guest-id') === null)).toBe(true)
-	expect(store.get(GUEST_DAY_ID_KEY)).toBe(legacyData)
+	expect(store.get(LEGACY_PROGRESS_KEY)).toBe(legacyData)
 	expect((globals.document as { cookie: string }).cookie).toBe('puzzled_guest_id=legacy-data-only')
 	expect(snapshot).toMatchObject({ kind: 'startable', puzzleDate: '2026-09-10' })
 })

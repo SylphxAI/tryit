@@ -172,8 +172,9 @@ separate measures. This is a read of current retained sessions, not a new event
 log or an immutable historical total; erasure and provenance changes can affect it.
 
 Identity is derived from existing server evidence at read time, not from a
-browser status lookup. Adoption or legacy-claim provenance proves guest origin
-and takes precedence over the new owner's account mapping. Otherwise, an Auth
+browser status lookup. Recorded guest-origin provenance takes precedence over
+the current owner's account mapping for report classification; it is not proof
+of ownership. Otherwise, an Auth
 mapping or guest credential already created by the stored finish timestamp
 establishes that bucket if the other is absent. Missing, later-only or conflicting
 evidence remains `unknown` and still counts in the total. No player ID, exact time,

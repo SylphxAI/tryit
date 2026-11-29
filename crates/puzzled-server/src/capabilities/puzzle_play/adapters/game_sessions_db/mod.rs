@@ -17,9 +17,7 @@ pub use completion::{
     has_ritual_completion_on_connection, load_completed_session,
     load_completed_session_on_connection, CompletedSession,
 };
-pub use guest_adoption::{
-    adopt_guest_sessions, adopt_guest_sessions_on_connection, reassign_sessions,
-};
+pub use guest_adoption::{adopt_guest_sessions, adopt_guest_sessions_on_connection};
 pub(crate) use persistence::storage_elapsed_ms;
 pub use persistence::{
     persist_game_session, persist_validated_session, persist_validated_session_on_connection,

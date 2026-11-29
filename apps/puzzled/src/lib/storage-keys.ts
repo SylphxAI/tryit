@@ -58,8 +58,6 @@ export const CHALLENGE_KEY = 'puzzled:challenge:share'
 // Guest User Data
 // ==========================================
 export const GUEST_GAMES_KEY = 'puzzled:guest:games'
-/** Stable guest-day UUID (client-bound); sent as X-Puzzled-Guest-Id for free ritual finishes. */
-export const GUEST_DAY_ID_KEY = 'puzzled:guest:day-id'
 
 // ==========================================
 // Game Session (dynamic per game)

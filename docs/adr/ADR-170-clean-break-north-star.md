@@ -43,8 +43,8 @@ clean-break end state that replaces all of it.
 - Puzzles are served from the content store (`daily_puzzles`) with solutions
   held server-side; sudoku additionally has deterministic on-server
   generation as a fallback.
-- `SubmitGuess` requires verified identity **or** stable guest-day id
-  (`X-Puzzled-Guest-Id` / `puzzled_guest_id` → `guest_<uuid>`), derives the
+- `SubmitGuess` requires verified identity or a server-issued guest credential,
+  derives the
   served puzzle (`puzzle_id`/`puzzle_date`, never a client seed), validates the
   final submission against the server's frozen puzzle constraints via the pure per-game dispatch
   (all 17 games), rejects already-played, and persists verified results.

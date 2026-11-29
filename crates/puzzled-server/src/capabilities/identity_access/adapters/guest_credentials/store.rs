@@ -154,31 +154,6 @@ pub(crate) async fn issue_with_first_candidate(
     }
 }
 
-/// True when any user-keyed table still holds rows owned by the player
-/// (credential and adoption-provenance columns are not ownership).
-pub(super) async fn has_player_rows(
-    connection: &mut PgConnection,
-    player: Uuid,
-) -> Result<bool, sqlx::Error> {
-    for (table, column, _) in
-        crate::capabilities::preferences::adapters::account_deletion::USER_KEYED_COLUMNS
-    {
-        if *table == "guest_credentials" || *column == "adopted_from_guest" {
-            continue;
-        }
-        let statement =
-            format!("SELECT EXISTS (SELECT 1 FROM \"{table}\" WHERE \"{column}\" = $1)");
-        if sqlx::query_scalar(sqlx::AssertSqlSafe(statement))
-            .bind(player)
-            .fetch_one(&mut *connection)
-            .await?
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 #[path = "allocation_tests.rs"]
