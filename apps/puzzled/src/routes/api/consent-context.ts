@@ -26,14 +26,18 @@ export function GET({ request }: { request: Request }) {
 			?.split(',')
 			.some((value) => value.trim() === '1') ?? false
 	const signup = takeSignalSignUp(request, headers)
+	// Match the API's verification-traffic exclusion; a publishable key cannot attest QA.
+	const verification =
+		request.headers.has('x-puzzled-verification') ||
+		request.headers.get('user-agent')?.startsWith('puzzled-verify-live/')
 	return Response.json(
 		{
 			region: analytics_storage === 'granted' ? 'ROW' : 'EEA',
 			optOutMarket: OPT_OUT_MARKETS.has(country),
 			gpc,
-			signup: gpc ? undefined : signup,
+			signup: gpc || verification ? undefined : signup,
 			ids: { ...googleTagIds(env), meta: metaPixelId(env) },
-			stream: signalStreamConfig(),
+			stream: verification ? undefined : signalStreamConfig(),
 		},
 		{ headers },
 	)

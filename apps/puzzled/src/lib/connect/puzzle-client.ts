@@ -126,13 +126,13 @@ export async function startDaily(input: {
 	gameSlug: string
 	puzzleDate: string
 	difficulty?: string
-}): Promise<GetDailyResponse> {
+}) {
 	await ensureGuestSession()
-	const { daily } = await createPuzzleServiceClient().startDaily(
+	const response = await createPuzzleServiceClient().startDaily(
 		create(StartDailyRequestSchema, input),
 	)
-	if (!daily) throw new Error('missing_daily_snapshot')
-	return daily
+	if (!response.daily) throw new Error('missing_daily_snapshot')
+	return { daily: response.daily, signalGuestStart: response.signalGuestStart }
 }
 
 /**

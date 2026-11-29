@@ -101,12 +101,14 @@ Browser stages use the same consent gate as page views. The API owns `begin_chec
 
 | Stage | Sent when | Properties (allowlisted) |
 | --- | --- | --- |
-| `game_start` | a playable daily or archive board is first shown | `game_slug`, `mode` |
-| `game_finish` | the api accepted a finish (`valid`, matching status) | `game_slug`, `mode`, `status` |
+| `landing_view` | a consented, allowlisted public-route visit commits | `path` |
+| `core_action` | the API commits a new explicit guest daily pick or accepts and commits a guest daily finish (verification traffic excluded) | `action_kind` (`game_start` or `game_finish`), `game_slug`, `mode`; `status` on finish only |
 | `pricing_or_paywall_view` | a price row or lock panel heading is visible, once per surface per page load | `entry_surface` |
 | `begin_checkout` | API, after Money creates the checkout and before returning the redirect URL | `entry_surface` |
 | `sign_up` | Auth confirmed creation and the new verified session was issued | `method` |
 | `purchase` | the return page received the api's Money-settled receipt | `value`, `currency` |
+
+Gameplay duration is omitted: the stored elapsed time originates in the client submission.
 
 `entry_surface` is the `trustedEntrySurface` enum; anything else is `other`.
 `purchase` uses a SHA-256 of the processor order id as its event id (stable,

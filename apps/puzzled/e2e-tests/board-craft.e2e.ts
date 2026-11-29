@@ -27,7 +27,12 @@ async function routeSudoku(page: Page) {
 		route.fulfill({ json: { ...daily, requiresStart: true } }),
 	)
 	await page.route('**/puzzled.v1.PuzzleService/StartDaily', (route) =>
-		route.fulfill({ json: { daily: { ...daily, puzzleDataJson: JSON.stringify(puzzleData) } } }),
+		route.fulfill({
+			json: {
+				daily: { ...daily, puzzleDataJson: JSON.stringify(puzzleData) },
+				signalGuestStart: true,
+			},
+		}),
 	)
 	await page.route('**/puzzled.v1.PuzzleService/SubmitGuess', (route) =>
 		route.fulfill({ json: { valid: false, error: 'Craft fixture: no finish accepted' } }),
@@ -91,15 +96,15 @@ test.describe('browser Signal regional consent', () => {
 		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'US' })
 		await routeSudoku(page)
 		await page.goto('/en-US/games/sudoku?difficulty=easy&start=1&ref=fixture#play')
-		await expect.poll(() => eventNames).toContain('page_view')
+		await expect.poll(() => eventNames).toContain('landing_view')
 		await page.locator('[data-game-stage="start"]').getByRole('button').click()
-		await expect.poll(() => eventNames).toContain('game_start')
+		await expect.poll(() => eventNames).toContain('core_action')
 		const signupCookie = async () =>
 			(await page.context().cookies()).find(({ name }) => name === 'puzzled_signup_attr')?.value
 		expect(await signupCookie()).toBeUndefined()
 		// The immersive play view omits the footer. Keep the same qualification
 		// and referral on the homepage, then exercise the real settings control.
-		const views = () => eventNames.filter((event) => event === 'page_view').length
+		const views = () => eventNames.filter((event) => event === 'landing_view').length
 		const previousViews = views()
 		await page.goto('/?ref=fixture')
 		await expect.poll(views).toBeGreaterThan(previousViews)

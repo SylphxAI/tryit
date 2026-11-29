@@ -132,6 +132,8 @@ message SubmitGuessResponse {
   // The answer, sent only once this finish is accepted (the player's one
   // finish for the day), so a result card can show it. Never sent earlier.
   string reveal_json = 8 [features.field_presence = EXPLICIT];
+  // A committed daily guest finish outside verification traffic.
+  bool signal_guest_finish = 9;
 }
 
 // CheckGuess grades one in-game guess against the served puzzle, so the
@@ -202,6 +204,8 @@ message StartDailyRequest {
 
 message StartDailyResponse {
   GetDailyResponse daily = 1;
+  // A newly committed explicit guest pick outside verification traffic.
+  bool signal_guest_start = 2;
 }
 
 // Practice is independent of daily picks, progress and streaks.

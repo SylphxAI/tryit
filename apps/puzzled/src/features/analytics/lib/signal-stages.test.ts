@@ -4,8 +4,7 @@ import { setConsentContext } from './consent'
 import {
 	resetPricingOrPaywallViews,
 	stageEntrySurface,
-	trackGameFinishStage,
-	trackGameStartStage,
+	trackCoreAction,
 	trackPricingOrPaywallView,
 	trackPurchaseStage,
 } from './signal-stages'
@@ -39,8 +38,8 @@ function page(choice: string | null) {
 }
 
 async function everyStage() {
-	trackGameStartStage('sudoku', 'daily')
-	trackGameFinishStage('sudoku', 'daily', 'won')
+	trackCoreAction('sudoku', 'start')
+	trackCoreAction('sudoku', 'won')
 	trackPricingOrPaywallView('game_unlock')
 	await trackPurchaseStage({ orderId: 'pi_fixture_paid', value: 4.99, currency: 'USD' })
 }
@@ -75,8 +74,11 @@ test('a saved grant emits each stage with only allowlisted properties', async ()
 	trackPricingOrPaywallView('game_unlock') // Same surface on the same page load: once.
 	trackPricingOrPaywallView('free-form <script>')
 	expect(sent.map((e) => [e.event_name, e.properties])).toEqual([
-		['game_start', { game_slug: 'sudoku', mode: 'daily' }],
-		['game_finish', { game_slug: 'sudoku', mode: 'daily', status: 'won' }],
+		['core_action', { action_kind: 'game_start', game_slug: 'sudoku', mode: 'daily' }],
+		[
+			'core_action',
+			{ action_kind: 'game_finish', game_slug: 'sudoku', mode: 'daily', status: 'won' },
+		],
 		['pricing_or_paywall_view', { entry_surface: 'game_unlock' }],
 		['purchase', { value: 4.99, currency: 'USD' }],
 		['pricing_or_paywall_view', { entry_surface: 'other' }],
@@ -108,7 +110,7 @@ test('purchase needs a well-formed settled receipt; invalid or non-positive valu
 		{ orderId: 'pi_ok', value: 4.99, currency: 'usd' },
 	])
 		expect(await trackPurchaseStage(receipt)).toBe(false)
-	expect(trackGameStartStage('not-a-game', 'daily')).toBe(false)
+	expect(trackCoreAction('not-a-game', 'start')).toBe(false)
 	expect(sent).toHaveLength(0)
 })
 

@@ -278,16 +278,16 @@ test('Wave 1 stays off without a saved grant; EEA never captures the pre-grant l
 })
 
 test.each(['US', 'CA', 'AU', 'NZ', 'JP', 'HK', 'TW', 'SG', 'AE', 'IL'])(
-	'%s sends one page view and one game start without a saved choice',
+	'%s sends one landing view and one core action without a saved choice',
 	async (country) => {
 		const { store, requests } = signalBrowser()
 		await context(country, undefined, stream)
 		trackSignalPage('/pricing')
 		trackSignalPage('/pricing')
-		expect(trackSignalEvent('game_start', { game_slug: 'sudoku', mode: 'daily' })).toBe(true)
+		expect(trackSignalEvent('core_action', { game_slug: 'sudoku', mode: 'daily' })).toBe(true)
 		expect(requests.map((req) => req.body.events[0].event_name)).toEqual([
-			'page_view',
-			'game_start',
+			'landing_view',
+			'core_action',
 		])
 		expect(store.has(CONSENT_KEY)).toBe(false)
 	},
@@ -299,7 +299,7 @@ test.each(['DE', 'GB', 'CH', 'KR', 'XX', 'T1', 'US, US', undefined, 'BR'])(
 		const { requests, store } = signalBrowser()
 		await context(country, undefined, stream)
 		trackSignalPage('/pricing')
-		expect(trackSignalEvent('game_start', {})).toBe(false)
+		expect(trackSignalEvent('core_action', {})).toBe(false)
 		expect(requests).toHaveLength(0)
 		if (country === 'BR') {
 			// The broader ROW default for checkout isn't the browser stream policy.
@@ -317,7 +317,7 @@ test('without context or readable storage, a default grant cannot enable ingesti
 	const { requests, store } = signalBrowser()
 	store.set(CONSENT_KEY, 'granted')
 	trackSignalPage('/pricing')
-	expect(trackSignalEvent('game_start', {})).toBe(false)
+	expect(trackSignalEvent('core_action', {})).toBe(false)
 	await context('US', undefined, stream)
 	const { localStorage } = window
 	const read = localStorage.getItem
@@ -326,7 +326,7 @@ test('without context or readable storage, a default grant cannot enable ingesti
 	}
 	try {
 		trackSignalPage('/pricing')
-		expect(trackSignalEvent('game_start', {})).toBe(false)
+		expect(trackSignalEvent('core_action', {})).toBe(false)
 		expect(requests).toHaveLength(0)
 	} finally {
 		localStorage.getItem = read
@@ -340,12 +340,12 @@ test('late refusal and context reset stop an eligible stream', async () => {
 	expect(requests).toHaveLength(1)
 	setConsentContext(null)
 	trackSignalPage('/games')
-	expect(trackSignalEvent('game_start', {})).toBe(false)
+	expect(trackSignalEvent('core_action', {})).toBe(false)
 	expect(requests).toHaveLength(1)
 	await context('US', undefined, stream)
 	saveCookieChoice('denied')
 	trackSignalPage('/games')
-	expect(trackSignalEvent('game_start', {})).toBe(false)
+	expect(trackSignalEvent('core_action', {})).toBe(false)
 	expect(store.has(`${SIGNAL_STORAGE_KEY}.touch`)).toBe(false)
 	expect(requests).toHaveLength(1)
 })
@@ -355,7 +355,7 @@ test('rechecks eligibility at dispatch if the saved grant disappears during enco
 	await context('BR', undefined, stream)
 	saveCookieChoice('granted')
 	expect(
-		trackSignalEvent('game_start', {
+		trackSignalEvent('core_action', {
 			get game_slug() {
 				store.delete(CONSENT_KEY)
 				return 'sudoku'
@@ -390,8 +390,8 @@ for (const choice of ['analytics_only', 'granted'] as const) {
 		})
 		expect(req.body.consent).toBe('granted')
 		const event = req.body.events[0]
-		expect(event.event_id).toBe(`${event.session_id}:page_view:1`)
-		expect(event.event_name).toBe('page_view')
+		expect(event.event_id).toBe(`${event.session_id}:landing_view:1`)
+		expect(event.event_name).toBe('landing_view')
 		const fields = Object.fromEntries(
 			Object.entries(campaign).filter(([key]) => choice === 'granted' || key.startsWith('utm_')),
 		)
@@ -408,7 +408,7 @@ for (const choice of ['analytics_only', 'granted'] as const) {
 		expect(requests).toHaveLength(2)
 		const second = requests[1].body.events[0]
 		expect(second.session_id).toBe(event.session_id)
-		expect(second.event_id).toBe(`${event.session_id}:page_view:2`)
+		expect(second.event_id).toBe(`${event.session_id}:landing_view:2`)
 		expect([...store.values()].join(' ')).not.toContain(event.session_id)
 	})
 }

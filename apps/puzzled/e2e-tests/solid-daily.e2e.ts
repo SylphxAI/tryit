@@ -11,6 +11,7 @@ import fiveGoldens from '../../../crates/puzzled-core/tests/fixtures/generate/wo
 import ladderGoldens from '../../../crates/puzzled-core/tests/fixtures/generate/word-ladder.json'
 import { gamePath } from '../src/lib/game-slug'
 import { productDayKey } from '../src/lib/product-day'
+import { CONSENT_KEY } from '../src/lib/storage-keys'
 
 const boardStage = '[data-game-stage="board"]'
 const date = productDayKey()
@@ -26,8 +27,40 @@ async function mount(
 		reveal?: unknown
 		persistFinish?: boolean
 		rejectFirst?: boolean
+		signal?: 'allowed' | 'denied' | 'unmarked'
 	},
 ) {
+	const signalEvents: { event_name: string; properties: Record<string, unknown> }[] = []
+	const signal = options?.signal
+	if (signal) {
+		const origin = new URL(test.info().project.use.baseURL ?? 'http://localhost:3000').origin
+		if (!['localhost', '127.0.0.1'].includes(new URL(origin).hostname))
+			throw new Error('Signal test requires a local fixture')
+		await page.route('**/*', (r) =>
+			new URL(r.request().url()).origin === origin ? r.fallback() : r.abort(),
+		)
+		await page.route('**/api/consent-context', (r) =>
+			r.fulfill({
+				json: {
+					region: 'ROW',
+					gpc: false,
+					optOutMarket: true,
+					stream: { apiKey: 'sylphx_pk_local_fixture', baseUrl: 'https://signal.example.test' },
+				},
+			}),
+		)
+		await page.route('https://signal.example.test/v1/analytics/events:batch', (r) => {
+			if (r.request().method() === 'POST') signalEvents.push(...r.request().postDataJSON().events)
+			return r.fulfill({
+				status: 204,
+				headers: {
+					'access-control-allow-origin': origin,
+					'access-control-allow-methods': 'POST',
+					'access-control-allow-headers': 'content-type,x-sylphx-key',
+				},
+			})
+		})
+	}
 	let starts = 0
 	let guests = 0
 	let completed = false
@@ -73,7 +106,9 @@ async function mount(
 			case 'StartDaily':
 				starts++
 				expect(body).toMatchObject({ gameSlug, puzzleDate: date })
-				return r.fulfill({ json: { daily: snapshot } })
+				return r.fulfill({
+					json: { daily: snapshot, signalGuestStart: !!signal && signal !== 'unmarked' },
+				})
 			case 'CheckGuess': {
 				if (!options?.grade) throw new Error('Unexpected grade request')
 				const grade = await options.grade(body)
@@ -91,7 +126,12 @@ async function mount(
 						? { valid: false, gameSlug, error: 'invalid_submission' }
 						: failOnce && submits.length === 1
 							? { valid: false, error: 'unavailable', revealJson: JSON.stringify(options?.reveal) }
-							: { valid: true, status: body.status, revealJson: JSON.stringify(options?.reveal) },
+							: {
+									valid: true,
+									status: body.status,
+									revealJson: JSON.stringify(options?.reveal),
+									signalGuestFinish: !!signal && signal !== 'unmarked',
+								},
 				})
 			}
 			case 'ShareResult':
@@ -110,57 +150,79 @@ async function mount(
 	const start = page.locator('[data-game-stage="start"]').getByRole('button', { name: 'Play' })
 	await expect(start).toBeVisible()
 	expect([guests, starts, submits.length]).toEqual([0, 0, 0])
+	if (signal === 'allowed')
+		await expect.poll(() => signalEvents.map((e) => e.event_name)).toEqual(['landing_view'])
 	await start.click()
 	const board = page.locator(boardStage)
 	await expect(board).toBeVisible()
 	expect([guests, starts]).toEqual([1, 1])
-	return { board, submits }
+	return { board, submits, signalEvents }
 }
 
-test('Paint uses clue-only cells and retries the identical finish intent', async ({ page }) => {
-	await page.setViewportSize({ width: 360, height: 750 })
-	const { board, submits } = await mount(
-		page,
-		'nonogram',
-		{
-			width: 2,
-			height: 2,
-			rowClues: [[1], [1]],
-			colClues: [[1], [1]],
-		},
-		true,
-	)
-	await board.getByRole('button', { name: 'Mark', exact: true }).click()
-	await board.getByRole('button', { name: 'Row 1, Column 2' }).click()
-	await expect(board.getByRole('button', { name: 'Row 1, Column 2' })).toHaveAttribute(
-		'data-marked',
-		'true',
-	)
-	await board.getByRole('button', { name: 'Fill', exact: true }).click()
-	await board.getByRole('button', { name: 'Row 1, Column 1' }).click()
-	expect(submits).toHaveLength(0)
-	await board.getByRole('button', { name: 'Row 2, Column 2' }).click()
-	const retry = board.getByRole('button', { name: 'Try again' })
-	await expect(retry).toBeVisible()
-	await expect(board.getByText('Picture Complete!')).toHaveCount(0)
-	expect(submits).toHaveLength(1)
-	expect(submits[0].key).toBeTruthy()
-	expect(submits[0].body).toMatchObject({
-		gameSlug: 'nonogram',
-		puzzleDate: date,
-		difficulty: 'easy',
-		status: 'won',
-	})
-	expect(JSON.parse(String(submits[0].body.submissionJson))).toEqual({
-		finalGrid: [
-			[true, false],
-			[false, true],
-		],
-	})
-	await retry.click()
-	await expect(board.getByText('Picture Complete!')).toBeVisible()
-	expect(submits).toEqual([submits[0], submits[0]])
-	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+test.describe('guest Signal stages', () => {
+	test.use({ bypassCSP: true })
+	for (const signal of ['allowed', 'denied', 'unmarked'] as const) {
+		test(`Paint retries the identical finish intent (Signal: ${signal})`, async ({ page }) => {
+			if (signal === 'denied')
+				await page.addInitScript((key) => localStorage.setItem(key, 'denied'), CONSENT_KEY)
+			await page.setViewportSize({ width: 360, height: 750 })
+			const { board, submits, signalEvents } = await mount(
+				page,
+				'nonogram',
+				{
+					width: 2,
+					height: 2,
+					rowClues: [[1], [1]],
+					colClues: [[1], [1]],
+				},
+				true,
+				{ puzzleId: '', signal },
+			)
+			const actions = () =>
+				signalEvents.filter((e) => e.event_name === 'core_action').map((e) => e.properties)
+			const start = { action_kind: 'game_start', game_slug: 'nonogram', mode: 'daily' }
+			if (signal === 'allowed') await expect.poll(actions).toEqual([start])
+			if (signal === 'unmarked') await expect.poll(() => signalEvents.length).toBeGreaterThan(0)
+			await board.getByRole('button', { name: 'Mark', exact: true }).click()
+			await board.getByRole('button', { name: 'Row 1, Column 2' }).click()
+			await expect(board.getByRole('button', { name: 'Row 1, Column 2' })).toHaveAttribute(
+				'data-marked',
+				'true',
+			)
+			await board.getByRole('button', { name: 'Fill', exact: true }).click()
+			await board.getByRole('button', { name: 'Row 1, Column 1' }).click()
+			expect(submits).toHaveLength(0)
+			await board.getByRole('button', { name: 'Row 2, Column 2' }).click()
+			const retry = board.getByRole('button', { name: 'Try again' })
+			await expect(retry).toBeVisible()
+			await expect(board.getByText('Picture Complete!')).toHaveCount(0)
+			expect(submits).toHaveLength(1)
+			expect(submits[0].key).toBeTruthy()
+			expect(submits[0].body).toMatchObject({
+				gameSlug: 'nonogram',
+				puzzleDate: date,
+				difficulty: 'easy',
+				status: 'won',
+			})
+			expect(JSON.parse(String(submits[0].body.submissionJson))).toEqual({
+				finalGrid: [
+					[true, false],
+					[false, true],
+				],
+			})
+			expect(actions()).toEqual(signal === 'allowed' ? [start] : [])
+			await retry.click()
+			await expect(board.getByText('Picture Complete!')).toBeVisible()
+			if (signal === 'allowed')
+				await expect
+					.poll(actions)
+					.toEqual([start, { ...start, action_kind: 'game_finish', status: 'won' }])
+			else expect(actions()).toEqual([])
+			if (signal === 'denied') expect(signalEvents).toEqual([])
+			expect(submits).toEqual([submits[0], submits[0]])
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+		})
+	}
 })
 
 test('Hunt accepts reverse drag and keyboard selection before saving the words', async ({

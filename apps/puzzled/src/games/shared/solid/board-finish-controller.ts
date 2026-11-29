@@ -1,6 +1,7 @@
 import { isFieldSet } from '@bufbuild/protobuf'
 import { createSignal, onCleanup, onMount } from 'solid-js'
 import { createGameBehavior } from '@/features/analytics/lib/behavioral-events'
+import { trackCoreAction } from '@/features/analytics/lib/signal-stages'
 import type { DailySnapshot } from '@/features/daily/lib/daily-fallback'
 import type { PuzzleDifficulty } from '@/games/types'
 import {
@@ -98,6 +99,8 @@ export function createBoardFinish(
 					result.status === status &&
 					(!practice || result.gameSlug === gameSlug)
 				) {
+					if (mode === 'daily' && 'signalGuestFinish' in result && result.signalGuestFinish)
+						trackCoreAction(gameSlug, status)
 					behavior.complete(status, timeSpentMs, practice ? null : (props.pickIndex ?? null))
 					if (!practice) draft.discard()
 					if (mode === 'daily') recordFirstFinishDay(props.puzzle.puzzleDate)
