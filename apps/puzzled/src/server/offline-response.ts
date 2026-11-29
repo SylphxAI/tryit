@@ -32,8 +32,21 @@ const copy = {
 	],
 } satisfies Record<Locale, readonly [title: string, body: string, retry: string]>
 
-function document(locale: Locale) {
-	const [title, body, retry] = copy[locale]
+const transientEnglish = ['Couldn’t load this page', 'Try again in a moment.'] as const
+const transientCopy = {
+	'en-US': transientEnglish,
+	'en-GB': transientEnglish,
+	es: ['No se pudo cargar esta página', 'Vuelve a intentarlo en unos momentos.'],
+	ja: ['ページを読み込めませんでした', '少し待ってから、もう一度お試しください。'],
+	'pt-BR': ['Não foi possível carregar esta página', 'Tente novamente em instantes.'],
+	'zh-CN': ['无法加载此页面', '请稍后重试。'],
+	'zh-HK': ['未能載入呢個頁面', '等一陣再試。'],
+	'zh-TW': ['無法載入這個頁面', '請稍後再試一次。'],
+} satisfies Record<Locale, readonly [title: string, body: string]>
+
+function document(locale: Locale, transient = false) {
+	const [title, body] = transient ? transientCopy[locale] : copy[locale]
+	const retry = copy[locale][2]
 	return `<!doctype html><html lang="${locale}"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex"/><title>${title} · Tryit</title><style>
 :root { color-scheme: light dark;
  --paper: #F7F4EE; --ink: #1A1712;
@@ -64,7 +77,12 @@ a:hover { opacity: .9; }
 }
 
 // The worker only caches this public, scriptless fallback, never visited pages.
-const bundle = Object.fromEntries(locales.map((locale) => [locale.toLowerCase(), document(locale)]))
+const bundle = {
+	...Object.fromEntries(locales.map((locale) => [locale.toLowerCase(), document(locale)])),
+	transient: Object.fromEntries(
+		locales.map((locale) => [locale.toLowerCase(), document(locale, true)]),
+	),
+}
 
 export function offlineResponse(request: Request) {
 	if (new URL(request.url).searchParams.get('format') === 'bundle') return Response.json(bundle)
