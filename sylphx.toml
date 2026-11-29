@@ -28,6 +28,15 @@ value = "didiCKiywr8dEMeGpaNF"
 [environments.production.env.META_PIXEL_ID]
 value = ""
 
+[environments.staging]
+jobs = []
+domains = [{ hostname = "staging.tryit.fun", service = "web" }]
+
+# API checkout/portal returns and allowed origin. Hosting derives the web
+# runtime's SYLPHX_PUBLIC_URL from the staging domain.
+[environments.staging.env.PUZZLED_PUBLIC_URL]
+value = "https://staging.tryit.fun"
+
 # Project-level schema gate (ADR-089 / DEPLOY-GUIDE). Ephemeral Job runs once
 # per push BEFORE writer services roll. Supersedes web-only release_command:
 # web runtime image has no atlas binary, so api-only crate deploys left

@@ -16,6 +16,24 @@ TODAY = date(2026, 11, 29)
 PROFILE = (ROOT / "product-standard.toml").read_text(encoding="utf-8")
 
 
+class StagingManifestTests(unittest.TestCase):
+    def test_staging_domain_and_return_origin(self):
+        staging = self.read_manifest()["environments"]["staging"]
+        self.assertEqual(staging["domains"], [{"hostname": "staging.tryit.fun", "service": "web"}])
+        self.assertEqual(staging["env"]["PUZZLED_PUBLIC_URL"], {"value": "https://staging.tryit.fun"})
+
+    def test_staging_has_no_jobs_or_compute_schedule_opt_in(self):
+        manifest = self.read_manifest()
+        self.assertEqual(manifest["environments"]["staging"]["jobs"], [])
+        enabled = [schedule["id"] for schedule in manifest["compute"]["schedules"] if schedule.get("previews")]
+        self.assertEqual(enabled, [])
+
+    @staticmethod
+    def read_manifest():
+        with (ROOT / "sylphx.toml").open("rb") as source:
+            return tomllib.load(source)
+
+
 class ProductStandardTests(unittest.TestCase):
     def test_profile(self):
         validate(tomllib.loads(PROFILE), TODAY)
