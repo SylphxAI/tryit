@@ -1,6 +1,6 @@
 /**
  * Consented ad-optimization funnel stages on the Signal stream:
- * core_action, pricing_or_paywall_view, and purchase.
+ * core_action and pricing_or_paywall_view.
  *
  * Every property is rebuilt from an allowlist, so no free-form text, player,
  * auth or customer identifier, or email can reach the payload. Delivery uses
@@ -11,7 +11,6 @@ import { trustedEntrySurface } from './checkout-entry-surface'
 import { trackSignalEvent } from './consent'
 
 const STATUSES = ['won', 'lost'] as const
-const ORDER_ID = /^[A-Za-z0-9_-]{1,128}$/
 
 /** An allowlisted entry surface; anything unknown, absent or malformed is `other`. */
 export function stageEntrySurface(value: unknown): string {
@@ -57,34 +56,4 @@ export function trackPricingOrPaywallView(surface: unknown): boolean {
 
 export function resetPricingOrPaywallViews(): void {
 	viewedSurfaces.clear()
-}
-
-/** The Money-settled receipt the api returned; there is no browser-asserted variant. */
-export type SettledReceipt = { orderId: string; value: number; currency: string }
-
-async function digest(value: string): Promise<string> {
-	const bytes = new Uint8Array(
-		await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)),
-	)
-	return btoa(String.fromCharCode(...bytes))
-		.replaceAll('+', '-')
-		.replaceAll('/', '_')
-		.replace(/=+$/, '')
-}
-
-/**
- * `purchase` from the api's settled checkout receipt only. The processor order
- * id is hashed into a stable event id, so a reload is deduplicated by Signal
- * and the raw id never leaves the page.
- */
-export async function trackPurchaseStage(receipt: SettledReceipt): Promise<boolean> {
-	const { orderId, value, currency } = receipt
-	if (!ORDER_ID.test(orderId) || !Number.isFinite(value) || value <= 0) return false
-	if (!/^[A-Z]{3}$/.test(currency)) return false
-	try {
-		const eventId = `purchase:${await digest(orderId)}`
-		return trackSignalEvent('purchase', { value, currency }, { eventId, numericValue: value })
-	} catch {
-		return false
-	}
 }

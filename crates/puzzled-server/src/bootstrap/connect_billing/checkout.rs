@@ -20,11 +20,7 @@ pub(super) async fn create_checkout(
 ) -> ServiceResult<CreateCheckoutResponse> {
     let req = request.to_owned_message();
     if optional_account(&ctx)?.is_some() {
-        let url = checkout_url(billing, ctx, req, None).await?;
-        return Response::ok(CreateCheckoutResponse {
-            url,
-            ..Default::default()
-        });
+        return Response::ok(checkout_response(billing, ctx, req, None).await?);
     }
 
     // Cold-guest checkout: validate plan-appropriate UK CCR disclosure
@@ -52,6 +48,7 @@ pub(super) async fn create_checkout(
         req.immediate_supply_consent,
     )
     .map_err(map_checkout_error)?;
+    let analytics = measurement.analytics_granted();
     let guest = money_checkout::create_guest_session(
         money,
         &catalog,
@@ -68,6 +65,11 @@ pub(super) async fn create_checkout(
     .map_err(map_checkout_error)?;
 
     let reply = CreateCheckoutResponse {
+        checkout_session_id: if analytics {
+            guest.created.session_id.clone()
+        } else {
+            String::new()
+        },
         url: guest.created.url,
         ..Default::default()
     };
@@ -95,12 +97,12 @@ pub(super) async fn create_checkout(
     Response::ok(reply)
 }
 
-pub(super) async fn checkout_url(
+pub(super) async fn checkout_response(
     billing: &BillingConnectService,
     ctx: RequestContext,
     req: CreateCheckoutRequest,
     request_id: Option<&str>,
-) -> Result<String, ConnectError> {
+) -> Result<CreateCheckoutResponse, ConnectError> {
     let identity = account(&ctx)?;
     require_purchase_allowed(&identity)?;
     let measurement = CheckoutAttribution::from_headers(ctx.headers());
@@ -110,7 +112,8 @@ pub(super) async fn checkout_url(
         .and_then(|value| value.to_str().ok())
         .and_then(money_checkout::safe_return_to);
     let (_, money) = billing.store()?;
-    let started = money_checkout(
+    let analytics = measurement.analytics_granted();
+    let mut started = money_checkout(
         billing,
         money,
         &identity,
@@ -119,8 +122,14 @@ pub(super) async fn checkout_url(
         request_id,
         measurement,
     )
-    .await;
-    started.map_err(map_checkout_error)
+    .await
+    .map_err(map_checkout_error)?;
+    if !analytics {
+        started.checkout_session_id.clear();
+    } else if !started.checkout_session_id.is_empty() {
+        started.signal_member_id = identity.user_id;
+    }
+    Ok(started)
 }
 
 /// A Money checkout: the buyer's consent is recorded, then the server
@@ -133,7 +142,7 @@ async fn money_checkout(
     return_to: Option<&str>,
     request_id: Option<&str>,
     measurement: CheckoutAttribution<'_>,
-) -> Result<String, CheckoutError> {
+) -> Result<CreateCheckoutResponse, CheckoutError> {
     let pool = billing
         .state
         .pool
@@ -167,7 +176,7 @@ async fn money_checkout(
     .await
     .map_err(CheckoutError::Failed)?;
     if let Some(request_id) = request_id {
-        return money_checkout::create_retained_session(
+        let url = money_checkout::create_retained_session(
             pool,
             money,
             &catalog,
@@ -181,9 +190,13 @@ async fn money_checkout(
             consent,
             measurement,
         )
-        .await;
+        .await?;
+        return Ok(CreateCheckoutResponse {
+            url,
+            ..Default::default()
+        });
     }
-    money_checkout::create_session(
+    let created = money_checkout::create_session(
         money,
         &catalog,
         &identity.user_id,
@@ -196,7 +209,12 @@ async fn money_checkout(
         measurement,
         Some(pool),
     )
-    .await
+    .await?;
+    Ok(CreateCheckoutResponse {
+        url: created.url,
+        checkout_session_id: created.session_id,
+        ..Default::default()
+    })
 }
 
 fn map_checkout_error(err: CheckoutError) -> ConnectError {

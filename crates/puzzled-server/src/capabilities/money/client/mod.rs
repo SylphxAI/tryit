@@ -6,7 +6,6 @@
 //! answer's `expire_time`; a Money call that fails answers "not entitled"
 //! (fail closed) and is never served stale past that cache window.
 
-mod attribution;
 mod catalog;
 mod checkout;
 mod entitlements;

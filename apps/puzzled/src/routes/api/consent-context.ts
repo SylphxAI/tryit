@@ -20,11 +20,8 @@ export function GET({ request }: { request: Request }) {
 	const candidate = /^[A-Z]{2}$/.test(country) && !STRICT_TERRITORIES.has(country) ? country : 'EEA'
 	const { analytics_storage } = resolveEffectiveConsent({ region: candidate })
 	const headers = new Headers({ 'cache-control': 'private, no-store' })
-	const gpc =
-		request.headers
-			.get('Sec-GPC')
-			?.split(',')
-			.some((value) => value.trim() === '1') ?? false
+	const signal = request.headers.get('Sec-GPC')
+	const gpc = signal !== null && signal !== '0'
 	const signup = takeSignalSignUp(request, headers)
 	// Match the API's verification-traffic exclusion; a publishable key cannot attest QA.
 	const verification =

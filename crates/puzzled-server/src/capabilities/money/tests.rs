@@ -28,8 +28,6 @@ struct FakeMoney {
     checks: Vec<Value>,
     sessions: Vec<Value>,
     reject_checkout: bool,
-    bindings: Vec<Value>,
-    signals: Vec<Value>,
     catalog: Value,
 }
 
@@ -133,38 +131,6 @@ fn fake_money_router(fake: Fake) -> Router {
             post(action),
         )
         .route("/v1/orgs/o/projects/p/envs/e/portal_sessions", post(portal))
-        .route(
-            "/v1/events/attribution_bindings",
-            post(
-                |State(fake): State<Fake>,
-                 headers: axum::http::HeaderMap,
-                 Json(body): Json<Value>| async move {
-                    assert_eq!(headers["x-sylphx-key"], "sylphx_pk_local_fixture");
-                    assert!(!headers.contains_key("authorization"));
-                    assert!(!headers.contains_key("cookie"));
-                    assert!(!headers.contains_key("referer"));
-                    fake.lock().unwrap().bindings.push(body);
-                    StatusCode::SERVICE_UNAVAILABLE // attribution failure must not block checkout
-                },
-            ),
-        )
-        .route(
-            "/v1/analytics/events:batch",
-            post(
-                |State(fake): State<Fake>,
-                 headers: axum::http::HeaderMap,
-                 Json(batch): Json<Value>| async move {
-                    assert_eq!(headers["x-sylphx-key"], "sylphx_pk_local_fixture");
-                    assert!(!headers.contains_key("authorization"));
-                    assert!(!headers.contains_key("cookie"));
-                    assert!(!headers.contains_key("referer"));
-                    assert!(!headers.contains_key("sec-gpc"));
-                    let mut fake = fake.lock().unwrap();
-                    fake.signals.push(batch);
-                    StatusCode::FORBIDDEN
-                },
-            ),
-        )
         .with_state(fake)
 }
 

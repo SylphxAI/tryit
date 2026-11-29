@@ -2,7 +2,7 @@ use connectrpc::{
     ConnectError, ErrorCode, RequestContext, Response, ServiceRequest, ServiceResult,
 };
 
-use super::checkout::checkout_url;
+use super::checkout::checkout_response;
 use super::{account, BillingConnectService};
 use crate::proto::puzzled::v1::{
     CreateCheckoutAttemptRequest, CreateCheckoutAttemptResponse, CreateCheckoutRequest,
@@ -21,7 +21,7 @@ pub(super) async fn create_checkout_attempt(
             "request_id_invalid",
         ));
     }
-    let url = checkout_url(
+    let checkout = checkout_response(
         billing,
         ctx,
         CreateCheckoutRequest {
@@ -35,7 +35,7 @@ pub(super) async fn create_checkout_attempt(
     )
     .await?;
     Response::ok(CreateCheckoutAttemptResponse {
-        url,
+        url: checkout.url,
         ..Default::default()
     })
 }

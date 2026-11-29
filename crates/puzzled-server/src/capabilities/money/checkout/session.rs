@@ -48,9 +48,6 @@ pub(crate) async fn create_guest_session(
         .await
         .map_err(|e: MoneyError| CheckoutError::Failed(e.to_string()))?;
     checkout_aliases::remember(pool, &created.processor_session_id, &created.session_id).await;
-    money
-        .bind_checkout_attribution(&created.session_id, &measurement)
-        .await;
     Ok(GuestCheckoutSession {
         created,
         plan_id: found_plan.plan_id,
@@ -75,7 +72,7 @@ pub(crate) async fn create_session(
     consent: Consent,
     measurement: CheckoutAttribution<'_>,
     pool: Option<&sqlx::PgPool>,
-) -> Result<String, CheckoutError> {
+) -> Result<super::super::client::CreatedCheckout, CheckoutError> {
     let mut body = prepare_session(
         money,
         catalog,
@@ -94,10 +91,7 @@ pub(crate) async fn create_session(
         .await
         .map_err(|e: MoneyError| CheckoutError::Failed(e.to_string()))?;
     checkout_aliases::remember(pool, &created.processor_session_id, &created.session_id).await;
-    money
-        .bind_checkout_attribution(&created.session_id, &measurement)
-        .await;
-    Ok(created.url)
+    Ok(created)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -148,7 +142,6 @@ pub(crate) async fn create_retained_session(
     {
         let processor = session["processor_session_id"].as_str().unwrap_or_default();
         checkout_aliases::remember(Some(pool), processor, id).await;
-        money.bind_checkout_attribution(id, &measurement).await;
     }
     Ok(url)
 }

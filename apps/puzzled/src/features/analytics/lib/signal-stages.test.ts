@@ -6,7 +6,6 @@ import {
 	stageEntrySurface,
 	trackCoreAction,
 	trackPricingOrPaywallView,
-	trackPurchaseStage,
 } from './signal-stages'
 
 const realFetch = globalThis.fetch
@@ -37,11 +36,10 @@ function page(choice: string | null) {
 	return sent
 }
 
-async function everyStage() {
+function everyStage() {
 	trackCoreAction('sudoku', 'start')
 	trackCoreAction('sudoku', 'won')
 	trackPricingOrPaywallView('game_unlock')
-	await trackPurchaseStage({ orderId: 'pi_fixture_paid', value: 4.99, currency: 'USD' })
 }
 
 afterEach(() => {
@@ -70,9 +68,10 @@ test('entry_surface is an allowlisted enum; unknown or free-form input becomes o
 test('a saved grant emits each stage with only allowlisted properties', async () => {
 	const sent = page('analytics_only')
 	setConsentContext({ region: 'EEA', gpc: false, stream })
-	await everyStage()
+	everyStage()
 	trackPricingOrPaywallView('game_unlock') // Same surface on the same page load: once.
 	trackPricingOrPaywallView('free-form <script>')
+	await Bun.sleep(15)
 	expect(sent.map((e) => [e.event_name, e.properties])).toEqual([
 		['core_action', { action_kind: 'game_start', game_slug: 'sudoku', mode: 'daily' }],
 		[
@@ -80,36 +79,15 @@ test('a saved grant emits each stage with only allowlisted properties', async ()
 			{ action_kind: 'game_finish', game_slug: 'sudoku', mode: 'daily', status: 'won' },
 		],
 		['pricing_or_paywall_view', { entry_surface: 'game_unlock' }],
-		['purchase', { value: 4.99, currency: 'USD' }],
 		['pricing_or_paywall_view', { entry_surface: 'other' }],
 	])
-	const purchase = sent[3]
-	expect(purchase?.event_id).toMatch(/^purchase:[A-Za-z0-9_-]{43}$/)
+
 	expect(JSON.stringify(sent)).not.toMatch(/pi_fixture_paid|@|private/)
 })
 
-test('the purchase event id is stable per settled order, so a reload deduplicates', async () => {
+test('invalid game slugs do not emit', () => {
 	const sent = page('granted')
 	setConsentContext({ region: 'ROW', gpc: false, stream })
-	await trackPurchaseStage({ orderId: 'pi_fixture_paid', value: 4.99, currency: 'USD' })
-	await trackPurchaseStage({ orderId: 'pi_fixture_paid', value: 4.99, currency: 'USD' })
-	await trackPurchaseStage({ orderId: 'pi_fixture_other', value: 4.99, currency: 'USD' })
-	expect(sent).toHaveLength(3)
-	expect(sent[0]?.event_id).toBe(sent[1]?.event_id)
-	expect(sent[2]?.event_id).not.toBe(sent[0]?.event_id)
-})
-
-test('purchase needs a well-formed settled receipt; invalid or non-positive values send nothing', async () => {
-	const sent = page('granted')
-	setConsentContext({ region: 'ROW', gpc: false, stream })
-	for (const receipt of [
-		{ orderId: '', value: 4.99, currency: 'USD' },
-		{ orderId: 'pi bad', value: 4.99, currency: 'USD' },
-		{ orderId: 'pi_ok', value: 0, currency: 'USD' },
-		{ orderId: 'pi_ok', value: Number.NaN, currency: 'USD' },
-		{ orderId: 'pi_ok', value: 4.99, currency: 'usd' },
-	])
-		expect(await trackPurchaseStage(receipt)).toBe(false)
 	expect(trackCoreAction('not-a-game', 'start')).toBe(false)
 	expect(sent).toHaveLength(0)
 })
@@ -125,13 +103,13 @@ for (const [name, choice, context] of refusals) {
 	test(`${name}: zero optional stage requests`, async () => {
 		const sent = page(choice)
 		setConsentContext({ ...context, stream })
-		await everyStage()
+		everyStage()
 		expect(sent).toHaveLength(0)
 	})
 }
 
 test('without consent context (not yet resolved) nothing is sent', async () => {
 	const sent = page('granted')
-	await everyStage()
+	everyStage()
 	expect(sent).toHaveLength(0)
 })

@@ -1,4 +1,3 @@
-import { uuidv7 } from '@sylphx/sdk/runtime'
 import {
 	createSignalBrowser,
 	resolveEffectiveConsent,
@@ -27,7 +26,9 @@ const META_CONSENT_VERSION = '2026-11-27'
 let context: ConsentContext | null = null
 let localDenial = false
 let browser: ReturnType<typeof createSignalBrowser> | undefined
-let session: { id: string; route?: string | null; navigation: number; stages: number } | undefined
+let streaming = false
+let signalMember: string | undefined
+let lastRoute: string | null | undefined
 
 function storedChoice(): SignalConsentChoice | null | undefined {
 	try {
@@ -97,20 +98,11 @@ export function setAccountUnder18(flagged: boolean): void {
 	accountUnder18 = flagged
 }
 
-/**
- * The single Meta gate (Pixel load, fbclid/fbc/fbp to the Events binding).
- * - Never under GPC (Sec-GPC or navigator.globalPrivacyControl) or for a
- *   flagged minor.
- * - Opt-out regions: eligible by default, like Google's click IDs; a saved
- *   refusal or analytics-only choice turns it off.
- * - Opt-in and unknown regions: require a saved full grant made at
- *   or after META_CONSENT_VERSION. An older grant never unlocks Meta.
- */
+/** Meta requires an explicit current grant in every region. */
 export function canUseMeta(): boolean {
 	const { signals, gpc } = cookieConsent()
 	if (gpc || accountUnder18 || !context) return false
 	if (signals.ad_storage !== 'granted' || signals.ad_user_data !== 'granted') return false
-	if (context.region === 'ROW') return true
 	const version = savedConsentVersion()
 	return (
 		canStoreMarketing() &&
@@ -127,7 +119,9 @@ export function notifyConsentChange(): void {
 function resetBrowser() {
 	browser?.dispose()
 	browser = undefined
-	session = undefined
+	streaming = false
+	signalMember = undefined
+	lastRoute = undefined
 }
 
 let landingHref: string | null = null
@@ -181,27 +175,24 @@ function syncBrowser() {
 	}
 	// Checkout can still capture a touch without enabling browser ingestion.
 	const stream = canIngestSignal(consent) ? context.stream : undefined
-	if (browser && Boolean(session) !== Boolean(stream)) resetBrowser()
+	if (browser && streaming !== Boolean(stream)) resetBrowser()
 	if (browser) return
-	const id = stream ? uuidv7() : undefined
 	browser = createSignalBrowser({
 		region: context.region,
 		gpc: context.gpc,
 		storageKey: SIGNAL_STORAGE_KEY,
-		ingest:
-			stream && id
-				? {
-						...stream,
-						sessionId: id,
-						distinctId: id,
-						fetch: ((input, init) => {
-							if (!canIngestSignal()) return Promise.reject(new Error('Signal consent unavailable'))
-							return fetch(input, { ...init, signal: AbortSignal.timeout(10_000) })
-						}) as typeof fetch,
-					}
-				: undefined,
+		getMetaConsent: () => (canUseMeta() ? 'granted' : undefined),
+		session: { resetAtMidnightTimeZone: 'Asia/Hong_Kong' },
+		ingest: stream && {
+			...stream,
+			linkAnonymousForErasure: true,
+			fetch: ((input, init) => {
+				if (!canIngestSignal()) return Promise.reject(new Error('Signal consent unavailable'))
+				return fetch(input, { ...init, signal: AbortSignal.timeout(10_000) })
+			}) as typeof fetch,
+		},
 	})
-	if (id) session = { id, navigation: 0, stages: 0 }
+	streaming = Boolean(stream)
 	captureLanding()
 }
 
@@ -248,11 +239,10 @@ export function captureSignalTouch() {
 export function trackSignalPage(path: string | null): void {
 	try {
 		syncBrowser()
-		if (!browser || !session || session.route === path) return
-		session.route = path
+		if (!browser || !streaming || lastRoute === path) return
+		lastRoute = path
 		if (!path) return
-		const eventId = `${session.id}:landing_view:${++session.navigation}`
-		void browser.track({ eventName: 'landing_view', eventId, properties: { path } }).catch(() => {})
+		void browser.track({ eventName: 'landing_view', properties: { path } }).catch(() => {})
 	} catch {
 		// Measurement must never interrupt navigation.
 	}
@@ -269,14 +259,67 @@ export function trackSignalEvent(
 ): boolean {
 	try {
 		syncBrowser()
-		if (!browser || !session) return false
-		const eventId = options.eventId ?? `${session.id}:${eventName}:${++session.stages}`
+		if (!browser || !streaming) return false
 		void browser
-			.track({ eventName, eventId, properties, numericValue: options.numericValue })
+			.track({
+				eventName,
+				eventId: options.eventId,
+				properties,
+				numericValue: options.numericValue,
+			})
 			.catch(() => {})
 		return true
 	} catch {
 		return false
+	}
+}
+
+/** Await the only attribution writer before navigating. An unavailable measurement
+ * endpoint cannot strand or retry a Money checkout. */
+export async function bindSignalCheckout(id: string, memberId?: string, gaMeasurementId?: string) {
+	const stream = context?.stream
+	if (!stream || !/^chk_[A-Za-z0-9_-]+$/.test(id) || !canIngestSignal()) return
+	try {
+		syncBrowser()
+		const sdk = browser
+		if (!sdk || !streaming) return
+		if (memberId !== signalMember) {
+			sdk.reset()
+			signalMember = undefined
+			if (memberId && !sdk.identify(memberId)) return
+			signalMember = memberId
+		}
+		const signal = AbortSignal.timeout(750)
+		const expired = new Promise<false>((resolve) => {
+			signal.addEventListener('abort', () => resolve(false), { once: true })
+		})
+		const eligible = () =>
+			!signal.aborted && sdk === browser && signalMember === memberId && canIngestSignal()
+		// A successful SDK receipt, not a caller-supplied identity, authorizes the binding.
+		if (
+			!(await Promise.race([sdk.track({ eventName: 'checkout_handoff' }), expired])) ||
+			!eligible()
+		)
+			return
+		await Promise.race([
+			sdk.bindCheckoutAttribution(
+				{ checkoutSessionId: id },
+				{
+					...stream,
+					bindingMode: 'managed-only',
+					gaMeasurementId,
+					pageLocation: new URL('/pricing', window.location.href),
+					signal,
+					fetch: ((input, init) => {
+						if (!eligible()) throw new Error('Signal consent unavailable')
+						return fetch(input, init)
+					}) as typeof fetch,
+				},
+			),
+			expired,
+		])
+	} catch {
+		// Money already created the checkout. Always let the buyer continue.
 	}
 }
 
