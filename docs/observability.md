@@ -82,37 +82,30 @@ analytics batcher are deleted.
 ## Consented Signal stream
 
 Signal uses the environment's `SYLPHX_PUBLISHABLE_KEY` with `analytics:ingest`
-on `SYLPHX_API_URL` (default `https://api.sylphx.com`). Web and API senders use
-`POST /v1/analytics/events:batch`, a fresh request with `X-Sylphx-Key`, and
-an explicit granted consent snapshot. GPC is enforced locally, not forwarded.
+on `SYLPHX_API_URL` (default https://api.sylphx.com). The browser SDK sends consented
+analytics to Signal and owns the single checkout attribution binding. Browser
+Signal defaults on only in US, CA, AU, NZ, JP, HK, TW, SG, AE and IL, subject
+to opt-out and GPC. Other markets require a saved analytics or full grant.
+Meta always needs an explicit current full grant, even where Google defaults on.
 
-Browser Signal defaults on, subject to GPC and opt-out, only in US, CA, AU,
-NZ, JP, HK, TW, SG, AE and IL. All other or unknown markets require a saved
-analytics or full grant. The private consent context returns a policy flag,
-not the country. Each committed public route visit sends one page view, with
-no raw query or referrer, one in-memory session per uninterrupted period of
-eligibility, and SDK-deduplicated campaign storage. Analytics-only never emits or retains click IDs. Checkout-start events
-use the existing checkout consent snapshot and an ID derived from the Money
-session, without player identifiers. Delivery is best effort with a 10 s timeout;
-missing scopes, failed requests and exhausted capacity do not delay checkout.
-The existing settled-conversion outbox is unchanged.
+The SDK manages tab sessions with a Hong Kong midnight reset. Money creates the
+checkout and returns its canonical ID; the browser attempts a managed binding
+only with a positive SDK receipt for that guest or member session. The combined
+handoff has a 750 ms deadline. No consent, no receipt, or an unavailable Signal
+endpoint never prevents payment. The guest claim secret remains HttpOnly.
 
-Browser stages use the same consent gate as page views. The API owns `begin_checkout`:
+| Stage | Sent when |
+| --- | --- |
+| `landing_view` | a consented public-route visit commits |
+| `core_action` | the API commits a new guest daily pick or finish |
+| `pricing_or_paywall_view` | a price row or lock heading is visible, once per surface |
+| `checkout_handoff` | the SDK requests a receipt for the current checkout session |
+| `begin_checkout` | Events joins Money's created checkout with a consented binding |
+| `sign_up` | Auth confirmed creation and issued the verified session |
+| `purchase` | Events projects Money's settled purchase; no browser Signal duplicate |
 
-| Stage | Sent when | Properties (allowlisted) |
-| --- | --- | --- |
-| `landing_view` | a consented, allowlisted public-route visit commits | `path` |
-| `core_action` | the API commits a new explicit guest daily pick or accepts and commits a guest daily finish (verification traffic excluded) | `action_kind` (`game_start` or `game_finish`), `game_slug`, `mode`; `status` on finish only |
-| `pricing_or_paywall_view` | a price row or lock panel heading is visible, once per surface per page load | `entry_surface` |
-| `begin_checkout` | API, after Money creates the checkout and before returning the redirect URL | `entry_surface` |
-| `sign_up` | Auth confirmed creation and the new verified session was issued | `method` |
-| `purchase` | the return page received the api's Money-settled receipt | `value`, `currency` |
-
-Gameplay duration is omitted: the stored elapsed time originates in the client submission.
-
-`entry_surface` is the `trustedEntrySurface` enum; anything else is `other`.
-`purchase` uses a SHA-256 of the processor order id as its event id (stable,
-so a reload deduplicates); no order, player, auth or customer id is sent.
+Browser GA4 and Meta Purchase still use the verified Money receipt, independently
+of Signal. The app passes only allowlisted checkout metadata to Money.
 
 GA4 `game_start` counts the first playable daily or archive board per visit,
 not a switch to explicit Play. It requires an effective analytics grant from

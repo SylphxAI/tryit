@@ -135,7 +135,8 @@ for (const [country, consent, gpc, entry, expected] of [
 			if (!granted) expect(encoded).toBeUndefined()
 			else {
 				const fields = JSON.parse(Buffer.from(encoded ?? '', 'base64url').toString('utf8'))
-				expect(fields).toMatchObject({ utm_source: 'fixture', ga_client_id: '12345.67890' })
+				expect(fields).toMatchObject({ utm_source: 'fixture' })
+				expect(fields).not.toHaveProperty('ga_client_id')
 				expect(fields.gclid).toBe(expected === 'full' ? 'click_1' : undefined)
 				expect(JSON.stringify(fields)).not.toContain('fixture@example.test')
 			}

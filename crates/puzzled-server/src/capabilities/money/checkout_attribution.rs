@@ -1,10 +1,8 @@
-//! Rust transport boundary for the browser Signal SDK snapshot. No geo policy
-//! here; validate the allowed snapshots and independently respect Sec-GPC.
+//! Consent-gated checkout metadata for Money. The SDK owns the Events binding.
 use axum::http::HeaderMap;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use puzzled_core::attribution::{clean_value, click_id, Attribution};
-use reqwest::Url;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Consent {
@@ -79,122 +77,16 @@ impl<'a> CheckoutAttribution<'a> {
         tags.gclid = current_click("gclid");
         tags.gbraid = current_click("gbraid");
         tags.wbraid = current_click("wbraid");
-        tags.fbclid = current_click("fbclid");
+        tags.fbclid = None;
         (tags.has_tag() || tags.has_click_id()).then_some(tags)
     }
-
-    pub(super) fn binding(&self, id: &str, public_origin: &str) -> Option<Value> {
-        if !token(id, 255) {
-            return None;
-        }
-        let choice = |allowed| if allowed { "granted" } else { "denied" };
-        let ad = self.consent == Consent::Granted;
-        let mut payload = json!({
-            "checkout_session_id": id,
-            "consent": {
-                "analytics_storage": choice(self.analytics_granted()),
-                "ad_storage": choice(ad),
-                "ad_user_data": choice(ad),
-                "ad_personalization": choice(ad)
-            }
-        });
-        if !self.analytics_granted() {
-            return Some(payload);
-        }
-        if let Some(client) = self.field("ga_client_id").filter(|value| {
-            value
-                .split_once('.')
-                .is_some_and(|(a, b)| digits(a, 20) && digits(b, 20))
-        }) {
-            payload["ga_client_id"] = json!(client);
-        }
-        if let Some(session) = self.field("ga_session_id").filter(|value| {
-            digits(value, 16)
-                && value
-                    .parse::<u64>()
-                    .is_ok_and(|n| (1..=9_007_199_254_740_991).contains(&n))
-        }) {
-            payload["ga_session_id"] = json!(session);
-        }
-        if ad {
-            for field in ["gclid", "gbraid", "wbraid"] {
-                if let Some(value) = self.field(field).filter(|value| signal_click(value)) {
-                    payload[field] = json!(value);
-                }
-            }
-            for field in ["fbc", "fbp"] {
-                if let Some(value) = self
-                    .field(field)
-                    .filter(|value| meta_cookie(value, field == "fbc"))
-                {
-                    payload[field] = json!(value);
-                }
-            }
-        }
-        // Rebuild from the configured storefront, never a supplied path or Referer.
-        if let Ok(mut page) = Url::parse(public_origin) {
-            if page.scheme() == "https" && page.username().is_empty() && page.password().is_none() {
-                page.set_path("/pricing");
-                page.set_query(None);
-                page.set_fragment(None);
-                for field in [
-                    "utm_source",
-                    "utm_medium",
-                    "utm_campaign",
-                    "utm_id",
-                    "utm_term",
-                    "utm_content",
-                    "utm_source_platform",
-                    "utm_creative_format",
-                    "utm_marketing_tactic",
-                ] {
-                    if let Some(value) = self.field(field).filter(|value| {
-                        !value.trim().is_empty()
-                            && value.len() <= 256
-                            && !value.contains('@')
-                            && !value.chars().any(char::is_control)
-                    }) {
-                        page.query_pairs_mut().append_pair(field, value);
-                    }
-                }
-                if page.as_str().len() > 1024 {
-                    page.set_query(None);
-                }
-                payload["page_location"] = json!(page.as_str());
-            }
-        }
-        Some(payload)
-    }
-}
-
-fn digits(value: &str, max: usize) -> bool {
-    !value.is_empty() && value.len() <= max && value.bytes().all(|b| b.is_ascii_digit())
-}
-
-fn signal_click(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 256
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
-}
-
-fn meta_cookie(value: &str, click: bool) -> bool {
-    if value.len() > 256 {
-        return false;
-    }
-    let mut parts = value.splitn(4, '.');
-    matches!((parts.next(), parts.next(), parts.next(), parts.next()),
-        (Some("fb"), Some(domain), Some(time), Some(id)) if digits(domain, 20) && digits(time, 20)
-            && if click { signal_click(id) } else { digits(id, 20) })
 }
 
 pub(crate) fn gpc(headers: &HeaderMap) -> bool {
-    headers.get_all("sec-gpc").iter().any(|value| {
-        value
-            .to_str()
-            .map_or(true, |value| value.split(',').any(|v| v.trim() == "1"))
-    })
+    let mut values = headers.get_all("sec-gpc").iter();
+    values
+        .next()
+        .is_some_and(|value| value.as_bytes() != b"0" || values.next().is_some())
 }
 
 fn single_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -243,83 +135,6 @@ fn allowed_surface(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn keys(value: &Value, out: &mut Vec<String>) {
-        match value {
-            Value::Object(map) => {
-                for (key, inner) in map {
-                    out.push(key.to_ascii_lowercase());
-                    keys(inner, out);
-                }
-            }
-            Value::Array(items) => items.iter().for_each(|inner| keys(inner, out)),
-            _ => {}
-        }
-    }
-
-    #[test]
-    fn binding_never_carries_personal_identifier_keys_under_full_ads_grant() {
-        // The privacy policy promises no email, phone, name, user agent or
-        // external id in conversion data, even when the browser snapshot offers them.
-        let snapshot = json!({
-            "ga_client_id": "123.456",
-            "ga_session_id": "1700000000",
-            "gclid": "Cj0KCQ-test",
-            "fbc": "fb.1.1700000000000.IwAR-test",
-            "fbp": "fb.1.1700000000000.1234567890",
-            "utm_source": "newsletter",
-            "email": "player@example.test",
-            "em": "0f1e2d",
-            "phone": "+15551234567",
-            "ph": "0f1e2d",
-            "name": "Player Name",
-            "fn": "player",
-            "ln": "name",
-            "user_agent": "Mozilla/5.0",
-            "client_user_agent": "Mozilla/5.0",
-            "external_id": "player-123"
-        });
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            "x-puzzled-signal-consent",
-            "granted,granted,granted,granted".parse().unwrap(),
-        );
-        headers.insert(
-            "x-puzzled-signal-attribution",
-            URL_SAFE_NO_PAD
-                .encode(snapshot.to_string())
-                .parse()
-                .unwrap(),
-        );
-        headers.insert("user-agent", "Mozilla/5.0".parse().unwrap());
-        let measurement = CheckoutAttribution::from_headers(&headers);
-        let payload = measurement
-            .binding("cs_test_123", "https://tryit.fun")
-            .expect("valid session id binds");
-        assert_eq!(payload["consent"]["ad_user_data"], "granted");
-        assert_eq!(payload["fbp"], "fb.1.1700000000000.1234567890");
-        let mut found = Vec::new();
-        keys(&payload, &mut found);
-        for forbidden in [
-            "email",
-            "em",
-            "phone",
-            "ph",
-            "name",
-            "fn",
-            "ln",
-            "user_agent",
-            "client_user_agent",
-            "external_id",
-        ] {
-            assert!(
-                !found.iter().any(|key| key == forbidden),
-                "binding carried {forbidden}: {payload}"
-            );
-        }
-        assert!(!payload.to_string().contains("player@example.test"));
-        assert!(!payload.to_string().contains("Mozilla"));
-    }
 
     #[test]
     fn entry_surface_enum_drops_even_token_shaped_private_values() {

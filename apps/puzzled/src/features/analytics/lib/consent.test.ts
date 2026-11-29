@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from 'bun:test'
 import { resolveEffectiveConsent } from '@sylphx/sdk/signal'
+import { startCheckout } from '@/lib/connect/billing-client'
+import { resetConnectTransportCache } from '@/lib/connect/transport'
 import { buildCsp } from '@/lib/csp'
 import { signalStreamConfig } from '@/lib/signal-config'
 import { CONSENT_KEY, CONSENT_VERSION_KEY, SIGNAL_STORAGE_KEY } from '@/lib/storage-keys'
@@ -17,23 +19,28 @@ import {
 } from './consent'
 
 const realFetch = globalThis.fetch
+const flush = () => Bun.sleep(15)
 const globals = globalThis as unknown as Record<string, unknown>
 const navigatorGpc = Object.getOwnPropertyDescriptor(navigator, 'globalPrivacyControl')
 const denied = 'denied,denied,denied,denied'
 const analytics = 'granted,denied,denied,denied'
 const full = 'granted,granted,granted,granted'
 const analyticsFields = {
-	ga_client_id: '12345.67890',
-	ga_session_id: '1234567890',
 	utm_source: 'fixture',
 }
 
 function browser(legacy?: string) {
 	const store = new Map<string, string>()
+	const tab = new Map<string, string>()
 	if (legacy) store.set('puzzled:consent:cookie', legacy)
 	globals.window = {
 		location: {
 			href: 'https://tryit.fun/pricing?gclid=fixture_g&fbclid=fixture_fb&utm_source=fixture&email=private',
+		},
+		sessionStorage: {
+			getItem: (k: string) => tab.get(k) ?? null,
+			setItem: tab.set.bind(tab),
+			removeItem: tab.delete.bind(tab),
 		},
 		localStorage: {
 			getItem: (k: string) => store.get(k) ?? null,
@@ -75,6 +82,7 @@ function snapshot() {
 
 afterEach(() => {
 	setConsentContext(null)
+	resetConnectTransportCache()
 	globalThis.fetch = realFetch
 	globals.window = undefined
 	globals.document = undefined
@@ -83,21 +91,16 @@ afterEach(() => {
 })
 
 for (const country of ['US', 'CA', 'AU', 'NZ', 'JP', 'HK', 'TW', 'SG', 'AE', 'IL']) {
-	test(`${country} defaults to complete SDK consent, Google and Meta attribution`, async () => {
+	test(`${country} defaults to complete Google attribution but no Meta without a choice`, async () => {
 		browser()
 		await context(country)
 		const all = {
-			ga_client_id: '12345.67890',
-			ga_session_id: '1234567890',
 			gclid: 'fixture_g',
 			utm_source: 'fixture',
-			fbclid: 'fixture_fb',
-			fbp: 'fb.1.1234567890.444',
-			fbc: expect.stringMatching(/^fb\.1\.\d+\.fixture_fb$/),
 		}
-		// ROW: Meta is eligible by default, like Google's click ids.
+		// ROW Google defaults never grant Meta.
 		expect(snapshot()).toEqual({ consent: full, surface: 'pricing_card', fields: all })
-		expect(canUseMeta()).toBe(true)
+		expect(canUseMeta()).toBe(false)
 	})
 
 	test(`${country} with Sec-GPC or a saved opt-out sends no Meta ids`, async () => {
@@ -120,8 +123,6 @@ for (const country of ['DE', 'GB', 'CH', 'KR', 'XX', undefined]) {
 		store.set(CONSENT_KEY, 'granted')
 		await context(country)
 		const google = {
-			ga_client_id: '12345.67890',
-			ga_session_id: '1234567890',
 			gclid: 'fixture_g',
 			utm_source: 'fixture',
 		}
@@ -134,7 +135,7 @@ for (const country of ['DE', 'GB', 'CH', 'KR', 'XX', undefined]) {
 		saveCookieChoice('granted')
 		expect(store.get(CONSENT_VERSION_KEY)).toBe(CONSENT_VERSION)
 		expect(canUseMeta()).toBe(true)
-		expect(snapshot().fields.fbp).toBe('fb.1.1234567890.444')
+		expect(snapshot().fields).not.toHaveProperty('fbp')
 	})
 
 	test(`${String(country)} unset stays strictly opt-in for Meta`, async () => {
@@ -264,7 +265,7 @@ function signalBrowser() {
 	return { store, requests, navigate }
 }
 
-test('Wave 1 stays off without a saved grant; EEA never captures the pre-grant landing', () => {
+test('Wave 1 stays off without a saved grant; EEA never captures the pre-grant landing', async () => {
 	const { store, requests, navigate } = signalBrowser()
 	setConsentContext({ region: 'EEA', gpc: false, stream })
 	trackSignalPage('/pricing')
@@ -273,6 +274,7 @@ test('Wave 1 stays off without a saved grant; EEA never captures the pre-grant l
 	navigate('/')
 	saveCookieChoice('granted')
 	trackSignalPage('/')
+	await flush()
 	expect(requests.map((req) => req.body.events[0].properties)).toEqual([{ path: '/' }])
 	expect(store.has('puzzled:signal.touch')).toBe(false)
 })
@@ -285,6 +287,7 @@ test.each(['US', 'CA', 'AU', 'NZ', 'JP', 'HK', 'TW', 'SG', 'AE', 'IL'])(
 		trackSignalPage('/pricing')
 		trackSignalPage('/pricing')
 		expect(trackSignalEvent('core_action', { game_slug: 'sudoku', mode: 'daily' })).toBe(true)
+		await flush()
 		expect(requests.map((req) => req.body.events[0].event_name)).toEqual([
 			'landing_view',
 			'core_action',
@@ -303,9 +306,12 @@ test.each(['DE', 'GB', 'CH', 'KR', 'XX', 'T1', 'US, US', undefined, 'BR'])(
 		expect(requests).toHaveLength(0)
 		if (country === 'BR') {
 			// The broader ROW default for checkout isn't the browser stream policy.
-			expect(snapshot().fields).toMatchObject(campaign)
+			expect(snapshot().fields).toMatchObject(
+				Object.fromEntries(Object.entries(campaign).filter(([key]) => key !== 'fbclid')),
+			)
 			saveCookieChoice('analytics_only')
 			trackSignalPage('/pricing')
+			await flush()
 			expect(requests).toHaveLength(1)
 		} else {
 			expect(store.size).toBe(0)
@@ -337,16 +343,19 @@ test('late refusal and context reset stop an eligible stream', async () => {
 	const { store, requests } = signalBrowser()
 	await context('US', undefined, stream)
 	trackSignalPage('/pricing')
+	await flush()
 	expect(requests).toHaveLength(1)
 	setConsentContext(null)
 	trackSignalPage('/games')
 	expect(trackSignalEvent('core_action', {})).toBe(false)
+	await flush()
 	expect(requests).toHaveLength(1)
 	await context('US', undefined, stream)
 	saveCookieChoice('denied')
 	trackSignalPage('/games')
 	expect(trackSignalEvent('core_action', {})).toBe(false)
 	expect(store.has(`${SIGNAL_STORAGE_KEY}.touch`)).toBe(false)
+	await flush()
 	expect(requests).toHaveLength(1)
 })
 
@@ -362,12 +371,13 @@ test('rechecks eligibility at dispatch if the saved grant disappears during enco
 			},
 		}),
 	).toBe(true)
+	await flush()
 	expect(store.has(CONSENT_KEY)).toBe(false)
 	expect(requests).toHaveLength(0)
 })
 
 for (const choice of ['analytics_only', 'granted'] as const) {
-	test(`SPA capture of all nine requested fields respects ${choice} and dedups views, touches and session`, () => {
+	test(`SPA capture of all nine requested fields respects ${choice} and dedups views, touches and session`, async () => {
 		const { store, requests, navigate } = signalBrowser()
 		setConsentContext({ region: 'EEA', gpc: false, stream })
 		saveCookieChoice(choice)
@@ -376,8 +386,10 @@ for (const choice of ['analytics_only', 'granted'] as const) {
 			captureSignalTouch()
 			trackSignalPage('/pricing')
 		}
+		await flush()
 		expect(requests).toHaveLength(1)
 		expect(store.get('puzzled:signal.touch')).toBe(initialTouch)
+		await flush()
 		const req = requests[0]
 		expect(req.url).toBe('https://signal.example.test/v1/analytics/events:batch')
 		expect(req.init?.keepalive).toBe(true)
@@ -390,13 +402,15 @@ for (const choice of ['analytics_only', 'granted'] as const) {
 		})
 		expect(req.body.consent).toBe('granted')
 		const event = req.body.events[0]
-		expect(event.event_id).toBe(`${event.session_id}:landing_view:1`)
+		expect(event.event_id).toBeTruthy()
 		expect(event.event_name).toBe('landing_view')
 		const fields = Object.fromEntries(
 			Object.entries(campaign).filter(([key]) => choice === 'granted' || key.startsWith('utm_')),
 		)
 		expect(event.properties).toEqual({ ...fields, utm_id: 'fixture_extra', path: '/pricing' })
-		expect(snapshot().fields).toMatchObject(fields)
+		expect(snapshot().fields).toMatchObject(
+			Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'fbclid')),
+		)
 		if (choice === 'analytics_only') {
 			expect(initialTouch).not.toMatch(/gclid|gbraid|wbraid|fbclid/)
 			expect(snapshot().fields).not.toHaveProperty('fbc')
@@ -405,11 +419,12 @@ for (const choice of ['analytics_only', 'granted'] as const) {
 		trackSignalPage(null)
 		navigate('/pricing?next=private')
 		trackSignalPage('/pricing')
+		await flush()
 		expect(requests).toHaveLength(2)
 		const second = requests[1].body.events[0]
 		expect(second.session_id).toBe(event.session_id)
-		expect(second.event_id).toBe(`${event.session_id}:landing_view:2`)
-		expect([...store.values()].join(' ')).not.toContain(event.session_id)
+		expect(second.event_id).not.toBe(event.event_id)
+		expect(store.has(`${SIGNAL_STORAGE_KEY}.anonymous`)).toBe(true)
 	})
 }
 
@@ -467,6 +482,7 @@ for (const revoke of [null, 'denied', 'gpc'] as const) {
 			return Promise.resolve(new Response(null, { status: 202 }))
 		}) as typeof fetch
 		trackSignalEvent('sign_up', { method: 'email' }, { eventId: 'sign_up:fixture' })
+		await flush()
 		if (revoke === 'denied') store.set(CONSENT_KEY, 'denied')
 		if (revoke === 'gpc')
 			Object.defineProperty(navigator, 'globalPrivacyControl', { value: true, configurable: true })
@@ -481,3 +497,124 @@ for (const revoke of [null, 'denied', 'gpc'] as const) {
 		}
 	})
 }
+
+const member = '12887b86-ccc1-4ddd-a18d-4419bc151f83'
+const payUrl = 'https://checkout.example.test/opaque'
+function deferred<T>() {
+	let resolve!: (value: T) => void
+	const promise = new Promise<T>((done) => {
+		resolve = done
+	})
+	return { promise, resolve }
+}
+
+for (const owner of [undefined, member]) {
+	test(`native checkout waits for the binding response (${owner ? 'member' : 'guest'})`, async () => {
+		const store = browser()
+		store.set(CONSENT_KEY, 'granted')
+		store.set(CONSENT_VERSION_KEY, CONSENT_VERSION)
+		await context('US', undefined, stream)
+		const ready = deferred<Record<string, unknown>>()
+		const release = deferred<Response>()
+		let calls = 0
+		let sessionId = ''
+		globalThis.fetch = (async (url, init) => {
+			const path = String(url)
+			if (path.endsWith('/v1/guest/session')) return Response.json({ issued: true })
+			if (path.endsWith('/CreateCheckout')) {
+				calls++
+				expect(new Headers(init?.headers).get('x-puzzled-entry-surface')).toBe('pricing_subscribe')
+				return Response.json({
+					url: payUrl,
+					checkoutSessionId: 'chk_fixture',
+					signalMemberId: owner,
+				})
+			}
+			const body = JSON.parse(String(init?.body))
+			if (path.endsWith('/events:batch')) {
+				const event = body.events[0]
+				expect(event.event_name).toBe('checkout_handoff')
+				if (owner) expect(event.distinct_id).toBe(owner)
+				sessionId = event.session_id
+				return Response.json({ accepted_events: 1 }, { status: 202 })
+			}
+			expect(path).toBe(`${stream.baseUrl}/v1/events/attribution_bindings`)
+			ready.resolve(body)
+			return release.promise
+		}) as typeof fetch
+		let done = false
+		const checkout = startCheckout(
+			'individual_monthly',
+			'en-US',
+			'USD',
+			false,
+			undefined,
+			'pricing_subscribe',
+		).then((url) => {
+			done = true
+			return url
+		})
+		const binding = await Promise.race([
+			ready.promise,
+			checkout.then(() => {
+				throw new Error('checkout continued without binding')
+			}),
+		])
+		expect(done).toBe(false)
+		expect(binding).toMatchObject({
+			checkout_session_id: 'chk_fixture',
+			signal_session_id: sessionId,
+			consent: { meta_capi: 'granted' },
+			fbc: expect.stringMatching(/\.fixture_fb$/),
+		})
+		if (owner) {
+			expect(binding).not.toHaveProperty('signal_distinct_id')
+			expect(binding).not.toHaveProperty('signal_anonymous_commitment')
+		} else {
+			expect(binding.signal_anonymous_commitment).toMatch(/^[a-f0-9]{64}$/)
+		}
+		release.resolve(new Response(null, { status: 503 }))
+		expect(await checkout).toBe(payUrl)
+		expect(calls).toBe(1)
+	})
+}
+
+test.each(['no-ack', 'timeout', 'refused', 'gpc', 'withdrawn', 'null', 'analytics_only', 'old'])(
+	'checkout privacy and ACK: %s',
+	async (mode) => {
+		const store = browser()
+		if (mode !== 'null')
+			store.set(
+				CONSENT_KEY,
+				mode === 'refused' ? 'denied' : mode === 'analytics_only' ? mode : 'granted',
+			)
+		if (mode !== 'old') store.set(CONSENT_VERSION_KEY, CONSENT_VERSION)
+		await context('US', mode === 'gpc' ? '1' : undefined, stream)
+		let creates = 0
+		let binds = 0
+		globalThis.fetch = (async (url, init) => {
+			const path = String(url)
+			if (path.endsWith('/v1/guest/session')) return Response.json({ issued: true })
+			if (path.endsWith('/CreateCheckout')) {
+				creates++
+				if (mode === 'withdrawn') saveCookieChoice('denied')
+				return Response.json({
+					url: payUrl,
+					checkoutSessionId: mode === 'gpc' ? '' : 'chk_fixture',
+				})
+			}
+			const body = JSON.parse(String(init?.body))
+			if (path.endsWith('/events:batch')) {
+				if (mode === 'timeout') return new Promise<Response>(() => {})
+				return Response.json({ accepted_events: mode === 'no-ack' ? 0 : 1 }, { status: 202 })
+			}
+			binds++
+			expect(body.consent).not.toMatchObject({ meta_capi: 'granted' })
+			for (const field of ['fbclid', 'fbc', 'fbp']) expect(body).not.toHaveProperty(field)
+			return new Response(null, { status: 503 })
+		}) as typeof fetch
+		expect(await startCheckout('individual_monthly', 'en-US', 'USD', false)).toBe(payUrl)
+		expect(creates).toBe(1)
+		expect(binds).toBe(['null', 'analytics_only', 'old'].includes(mode) ? 1 : 0)
+	},
+)

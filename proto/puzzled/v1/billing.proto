@@ -122,6 +122,10 @@ message CreateCheckoutRequest {
 
 message CreateCheckoutResponse {
   string url = 1;
+  // Canonical Money session ID for the browser SDK. Never a claim credential.
+  string checkout_session_id = 2;
+  // Verified opaque Money owner for the SDK member beacon; absent for guests.
+  string signal_member_id = 3;
 }
 
 message CreateCheckoutAttemptRequest {

@@ -84,6 +84,8 @@ test('META_PIXEL_ID is optional: empty or malformed means off', () => {
 type Case = [string, string | null, 'EEA' | 'ROW', boolean, (string | null)?]
 // [name, saved choice, region bucket, Sec-GPC, saved consent version]
 const refused: Case[] = [
+	['ROW unset', null, 'ROW', false],
+	['ROW old grant', 'granted', 'ROW', false, null],
 	['ROW + Sec-GPC', null, 'ROW', true],
 	['ROW + GPC over a saved grant', 'granted', 'ROW', true],
 	['ROW saved opt-out', 'denied', 'ROW', false],
@@ -110,8 +112,7 @@ for (const [name, choice, region, gpc, version] of refused) {
 }
 
 const allowed: Case[] = [
-	['ROW default (no saved choice)', null, 'ROW', false],
-	['ROW grant saved before the Meta version', 'granted', 'ROW', false, null],
+	['ROW current explicit grant', 'granted', 'ROW', false],
 	['EEA grant saved at 2026-11-27', 'granted', 'EEA', false],
 ]
 for (const [name, choice, region, gpc, version] of allowed) {

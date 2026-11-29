@@ -9,7 +9,7 @@ async fn checkout_creates_a_money_session_and_returns_its_url() {
     let (money, fake) = fake_money(200, json!({"entitled": false})).await;
     let catalog = parsed(catalog_fixture(&[]));
     let consent = Consent::for_plan(false, false).unwrap();
-    let url = create_session(
+    let created = create_session(
         &money,
         &catalog,
         USER,
@@ -24,7 +24,8 @@ async fn checkout_creates_a_money_session_and_returns_its_url() {
     )
     .await
     .unwrap();
-    assert_eq!(url, "https://checkout.example/pay/cs_1");
+    assert_eq!(created.url, "https://checkout.example/pay/cs_1");
+    assert_eq!(created.session_id, "chk_1");
     let body = fake.lock().unwrap().sessions[0].clone();
     assert_eq!(body["subject"]["end_user"], USER);
     assert_eq!(body["line_items"][0]["price"], "k_solo_m");

@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use serde_json::json;
 
 use super::super::checkout::{safe_return_to, session_body, Consent};
@@ -7,11 +5,10 @@ use super::super::Money;
 use super::{catalog_fixture, fake_money, parsed, USER};
 
 #[tokio::test]
-async fn checkout_binds_full_split_or_denied_signal_snapshots_to_events() {
+async fn checkout_only_sends_allowed_money_metadata() {
     use super::super::checkout_attribution::CheckoutAttribution;
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
     let (money, fake) = fake_money(200, json!({"entitled": false})).await;
-    let money = money.with_publishable_key("sylphx_pk_local_fixture");
     let catalog = parsed(catalog_fixture(&[]));
     let consent = Consent::for_plan(false, false).unwrap();
     let full = "granted,granted,granted,granted";
@@ -92,34 +89,7 @@ async fn checkout_binds_full_split_or_denied_signal_snapshots_to_events() {
     )
     .await
     .is_err());
-    tokio::time::timeout(Duration::from_secs(3), async {
-        while fake.lock().unwrap().signals.len() < 2 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .unwrap();
     let fake = fake.lock().unwrap();
-    assert_eq!(fake.signals.len(), 2);
-    for batch in &fake.signals {
-        assert_eq!(batch["consent"], "granted");
-        let event = &batch["events"][0];
-        assert_eq!(event["event_name"], "begin_checkout");
-        assert_eq!(
-            event["properties"],
-            json!({"entry_surface": "seo_vs-nyt-games"})
-        );
-        assert_eq!(
-            event["event_id"],
-            "checkout:8jKkhsYPutbkNdjIYVnTWul7ndmOATa4UaR107l8jh4:started"
-        );
-        assert!(!event.to_string().contains("chk_1"));
-        assert!(!event.to_string().contains("cs_1"));
-    }
-    assert_eq!(
-        fake.signals[0]["events"][0]["event_id"],
-        fake.signals[1]["events"][0]["event_id"]
-    );
     let dims = |i: usize| &fake.sessions[i]["metadata"];
     assert_eq!(dims(0)["entry_surface"], "seo_vs-nyt-games");
     assert_eq!(dims(0)["utm_source"], "stored");
@@ -135,31 +105,10 @@ async fn checkout_binds_full_split_or_denied_signal_snapshots_to_events() {
         .sessions
         .iter()
         .any(|body| body.to_string().contains("12345.67890")));
-    let snapshot = |ga, ad| json!({"analytics_storage": ga, "ad_storage": ad, "ad_user_data": ad, "ad_personalization": ad});
-    assert_eq!(
-        fake.bindings[0],
-        json!({
-            "checkout_session_id": "chk_1", "consent":snapshot("granted", "granted"),
-            "ga_client_id": "12345.67890", "ga_session_id":"1234567890",
-            "gclid":"test_g", "gbraid":"test_gb", "wbraid":"test_wb", "fbc":"fb.1.1234567890.test_fb", "fbp":"fb.1.1234567890.111",
-            "page_location": "https://puzzled.test/pricing?utm_source=google&utm_id=campaign-2"
-        })
-    );
-    assert_eq!(
-        fake.bindings[1],
-        json!({
-            "checkout_session_id": "chk_1", "consent":snapshot("granted", "denied"),
-            "ga_client_id": "12345.67890", "ga_session_id":"1234567890",
-            "page_location": "https://puzzled.test/pricing?utm_source=google&utm_id=campaign-2"
-        })
-    );
-    assert_eq!(fake.bindings.len(), 7);
-    for binding in &fake.bindings[2..] {
-        assert_eq!(
-            *binding,
-            json!({"checkout_session_id":"chk_1","consent":snapshot("denied", "denied")})
-        );
-    }
+    assert!(!fake
+        .sessions
+        .iter()
+        .any(|body| body.to_string().contains("test_fb")));
 }
 
 #[test]

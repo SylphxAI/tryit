@@ -5,7 +5,7 @@
  */
 import { create } from '@bufbuild/protobuf'
 import { createClient } from '@connectrpc/connect'
-import { checkoutSignalHeaders } from '@/features/analytics/lib/checkout-signal'
+import { bindCheckoutSignal, checkoutSignalHeaders } from '@/features/analytics/lib/checkout-signal'
 import {
 	BillingService,
 	CancelSubscriptionRequestSchema,
@@ -38,6 +38,7 @@ export async function startCheckout(
 		create(CreateCheckoutRequestSchema, { planId, locale, currency, immediateSupplyConsent }),
 		Object.keys(headers).length > 0 ? { headers } : undefined,
 	)
+	await bindCheckoutSignal(res.checkoutSessionId, res.signalMemberId || undefined)
 	return res.url
 }
 

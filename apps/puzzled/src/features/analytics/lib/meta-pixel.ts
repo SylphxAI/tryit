@@ -1,7 +1,6 @@
 /**
  * Meta Pixel, off unless META_PIXEL_ID is set. It loads only when canUseMeta()
- * allows it (opt-out regions by default; opt-in and unknown regions only after a saved
- * current-version grant; never under GPC or for a flagged minor): before that
+ * allows it (saved current-version grant; never under GPC or for a flagged minor): before that
  * there is no script and no request. Init carries no advanced matching, so no email,
  * player, auth or customer id reaches Meta. Purchase uses the Money order id
  * as eventID so Events' Conversions API delivery of the same order deduplicates.
@@ -102,6 +101,7 @@ export function createMetaPixel({
 		sync,
 		/** One PageView per public path change; private pages pass null. */
 		pageView(path: string | null): boolean {
+			if (!allowed()) return sync()
 			if (!path || path === lastPath || !sync()) return false
 			lastPath = path
 			fbq('track', 'PageView')
@@ -113,7 +113,7 @@ export function createMetaPixel({
 		 */
 		purchase({ orderId, value, currency }: MetaPurchase): boolean {
 			if (!ORDER_ID.test(orderId) || !Number.isFinite(value) || value <= 0) return false
-			if (!/^[A-Z]{3}$/.test(currency) || purchased.has(orderId) || !sync()) return false
+			if (!sync() || !/^[A-Z]{3}$/.test(currency) || purchased.has(orderId)) return false
 			purchased.add(orderId)
 			fbq('track', 'Purchase', { value, currency }, { eventID: orderId })
 			return true
