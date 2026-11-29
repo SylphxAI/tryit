@@ -146,7 +146,6 @@
 		"quotePlanChange": "Cambiar a {plan}",
 		"planChangeQuote": "Cambia a {plan} el {date} por {price} en la próxima renovación. Hoy no se te cobrará nada.",
 		"schedulePlanChange": "Programar cambio",
-		"dismissPlanQuote": "Volver",
 		"planChangeScheduled": "Se ha programado el cambio de plan.",
 		"scheduledPlan": "Tu plan cambiará a {plan} el {date}.",
 		"undoPlanChange": "Anular el cambio programado",

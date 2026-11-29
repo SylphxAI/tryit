@@ -146,7 +146,6 @@
 		"quotePlanChange": "轉用{plan}",
 		"planChangeQuote": "你將於 {date} 轉用{plan}，下次續期收費為 {price}。今天不會收費。",
 		"schedulePlanChange": "預約更改方案",
-		"dismissPlanQuote": "返回",
 		"planChangeScheduled": "已預約更改方案。",
 		"scheduledPlan": "你將於 {date} 轉用{plan}。",
 		"undoPlanChange": "取消預約更改",

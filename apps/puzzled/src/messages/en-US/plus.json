@@ -146,7 +146,6 @@
 		"quotePlanChange": "Switch to {plan}",
 		"planChangeQuote": "Switch to {plan} on {date} for {price} at your next renewal. Nothing is charged today.",
 		"schedulePlanChange": "Schedule change",
-		"dismissPlanQuote": "Back",
 		"planChangeScheduled": "Your plan change is scheduled.",
 		"scheduledPlan": "Your plan switches to {plan} on {date}.",
 		"undoPlanChange": "Undo scheduled change",
