@@ -65,7 +65,7 @@ pub(super) async fn passive_daily_reads_are_boardless_and_concurrent_starts_shar
     };
     assert_eq!(count("SELECT count(*) FROM guest_credentials").await, 0);
     assert_eq!(count("SELECT count(*) FROM daily_free_picks").await, 0);
-    for game in ["sudoku", "sudoku", "word-guess"] {
+    for (game, new_pick) in [("sudoku", true), ("sudoku", false), ("word-guess", true)] {
         let (status, body) =
             puzzle_request(&app, "StartDaily", pair, None, request_for(game)).await;
         assert_eq!(status, StatusCode::OK);
@@ -73,6 +73,7 @@ pub(super) async fn passive_daily_reads_are_boardless_and_concurrent_starts_shar
             .as_str()
             .is_some_and(|data| !data.is_empty()));
         assert_ne!(body["daily"]["requiresStart"], true);
+        assert_eq!(body["signalGuestStart"] == true, new_pick);
     }
     let (a, b) = tokio::join!(
         puzzle_request(&app, "StartDaily", pair, None, request_for("word-groups")),
@@ -160,6 +161,7 @@ pub(super) async fn invalid_submit_rolls_back_allocation_and_adoption_until_vali
     let (status, body) = puzzle_request(&app, "SubmitGuess", pair, None, invalid.clone()).await;
     assert_eq!(status, StatusCode::OK);
     assert_ne!(body["valid"], true); // proto3 JSON omits false
+    assert_ne!(body["signalGuestFinish"], true);
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM guest_credentials")
         .fetch_one(&pool)
         .await
@@ -174,6 +176,10 @@ pub(super) async fn invalid_submit_rolls_back_allocation_and_adoption_until_vali
     let (status, body) = puzzle_request(&app, "SubmitGuess", pair, None, valid.clone()).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["valid"], true);
+    assert_eq!(body["signalGuestFinish"], true);
+    let (status, duplicate) = puzzle_request(&app, "SubmitGuess", pair, None, valid.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_ne!(duplicate["signalGuestFinish"], true);
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM guest_credentials")
         .fetch_one(&pool)
         .await
@@ -218,6 +224,7 @@ pub(super) async fn invalid_submit_rolls_back_allocation_and_adoption_until_vali
     assert!(live);
     let (_, body) = puzzle_request(&app, "SubmitGuess", pair, Some(&bearer), valid).await;
     assert_eq!(body["valid"], true);
+    assert_ne!(body["signalGuestFinish"], true);
     let adopted: Option<Uuid> =
         sqlx::query_scalar("SELECT adopted_user_id FROM guest_credentials WHERE token_hash=$1")
             .bind(&hash)

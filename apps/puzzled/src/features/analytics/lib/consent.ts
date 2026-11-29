@@ -251,8 +251,8 @@ export function trackSignalPage(path: string | null): void {
 		if (!browser || !session || session.route === path) return
 		session.route = path
 		if (!path) return
-		const eventId = `${session.id}:page_view:${++session.navigation}`
-		void browser.track({ eventName: 'page_view', eventId, properties: { path } }).catch(() => {})
+		const eventId = `${session.id}:landing_view:${++session.navigation}`
+		void browser.track({ eventName: 'landing_view', eventId, properties: { path } }).catch(() => {})
 	} catch {
 		// Measurement must never interrupt navigation.
 	}

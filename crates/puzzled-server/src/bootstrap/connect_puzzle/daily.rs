@@ -30,7 +30,8 @@ impl PuzzleConnectService {
     ) -> ServiceResult<GetDailyResponse> {
         Response::ok(
             self.daily_snapshot(&ctx, request.to_owned_message(), false)
-                .await?,
+                .await?
+                .0,
         )
     }
 
@@ -48,7 +49,7 @@ impl PuzzleConnectService {
             ));
         }
         let start = request.to_owned_message();
-        let daily = self
+        let (daily, signal_guest_start) = self
             .daily_snapshot(
                 &ctx,
                 GetDailyRequest {
@@ -62,6 +63,7 @@ impl PuzzleConnectService {
             .await?;
         Response::ok(StartDailyResponse {
             daily: Some(daily).into(),
+            signal_guest_start,
             ..Default::default()
         })
     }
@@ -71,7 +73,7 @@ impl PuzzleConnectService {
         ctx: &RequestContext,
         req: GetDailyRequest,
         start: bool,
-    ) -> Result<GetDailyResponse, ConnectError> {
+    ) -> Result<(GetDailyResponse, bool), ConnectError> {
         let game_slug = canonicalize_game_slug(req.game_slug.trim());
         if game_slug.is_empty() {
             return Err(ConnectError::new(
@@ -145,7 +147,8 @@ impl PuzzleConnectService {
                         completed_session: completion,
                         stub: false,
                         requires_start: admission == Admission::FreePick,
-                    });
+                    })
+                    .map(|daily| (daily, false));
                 }
                 // Missing stored content uses the same generator as every other
                 // caller, without holding any connection during generation.
@@ -221,7 +224,7 @@ impl PuzzleConnectService {
         let needs_pick =
             admission == Admission::FreePick && self.state.pool.is_some() && !has_completed;
         let requires_start = needs_pick && !start && !stub;
-        if needs_pick && start {
+        let signal_guest_start = if needs_pick && start {
             self.claim_free_pick(
                 &mut access,
                 billing_user,
@@ -232,9 +235,11 @@ impl PuzzleConnectService {
                     crate::capabilities::puzzle_play::adapters::daily_free_picks::Via::Start,
                 ),
             )
-            .await?;
-        }
-        let response = build_response(DailyResponse {
+            .await?
+        } else {
+            false
+        };
+        let daily = build_response(DailyResponse {
             game_slug,
             today,
             puzzle_date,
@@ -244,11 +249,9 @@ impl PuzzleConnectService {
             completed_session,
             stub,
             requires_start,
-        });
-        if response.is_ok() {
-            access.commit().await?;
-        }
-        response
+        })?;
+        access.commit().await?;
+        Ok((daily, signal_guest_start))
     }
 }
 

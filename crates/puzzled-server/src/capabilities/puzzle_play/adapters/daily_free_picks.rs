@@ -86,8 +86,6 @@ pub async fn list_for_player(
     .await
 }
 
-/// Take the game as one of the player's picks; false when none is left.
-///
 /// How a pick was claimed: an explicit start or the first graded write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Via {
@@ -106,6 +104,7 @@ pub struct Claim {
     pub comparison: bool,
 }
 
+/// Returns (free play admitted, newly inserted non-QA explicit guest pick).
 /// The caller holds the player's lock through commit (the same lock admission,
 /// adoption and erasure take), so two tabs cannot both take the last pick.
 pub async fn claim(
@@ -114,14 +113,14 @@ pub async fn claim(
     day: NaiveDate,
     slug: &str,
     how: Claim,
-) -> Result<bool, sqlx::Error> {
+) -> Result<(bool, bool), sqlx::Error> {
     let via = match how.via {
         Via::Start => "start",
         Via::Guess => "guess",
         Via::Finish => "finish",
     };
-    sqlx::query_scalar(
-        "WITH picks AS (           SELECT count(*) AS count, coalesce(bool_or(game_slug = $3), false) AS chosen            FROM daily_free_picks WHERE user_id = $1 AND day_key = $2         ), claimed AS (           INSERT INTO daily_free_picks (user_id, day_key, game_slug, claimed_via, guest_entry, comparison_excluded)            SELECT $1, $2, $3, $5, EXISTS (SELECT 1 FROM guest_credentials WHERE user_id = $1), $6 FROM picks WHERE NOT chosen AND count < $4            ON CONFLICT DO NOTHING RETURNING 1         )          SELECT chosen OR count < $4 FROM picks",
+    sqlx::query_as(
+        "WITH picks AS (           SELECT count(*) AS count, coalesce(bool_or(game_slug = $3), false) AS chosen            FROM daily_free_picks WHERE user_id = $1 AND day_key = $2         ), claimed AS (           INSERT INTO daily_free_picks (user_id, day_key, game_slug, claimed_via, guest_entry, comparison_excluded)            SELECT $1, $2, $3, $5, EXISTS (SELECT 1 FROM guest_credentials WHERE user_id = $1), $6 FROM picks WHERE NOT chosen AND count < $4            ON CONFLICT DO NOTHING RETURNING guest_entry, claimed_via, comparison_excluded         )          SELECT chosen OR count < $4, EXISTS (SELECT 1 FROM claimed WHERE guest_entry AND claimed_via = 'start' AND NOT comparison_excluded) FROM picks",
     )
     .bind(player)
     .bind(day)
@@ -165,6 +164,18 @@ pub async fn adopt(
 mod tests {
     use super::*;
     use crate::test_support::fresh_database;
+
+    async fn claim(
+        connection: &mut PgConnection,
+        player: Uuid,
+        day: NaiveDate,
+        slug: &str,
+        how: Claim,
+    ) -> Result<bool, sqlx::Error> {
+        super::claim(connection, player, day, slug, how)
+            .await
+            .map(|(open, _)| open)
+    }
 
     const START: Claim = Claim {
         via: Via::Start,

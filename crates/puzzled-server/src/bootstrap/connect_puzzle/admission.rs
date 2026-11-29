@@ -118,12 +118,12 @@ impl PuzzleConnectService {
         game_slug: &str,
         today: NaiveDate,
         how: daily_free_picks::Claim,
-    ) -> Result<(), ConnectError> {
+    ) -> Result<bool, ConnectError> {
         let player = access
             .primary()
             .and_then(|identity| user_id_to_storage_uuid(&identity.user_id));
         if self.state.pool.is_none() {
-            return Ok(());
+            return Ok(false);
         }
         let (Some(player), Some(connection)) = (player, access.connection()) else {
             return Err(ConnectError::new(
@@ -132,8 +132,8 @@ impl PuzzleConnectService {
             ));
         };
         match daily_free_picks::claim(connection, player, today, game_slug, how).await {
-            Ok(true) => Ok(()),
-            Ok(false) => self.paid_access(user_id, true).await,
+            Ok((true, guest_start)) => Ok(guest_start),
+            Ok((false, _)) => self.paid_access(user_id, true).await.map(|()| false),
             Err(error) => {
                 warn!(target: TRACE_TARGET, %error, "free pick claim failed");
                 Err(ConnectError::new(

@@ -235,6 +235,12 @@ impl PuzzleConnectService {
         let mode = if date == today { "daily" } else { "archive" };
         // Ritual day_key: for daily mode use product day key; archive is not ritual.
         let ritual_day_key = if mode == "daily" { Some(today) } else { None };
+        let comparison_excluded = crate::shared::comparison::excluded(ctx.headers());
+        let signal_guest_finish = ritual_day_key.is_some()
+            && !comparison_excluded
+            && access.platform.is_none()
+            && access.guest.is_some()
+            && access.connection().is_some();
         if let Some(connection) = access.connection() {
             match persist_validated_session_on_connection(
                 connection,
@@ -262,7 +268,7 @@ impl PuzzleConnectService {
                     }),
                     // This header only removes a validated finish from comparisons.
                     // It grants no write/auth authority. Recognize older harnesses too.
-                    comparison_excluded: crate::shared::comparison::excluded(ctx.headers()),
+                    comparison_excluded,
                 },
             )
             .await
@@ -294,6 +300,7 @@ impl PuzzleConnectService {
             slice: SLICE_SUBMIT.to_string(),
             // The finish is accepted, so the answer may be shown now.
             reveal_json: Some(solution.to_string()),
+            signal_guest_finish,
             ..Default::default()
         })
     }

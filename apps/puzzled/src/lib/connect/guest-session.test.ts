@@ -104,7 +104,10 @@ describe('browser guest cookie admission', () => {
 			'/v1/guest/session',
 			'/v1/guest/session',
 		])
-		expect(await startDaily(input)).toMatchObject({ canPlay: true })
+		expect(await startDaily(input)).toMatchObject({
+			daily: { canPlay: true },
+			signalGuestStart: false,
+		})
 		expect(calls.map((request) => new URL(request.url).pathname).slice(2)).toEqual([
 			'/v1/guest/session',
 			'/puzzled.v1.PuzzleService/StartDaily',

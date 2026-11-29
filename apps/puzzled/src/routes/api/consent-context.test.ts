@@ -66,3 +66,24 @@ test('returns validated Ads configuration on the private consent endpoint', asyn
 		}
 	}
 })
+
+for (const verification of [
+	{ 'x-puzzled-verification': '1' },
+	{ 'user-agent': 'puzzled-verify-live/1 fixture' },
+]) {
+	test('verification requests do not receive a browser Signal stream', async () => {
+		const previous = process.env.SYLPHX_PUBLISHABLE_KEY
+		process.env.SYLPHX_PUBLISHABLE_KEY = 'sylphx_pk_local_fixture'
+		try {
+			const read = (headers: HeadersInit) =>
+				GET({ request: new Request('https://tryit.test/api/consent-context', { headers }) }).json()
+			expect((await read({})).stream).toBeDefined()
+			const headers = new Headers()
+			for (const [name, value] of Object.entries(verification)) if (value) headers.set(name, value)
+			expect((await read(headers)).stream).toBeUndefined()
+		} finally {
+			if (previous === undefined) delete process.env.SYLPHX_PUBLISHABLE_KEY
+			else process.env.SYLPHX_PUBLISHABLE_KEY = previous
+		}
+	})
+}
