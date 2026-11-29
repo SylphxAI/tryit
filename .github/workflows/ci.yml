@@ -60,6 +60,15 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Product standard manifest
+        run: |
+          python3 .github/scripts/check_product_standard.py
+          python3 -B -m unittest discover -s .github/scripts -p 'test_product_standard.py'
+
       - id: range
         uses: SylphxAI/.github/.github/actions/ci-range@821eafc6aa821e29d8292273c6548566495970c4
         with:
