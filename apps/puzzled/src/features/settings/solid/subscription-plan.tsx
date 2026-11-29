@@ -5,6 +5,7 @@ import { isOneTimePassPlan } from '@/lib/billing/plus'
 import { localizedPath } from '@/lib/seo/urls'
 import { primary, secondary } from './subscription-buttons'
 import type { SubscriptionActions, SubscriptionCopy, SubscriptionView } from './subscription-state'
+import { SubscriptionSwitch } from './subscription-switch'
 
 type Props = {
 	current: Accessor<SubscriptionView>
@@ -51,6 +52,13 @@ export function SubscriptionPlan(props: Props) {
 							{ date: date(current().periodEndMs) },
 						)}
 					</p>
+					<SubscriptionSwitch
+						current={current}
+						locale={locale}
+						t={t}
+						date={date}
+						actions={props.actions}
+					/>
 					<Show
 						when={confirming() === 'cancel' && !isOneTimePassPlan(current().planId)}
 						fallback={

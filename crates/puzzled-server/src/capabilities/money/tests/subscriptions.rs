@@ -83,6 +83,8 @@ fn entitlement_live_is_unchanged_by_the_erasure_rule() {
         current_period_end: None,
         trial_end: None,
         price_keys: vec![],
+        source: "stripe".into(),
+        scheduled_plan_change: None,
     };
     assert!(!s.live() && !s.renews() && s.renews_for_erasure());
 }
@@ -170,4 +172,74 @@ async fn a_subscription_row_with_omitted_fields_is_read_not_dropped() {
     assert!(!subs[0].cancel_at_period_end, "an omitted false is false");
     assert!(!subs[0].live());
     assert_eq!(money.has_renewing_subscription(USER).await, Ok(true));
+}
+
+#[tokio::test]
+async fn plan_lifecycle_uses_published_money_actions_without_checkout() {
+    use axum::{extract::Request, http::StatusCode, response::IntoResponse, Router};
+    use std::sync::{Arc, Mutex};
+
+    let captured = Arc::new(Mutex::new(Vec::new()));
+    let seen = captured.clone();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let app = Router::new().fallback(move |req: Request| {
+        let seen = seen.clone();
+        async move {
+            let (parts, body) = req.into_parts();
+            let body = axum::body::to_bytes(body, 4096).await.unwrap();
+            let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            let path = parts.uri.path().to_string();
+            let key = parts.headers.get("idempotency-key").map(|v| v.to_str().unwrap().to_owned());
+            seen.lock().unwrap().push((path.clone(), key, body));
+            let answer = if path.ends_with(":previewPlanChange") {
+                json!({"currency_code":"USD", "charge_minor":"1499", "effective_time":"2099-01-01T00:00:00Z"})
+            } else if path.ends_with(":changePlan") {
+                json!({"items":[{"price":"old"}], "scheduled_plan_change":{"product":"family", "price":"next"}})
+            } else if path.ends_with(":cancelScheduledPlanChange") {
+                json!({"items":[{"price":"old"}]})
+            } else {
+                return StatusCode::NOT_FOUND.into_response();
+            };
+            axum::Json(answer).into_response()
+        }
+    });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let money = Money::new(
+        &format!("http://{addr}/v1/orgs/o/projects/p/envs/e"),
+        "sk_fixture",
+        "https://puzzled.test",
+    );
+    let quote = money
+        .quote_plan_change(
+            "csb_1",
+            "family",
+            "next",
+            sylphx::money::PlanChangeEffective::PeriodEnd,
+        )
+        .await
+        .unwrap();
+    assert_eq!(quote.charge_minor, 1499);
+    for _ in 0..2 {
+        let scheduled = money
+            .schedule_plan_change("csb_1", "family", "next", "schedule-once")
+            .await
+            .unwrap();
+        assert_eq!(scheduled.items[0].price, "old");
+        assert_eq!(scheduled.scheduled_plan_change.unwrap().price, "next");
+    }
+    let undone = money.undo_plan_change("csb_1", "undo-once").await.unwrap();
+    assert_eq!(undone.items[0].price, "old");
+    assert!(undone.scheduled_plan_change.is_none());
+    let calls = captured.lock().unwrap();
+    assert_eq!(calls.len(), 4);
+    assert_eq!(calls[0].1, None);
+    assert_eq!(calls[0].2["effective"], "period_end");
+    assert_eq!(calls[1], calls[2]);
+    assert_eq!(calls[1].1.as_deref(), Some("schedule-once"));
+    assert_eq!(
+        calls[1].2,
+        json!({"product":"family", "price":"next", "effective":"period_end"})
+    );
+    assert_eq!(calls[3].1.as_deref(), Some("undo-once"));
 }
