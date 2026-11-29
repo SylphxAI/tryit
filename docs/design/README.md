@@ -163,18 +163,6 @@ band. Leaderboard moved from the top bar to Stats, the menu sheet and the footer
 
 ## Offline navigation
 
-After the root service worker is ready, a failed same-origin GET navigation
-shows `public/offline.html`: Puzzled's mark, wordmark, paper/ink tokens (including
-dark mode), a clear connection requirement, and one **Try again** action that
-retries the requested URL. It does not offer offline puzzles or claim a finish
-was saved. The page is self-contained: no hydration, remote fonts, or assets.
-
-The source is `src/shared/components/offline/offline-document.tsx`; run
-`bun scripts/generate-offline.tsx` from `apps/puzzled` after changing it or the
-shared brand/button components or tokens. A unit test guards the generated HTML.
-Only this public document enters the worker cache; RPCs, credentials, puzzles,
-account responses, and visited pages do not. Network HTTP errors remain intact.
-For a manual check, load Puzzled online, wait for the worker to activate, enable
-browser offline mode, then navigate/reload a puzzle URL. Retry stays on that URL;
-reconnect and retry to return to the live page. `e2e-tests/offline.e2e.ts` covers
-this against either the local app or `BASE_URL` in CI mode.
+The root service worker is only for push notifications. The browser handles
+navigation, redirects, and offline errors. No offline play is offered and no
+visited page, puzzle, or account response enters the worker cache.

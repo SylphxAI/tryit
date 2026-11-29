@@ -15,7 +15,6 @@ const STATIC_DOCUMENT_PATHS = new Set([
 	'/sitemap.xml',
 	...locales.map(localeSitemapPath),
 	'/manifest.webmanifest',
-	'/offline.html',
 ])
 
 /**

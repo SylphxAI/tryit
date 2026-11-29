@@ -21,6 +21,10 @@ export default defineConfig({
 		},
 		tailwindcss(),
 		solidStart({ middleware: './src/middleware.ts' }),
-		nitro({ preset: 'node-server', compressPublicAssets: { brotli: true, gzip: true } }),
+		nitro({
+			preset: 'node-server',
+			compressPublicAssets: { brotli: true, gzip: true },
+			routeRules: { '/sw.js': { headers: { 'cache-control': 'no-cache, no-store, must-revalidate' } } },
+		}),
 	],
 })
