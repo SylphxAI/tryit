@@ -10,6 +10,7 @@ mod catalog;
 mod checkout;
 mod entitlements;
 mod error;
+mod plan_change;
 mod subscriptions;
 mod transport;
 

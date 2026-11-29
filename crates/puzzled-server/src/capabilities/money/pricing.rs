@@ -17,6 +17,7 @@ pub struct PlanPrices {
     pub plan_id: String,
     /// The catalogue price key checkout sells.
     pub price_key: String,
+    pub product_key: String,
     pub interval: String,
     pub family: bool,
     pub seats: u32,
@@ -96,6 +97,7 @@ pub fn plans(catalog: &Catalog) -> Vec<PlanPrices> {
             found.push(PlanPrices {
                 plan_id: format!("{kind}_{word}"),
                 price_key: price.key.clone(),
+                product_key: product.key.clone(),
                 interval: price.recurring_interval.clone().unwrap_or_default(),
                 family,
                 seats,

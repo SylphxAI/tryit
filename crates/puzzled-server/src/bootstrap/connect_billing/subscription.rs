@@ -4,6 +4,7 @@ use connectrpc::{
 
 use super::super::identity::{require_identity, require_purchase_allowed};
 use super::family::family_view;
+use super::plan_change;
 use super::{account, internal, BillingConnectService, LOG_TARGET};
 use crate::capabilities::billing::service;
 use crate::capabilities::money::{
@@ -68,11 +69,19 @@ pub(super) async fn get_subscription(
                     tracing::warn!(target: LOG_TARGET, %error, "tryit purchase not queued");
                 }
                 let catalog = money.catalog().await.ok();
-                let plan = catalog.as_deref().and_then(|c| {
-                    pricing::plans(c)
-                        .into_iter()
-                        .find(|p| sub.price_keys.contains(&p.price_key))
-                });
+                let plans = catalog.as_deref().map(pricing::plans).unwrap_or_default();
+                let plan = plans.iter().find(|p| sub.price_keys.contains(&p.price_key));
+                if !identity.is_delegated() {
+                    if let Some(owned) = plan_change::owned_recurring(&subs, &plans) {
+                        response.scheduled_plan_change =
+                            plan_change::scheduled(owned, &plans).into();
+                        if owned.renews() {
+                            response.changeable_plan_ids = plan_change::alternatives(owned, &plans)
+                                .map(|p| p.plan_id.clone())
+                                .collect();
+                        }
+                    }
+                }
                 response.status = Some(sub.status.clone());
                 response.cancel_at_period_end = sub.cancel_at_period_end;
                 response.current_period_end_ms =
@@ -221,7 +230,7 @@ pub(super) async fn resume_subscription(
     Response::ok(ResumeSubscriptionResponse::default())
 }
 
-async fn player_subscriptions(
+pub(super) async fn player_subscriptions(
     billing: &BillingConnectService,
     money: &Money,
     user_id: &str,
