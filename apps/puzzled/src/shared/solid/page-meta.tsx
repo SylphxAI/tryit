@@ -1,41 +1,55 @@
 /** @jsxImportSource solid-js */
-import { Link, Meta, Title } from '@solidjs/meta'
-import { For } from 'solid-js'
+import {
+	type PageMetaDescriptor,
+	type PageMetaLink,
+	PageMeta as SharedPageMeta,
+} from '@sylphx/solid-web/meta'
 import type { PageMetadata } from '@/lib/seo/page-metadata'
-
 import { SiteSchema } from './site-schema'
 
 export function PageMeta(props: { value: PageMetadata }) {
 	const value = () => props.value
-	const og = () => value().openGraph
-	const image = () => og().images[0]
+	const metadata = (): PageMetaDescriptor[] => {
+		const { description, robots, openGraph: og, twitter } = value()
+		const image = og.images[0]
+		return [
+			{ name: 'description', content: description },
+			...(robots ? [{ name: 'robots', content: 'noindex, nofollow' }] : []),
+			{ property: 'og:type', content: og.type },
+			{ property: 'og:site_name', content: og.siteName },
+			{ property: 'og:url', content: og.url },
+			{ property: 'og:locale', content: og.locale },
+			...(og.alternateLocale ?? []).map((locale) => ({
+				property: 'og:locale:alternate',
+				content: locale,
+			})),
+			{ property: 'og:title', content: og.title },
+			{ property: 'og:description', content: og.description },
+			{ property: 'og:image', content: image.url },
+			{ property: 'og:image:width', content: String(image.width) },
+			{ property: 'og:image:height', content: String(image.height) },
+			{ property: 'og:image:alt', content: image.alt },
+			{ name: 'twitter:card', content: twitter.card },
+			{ name: 'twitter:title', content: og.title },
+			{ name: 'twitter:description', content: og.description },
+			{ name: 'twitter:image', content: image.url },
+		]
+	}
+	const links = (): PageMetaLink[] => {
+		const { canonical, languages } = value().alternates
+		return [
+			{ rel: 'canonical', href: canonical },
+			...Object.entries(languages ?? {}).map(([hreflang, href]) => ({
+				rel: 'alternate',
+				href,
+				hreflang,
+			})),
+		]
+	}
 	return (
 		<>
 			<SiteSchema origin={new URL(value().alternates.canonical).origin} />
-			<Title>{value().documentTitle}</Title>
-			<Meta name="description" content={value().description} />
-			{value().robots && <Meta name="robots" content="noindex, nofollow" />}
-			<Link rel="canonical" href={value().alternates.canonical} />
-			<For each={Object.entries(value().alternates.languages ?? {})}>
-				{([language, href]) => <Link rel="alternate" hreflang={language} href={href} />}
-			</For>
-			<Meta property="og:type" content={og().type} />
-			<Meta property="og:site_name" content={og().siteName} />
-			<Meta property="og:url" content={og().url} />
-			<Meta property="og:locale" content={og().locale} />
-			<For each={og().alternateLocale}>
-				{(locale) => <Meta property="og:locale:alternate" content={locale} />}
-			</For>
-			<Meta property="og:title" content={og().title} />
-			<Meta property="og:description" content={og().description} />
-			<Meta property="og:image" content={image().url} />
-			<Meta property="og:image:width" content={String(image().width)} />
-			<Meta property="og:image:height" content={String(image().height)} />
-			<Meta property="og:image:alt" content={image().alt} />
-			<Meta name="twitter:card" content={value().twitter.card} />
-			<Meta name="twitter:title" content={og().title} />
-			<Meta name="twitter:description" content={og().description} />
-			<Meta name="twitter:image" content={image().url} />
+			<SharedPageMeta title={value().documentTitle} meta={metadata()} links={links()} />
 		</>
 	)
 }
