@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 
-function worker(fetchNavigation?: (request: Request) => Promise<Response>) {
+function worker() {
 	const handlers = new Map<string, (event: unknown) => void>()
 	const notifications: unknown[][] = []
 	const opened: string[] = []
@@ -25,52 +25,13 @@ function worker(fetchNavigation?: (request: Request) => Promise<Response>) {
 	runInNewContext(readFileSync(new URL('../../../../public/sw.js', import.meta.url), 'utf8'), {
 		self,
 		URL,
-		fetch: fetchNavigation,
 	})
 	return { handlers, notifications, opened }
 }
 
 describe('Tryit service worker', () => {
-	test('leaves API, non-navigation, cross-origin and write requests to the browser', () => {
-		const { handlers } = worker()
-		for (const overrides of [
-			{ url: 'https://tryit.fun/api' },
-			{ url: 'https://tryit.fun/api/identity/oauth/callback?flow=fixture' },
-			{ url: 'https://other.test/' },
-			{ mode: 'cors' },
-			{ method: 'POST' },
-		]) {
-			let intercepted = false
-			handlers.get('fetch')?.({
-				request: { mode: 'navigate', method: 'GET', url: 'https://tryit.fun/', ...overrides },
-				respondWith: () => {
-					intercepted = true
-				},
-			})
-			expect(intercepted).toBe(false)
-		}
-	})
-
-	test('aborted navigation never retries or serves fallback', async () => {
-		const controller = new AbortController()
-		const error = new DOMException('Navigation cancelled', 'AbortError')
-		let attempts = 0
-		const { handlers } = worker(async () => {
-			attempts++
-			controller.abort(error)
-			throw error
-		})
-		let response: Promise<Response> | undefined
-		const request = new Request('https://tryit.fun/', { signal: controller.signal })
-		Object.defineProperty(request, 'mode', { value: 'navigate' })
-		handlers.get('fetch')?.({
-			request,
-			respondWith: (result: Promise<Response>) => {
-				response = result
-			},
-		})
-		await expect(response).rejects.toBe(error)
-		expect(attempts).toBe(1)
+	test('does not intercept any network request', () => {
+		expect(worker().handlers.has('fetch')).toBe(false)
 	})
 
 	test('renders the localized push payload without caching any data', async () => {

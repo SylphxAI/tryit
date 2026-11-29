@@ -7,7 +7,7 @@ const offlineClaim = /offline|離線|离线|sin conexión|sem conexão|オフラ
 
 describe('install offer copy', () => {
 	// The worker never caches puzzles, so the install offer must not promise offline play.
-	test('no locale promises offline play; only the fallback document is cached', () => {
+	test('no locale promises offline play', () => {
 		const locales = readdirSync(messagesDir).filter((locale) => {
 			try {
 				readFileSync(join(messagesDir, locale, 'pwa.json'))
