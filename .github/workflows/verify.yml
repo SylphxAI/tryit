@@ -145,6 +145,12 @@ jobs:
 
 
   rust-api:
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+      id-token: write
     name: Rust API (full, database-backed)
     needs: plan
     if: always() && !cancelled() && (inputs.run != '' || needs.plan.result == 'success') && fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust
@@ -184,10 +190,7 @@ jobs:
       - name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
-      - uses: SylphxAI/.github/.github/actions/rust-sccache@af0cb3e5ed20701ab32265b990174cf3c9de91f5 # SylphxAI/.github main (optimistic-merge template)
-        with:
-          s3-access-key: ${{ secrets.SYLPHX_CI_CACHE_ACCESS_KEY }}
-          s3-secret-key: ${{ secrets.SYLPHX_CI_CACHE_SECRET_KEY }}
+      - uses: SylphxAI/.github/.github/actions/rust-sccache@9c708c83b4c77914e69b0326780d3870ebd193f8 # SylphxAI/.github #607
 
       - name: Install protoc
         run: |

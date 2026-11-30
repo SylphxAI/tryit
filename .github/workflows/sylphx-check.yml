@@ -38,11 +38,12 @@ permissions:
 
 jobs:
   check:
-    uses: SylphxAI/.github/.github/workflows/rust-check.yml@13890e5cc13e308f376748fd23f626b637a47771 # SylphxAI/.github #122
+    permissions:
+      contents: read
+      id-token: write
+    uses: SylphxAI/.github/.github/workflows/rust-check.yml@9c708c83b4c77914e69b0326780d3870ebd193f8 # SylphxAI/.github #607
     with:
       ref: ${{ inputs.ref }}
       packages: ${{ inputs.packages }}
       tests: ${{ inputs.tests }}
       workspace: ${{ inputs.workspace }}
-    # No repository credentials: the runner supplies its org-scoped compile
-    # cache; GitHub Actions cache is the per-repository fallback.

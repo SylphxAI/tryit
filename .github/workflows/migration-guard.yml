@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0
           filter: ${{ github.event.repository.visibility == 'public' && 'blob:none' || '' }}
           persist-credentials: false
-      - uses: SylphxAI/.github/.github/actions/migration-guard@f27e4105e2da7d681ecebe946634bdda7ba553ba # main
+      - uses: SylphxAI/.github/.github/actions/migration-guard@9c708c83b4c77914e69b0326780d3870ebd193f8 # includes SylphxAI/.github #606
         with:
           dialect: postgres
           migration-directories: |
