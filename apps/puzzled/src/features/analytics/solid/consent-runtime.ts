@@ -1,9 +1,6 @@
-import { createClient } from '@connectrpc/connect'
-import { createConnectTransport } from '@connectrpc/connect-web'
 import { useIsRouting, useLocation } from '@solidjs/router'
 import { createEffect, onCleanup, onMount } from 'solid-js'
 import { subscriptionReturn } from '@/features/settings/solid/subscription-return'
-import { FunnelService } from '@/gen/connect/puzzled/v1/funnel_pb'
 import {
 	consumeSignUpCookie,
 	type SignUpMethod,
@@ -187,16 +184,14 @@ export function ConsentRuntime() {
 					stream,
 				})
 				if (stream && data.mayIdentify === true && canIngestSignal()) {
-					// Use the same verified Tryit player ID as checkout, not the Auth subject.
-					const client = createClient(
-						FunnelService,
-						createConnectTransport({ baseUrl: window.location.origin }),
-					)
-					const member = await client
-						.getSignalMember({}, { timeoutMs: 1500, signal: abort.signal })
-						.catch(() => null)
+					// Guests and visitors without consent never need the Connect client.
+					const memberId = await import('../lib/signal-member')
+						.then(({ getSignalMember }) => {
+							if (!abort.signal.aborted && canIngestSignal()) return getSignalMember(abort.signal)
+						})
+						.catch(() => undefined)
 					if (abort.signal.aborted) return
-					if (member?.memberId) identifySignalMember(member.memberId)
+					if (memberId) identifySignalMember(memberId)
 				}
 				const verifiedMethod = signUpMethodFrom(data.signup?.method)
 				const signupId = data.signup?.id
