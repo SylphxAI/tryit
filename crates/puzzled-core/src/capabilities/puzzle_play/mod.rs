@@ -28,6 +28,7 @@ pub use domain::random;
 pub use domain::random_lcg;
 pub use domain::ritual_completion;
 pub use domain::scoring;
+pub use domain::share_squares;
 pub use domain::sudoku;
 pub use domain::sudoku_scoring;
 pub use domain::tango;

@@ -186,7 +186,7 @@ test('the sitemap index serves one canonical XML URL set per locale', async ({ p
 	const getXml = async (path: string, root: 'sitemapindex' | 'urlset') => {
 		const headers = {
 			...googlebot,
-			cookie: 'NEXT_LOCALE=es; puzzled_session=ignored-fixture',
+			cookie: 'NEXT_LOCALE=es; sylphx_identity_session=ignored-fixture',
 		}
 		const response = await request.get(path, { maxRedirects: 0, headers })
 		expect(response.status(), path).toBe(200)

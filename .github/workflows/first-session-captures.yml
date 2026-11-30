@@ -9,7 +9,7 @@ on:
     inputs:
       base_url:
         description: Served before origin
-        default: https://tryit.fun
+        default: https://puzzled.gg
         type: string
       preview_url:
         description: Optional public HTTPS preview origin
@@ -42,7 +42,7 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - run: bun scripts/capture-first-session.ts
         env:
-          BASE_URL: ${{ inputs.base_url || 'https://tryit.fun' }}
+          BASE_URL: ${{ inputs.base_url || 'https://puzzled.gg' }}
           PREVIEW_URL: ${{ inputs.preview_url }}
           CAPTURE_NYT: ${{ github.event_name == 'pull_request' || inputs.capture_nyt }}
       - name: Store first-session captures

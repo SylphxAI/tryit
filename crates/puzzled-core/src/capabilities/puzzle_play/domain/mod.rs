@@ -24,6 +24,7 @@ pub mod random;
 pub mod random_lcg;
 pub mod ritual_completion;
 pub mod scoring;
+pub mod share_squares;
 pub mod sudoku;
 pub mod sudoku_scoring;
 pub mod tango;
