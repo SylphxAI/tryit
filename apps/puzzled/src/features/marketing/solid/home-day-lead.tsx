@@ -136,7 +136,7 @@ export function HomeDayLead(props: {
 		</div>
 	)
 	const lead = () => (
-		<div class="home-day-lead min-w-0 space-y-3 sm:space-y-4">
+		<div class="home-day-lead min-w-0 space-y-2 sm:space-y-4">
 			{headline(copy().headlineKey)}
 			{featuredCard(() => copy().cta)}
 			{fastPick()}
@@ -162,7 +162,7 @@ export function HomeDayLead(props: {
 	return (
 		<Suspense
 			fallback={
-				<div class="home-day-lead min-w-0 space-y-3 sm:space-y-4">
+				<div class="home-day-lead min-w-0 space-y-2 sm:space-y-4">
 					{headline('guestTitle')}
 					{featuredCard(() => 'play')}
 					{fastPick()}

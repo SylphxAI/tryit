@@ -1,79 +1,85 @@
 import { expect, test } from '@playwright/test'
 import catalogue from '../../../config/commercial/catalogue.json'
 
-for (const { path, locale, currency } of [
-	{ path: '/', locale: 'en-US', currency: 'usd' },
-	{ path: '/en-GB', locale: 'en-GB', currency: 'gbp' },
-]) {
-	test(`${path} publishes the application, configured offers and operator in rendered JSON-LD`, async ({
-		page,
-	}) => {
-		const response = await page.goto(path)
-		expect(response?.status()).toBe(200)
-		const schemas = (
-			await page.locator('script[type="application/ld+json"]').allTextContents()
-		).map((text) => JSON.parse(text))
-		const apps = schemas.filter((schema) => schema['@type'] === 'WebApplication')
-		expect(apps).toHaveLength(1)
-		const app = apps[0]
-		expect(app).toMatchObject({
-			'@context': 'https://schema.org',
-			name: 'Tryit',
-			applicationCategory: 'GameApplication',
-			operatingSystem: 'Any',
-			publisher: {
-				'@type': 'Organization',
-				name: 'Sylphx Limited',
-				url: 'https://sylphx.com',
-			},
-		})
-		expect(app.offers).toEqual([
-			{
-				'@type': 'Offer',
-				name: 'Free daily puzzles',
-				price: '0.00',
-				priceCurrency: currency.toUpperCase(),
-				url: app.url,
-			},
-			...catalogue.plans
-				.filter((plan) => plan.interval === 'month' || plan.interval === 'year')
-				.map((plan) => {
-					const price = ((plan.unit_amounts as Record<string, number>)[currency] / 100).toFixed(2)
-					return {
-						'@type': 'Offer',
-						name: (plan.name as Record<string, string>)[locale] ?? plan.name['en-US'],
-						price,
-						priceCurrency: currency.toUpperCase(),
-						url: new URL(path === '/' ? '/pricing' : `${path}/pricing`, app.url).href,
-						priceSpecification: {
-							'@type': 'UnitPriceSpecification',
+// /pricing and discovery honor the visitor's currency preference, not just the URL locale.
+for (const { path, locale, language, currency } of [
+	{ path: '/', locale: 'en-US', language: 'en-US', currency: 'usd' },
+	{ path: '/en-GB', locale: 'en-GB', language: 'en-GB', currency: 'gbp' },
+	{ path: '/en-GB', locale: 'en-GB', language: 'en-US', currency: 'usd' },
+] as const) {
+	test.describe(`${path} with browser locale ${language}`, () => {
+		test.use({ locale: language })
+
+		test('publishes the application, configured offers and operator in rendered JSON-LD', async ({
+			page,
+		}) => {
+			const response = await page.goto(path)
+			expect(response?.status()).toBe(200)
+			const schemas = (
+				await page.locator('script[type="application/ld+json"]').allTextContents()
+			).map((text) => JSON.parse(text))
+			const apps = schemas.filter((schema) => schema['@type'] === 'WebApplication')
+			expect(apps).toHaveLength(1)
+			const app = apps[0]
+			expect(app).toMatchObject({
+				'@context': 'https://schema.org',
+				name: 'Tryit',
+				applicationCategory: 'GameApplication',
+				operatingSystem: 'Any',
+				publisher: {
+					'@type': 'Organization',
+					name: 'Sylphx Limited',
+					url: 'https://sylphx.com',
+				},
+			})
+			expect(app.offers).toEqual([
+				{
+					'@type': 'Offer',
+					name: `${catalogue.free.name['en-US']} daily puzzles`,
+					price: (catalogue.free.price_minor / 100).toFixed(2),
+					priceCurrency: currency.toUpperCase(),
+					url: app.url,
+				},
+				...catalogue.plans
+					.filter((plan) => plan.interval === 'month' || plan.interval === 'year')
+					.map((plan) => {
+						const price = (plan.unit_amounts[currency] / 100).toFixed(2)
+						return {
+							'@type': 'Offer',
+							name: (plan.name as Record<string, string>)[locale] ?? plan.name['en-US'],
 							price,
 							priceCurrency: currency.toUpperCase(),
-							billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y',
-							valueAddedTaxIncluded: true,
-						},
-					}
-				}),
-		])
-		const organization = schemas.find((schema) => schema['@type'] === 'Organization')
-		expect(organization).toMatchObject({
-			name: 'Tryit',
-			url: app.url,
-			parentOrganization: {
-				'@type': 'Organization',
-				name: 'Sylphx Limited',
-				url: 'https://sylphx.com',
-				identifier: '16438428',
-			},
-			contactPoint: {
-				'@type': 'ContactPoint',
-				email: 'hi@tryit.fun',
-				telephone: '+447537188188',
-				contactType: 'customer support',
-			},
+							url: new URL(path === '/' ? '/pricing' : `${path}/pricing`, app.url).href,
+							priceSpecification: {
+								'@type': 'UnitPriceSpecification',
+								price,
+								priceCurrency: currency.toUpperCase(),
+								billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y',
+								valueAddedTaxIncluded: plan.tax_behavior === 'inclusive',
+							},
+						}
+					}),
+			])
+			const organization = schemas.find((schema) => schema['@type'] === 'Organization')
+			expect(organization).toMatchObject({
+				name: 'Tryit',
+				url: app.url,
+				parentOrganization: {
+					'@type': 'Organization',
+					name: 'Sylphx Limited',
+					url: 'https://sylphx.com',
+					identifier: '16438428',
+				},
+				contactPoint: {
+					'@type': 'ContactPoint',
+					email: 'hi@tryit.fun',
+					telephone: '+447537188188',
+					contactType: 'customer support',
+				},
+			})
+			expect(organization.contactPoint.telephone).toMatch(/^\+[1-9]\d{1,14}$/)
+			expect(JSON.stringify(schemas)).not.toMatch(/16686526|Shelton Street/)
 		})
-		expect(organization.contactPoint.telephone).toMatch(/^\+[1-9]\d{1,14}$/)
-		expect(JSON.stringify(schemas)).not.toMatch(/16686526|Shelton Street/)
 	})
 }
 
