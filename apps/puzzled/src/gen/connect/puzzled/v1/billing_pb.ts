@@ -8,10 +8,10 @@
 // option features.json_format = ALLOW;
 /* eslint-disable */
 
-import type { Message } from '@bufbuild/protobuf'
 import type { GenEnum, GenFile, GenMessage, GenService } from '@bufbuild/protobuf/codegenv2'
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from '@bufbuild/protobuf/codegenv2'
 import { file_google_protobuf_cpp_features } from '@bufbuild/protobuf/wkt'
+import type { Message } from '@bufbuild/protobuf'
 
 /**
  * Describes the file puzzled/v1/billing.proto.
@@ -19,7 +19,7 @@ import { file_google_protobuf_cpp_features } from '@bufbuild/protobuf/wkt'
 export const file_puzzled_v1_billing: GenFile =
 	/*@__PURE__*/
 	fileDesc(
-		'ChhwdXp6bGVkL3YxL2JpbGxpbmcucHJvdG8SCnB1enpsZWQudjEihAEKBFBsYW4SCgoCaWQYASABKAkSDgoGZmFtaWx5GAIgASgIEhAKCGludGVydmFsGAMgASgJEiUKBnByaWNlcxgEIAMoCzIVLnB1enpsZWQudjEuUGxhblByaWNlEhIKCnRyaWFsX2RheXMYBSABKAUSEwoLYWNjZXNzX2RheXMYBiABKAUiOAoJUGxhblByaWNlEhAKCGN1cnJlbmN5GAEgASgJEhkKEXVuaXRfYW1vdW50X21pbm9yGAIgASgDIhIKEExpc3RQbGFuc1JlcXVlc3QifQoRTGlzdFBsYW5zUmVzcG9uc2USEgoKc2FsZXNfb3BlbhgBIAEoCBIfCgVwbGFucxgCIAMoCzIQLnB1enpsZWQudjEuUGxhbhIaChJmYW1pbHlfbWF4X21lbWJlcnMYAyABKA1KBAgEEAVSEWNhbmNlbGxhdGlvbl9kYXlzIloKDEZhbWlseU1lbWJlchIPCgd1c2VyX2lkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgVvd25lchgDIAEoCBIUCgxqb2luZWRfYXRfbXMYBCABKAMicgoGRmFtaWx5EgwKBHJvbGUYASABKAkSKQoHbWVtYmVycxgCIAMoCzIYLnB1enpsZWQudjEuRmFtaWx5TWVtYmVyEhMKC21heF9tZW1iZXJzGAMgASgNEhoKC2ludml0ZV9jb2RlGAQgASgJQgWqAQIIASJGChZHZXRTdWJzY3JpcHRpb25SZXF1ZXN0Eg8KB3JlZnJlc2gYASABKAgSGwoTY2hlY2tvdXRfc2Vzc2lvbl9pZBgCIAEoCSJLCg9TZXR0bGVkQ2hlY2tvdXQSEAoIb3JkZXJfaWQYASABKAkSFAoMYW1vdW50X21pbm9yGAIgASgDEhAKCGN1cnJlbmN5GAMgASgJItkDChdHZXRTdWJzY3JpcHRpb25SZXNwb25zZRISCgpzYWxlc19vcGVuGAEgASgIEhAKCGVudGl0bGVkGAIgASgIEg4KBnNvdXJjZRgDIAEoCRIWCgdwbGFuX2lkGAQgASgJQgWqAQIIARIVCgZzdGF0dXMYBSABKAlCBaoBAggBEiQKFWN1cnJlbnRfcGVyaW9kX2VuZF9tcxgGIAEoA0IFqgECCAESHAoUY2FuY2VsX2F0X3BlcmlvZF9lbmQYByABKAgSIgoGZmFtaWx5GAkgASgLMhIucHV6emxlZC52MS5GYW1pbHkSHAoNdHJpYWxfZW5kc19tcxgKIAEoA0IFqgECCAESKAoZc3Vic2NyaXB0aW9uX3RyaWFsX2VuZF9tcxgLIAEoA0IFqgECCAESNQoQc2V0dGxlZF9jaGVja291dBgMIAEoCzIbLnB1enpsZWQudjEuU2V0dGxlZENoZWNrb3V0EhsKE2NoYW5nZWFibGVfcGxhbl9pZHMYDSADKAkSPgoVc2NoZWR1bGVkX3BsYW5fY2hhbmdlGA4gASgLMh8ucHV6emxlZC52MS5TY2hlZHVsZWRQbGFuQ2hhbmdlSgQICBAJUg9yZWZ1bmRfdW50aWxfbXMiPwoTU2NoZWR1bGVkUGxhbkNoYW5nZRIPCgdwbGFuX2lkGAEgASgJEhcKD2VmZmVjdGl2ZV9hdF9tcxgCIAEoAyJZChhQcmV2aWV3UGxhbkNoYW5nZVJlcXVlc3QSDwoHcGxhbl9pZBgBIAEoCRIsCgZ0aW1pbmcYAiABKA4yHC5wdXp6bGVkLnYxLlBsYW5DaGFuZ2VUaW1pbmcirAEKGVByZXZpZXdQbGFuQ2hhbmdlUmVzcG9uc2USEAoIY3VycmVuY3kYASABKAkSFAoMY3JlZGl0X21pbm9yGAIgASgDEhQKDGNoYXJnZV9taW5vchgDIAEoAxIcChRhbW91bnRfZHVlX25vd19taW5vchgEIAEoAxIXCg9lZmZlY3RpdmVfYXRfbXMYBSABKAMSGgoSbmV4dF9yZW5ld2FsX2F0X21zGAYgASgDImYKEUNoYW5nZVBsYW5SZXF1ZXN0Eg8KB3BsYW5faWQYASABKAkSLAoGdGltaW5nGAIgASgOMhwucHV6emxlZC52MS5QbGFuQ2hhbmdlVGltaW5nEhIKCnJlcXVlc3RfaWQYAyABKAkiJQoSQ2hhbmdlUGxhblJlc3BvbnNlEg8KB2FwcGxpZWQYASABKAgiKwoVVW5kb1BsYW5DaGFuZ2VSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkiGAoWVW5kb1BsYW5DaGFuZ2VSZXNwb25zZSJsChVDcmVhdGVDaGVja291dFJlcXVlc3QSDwoHcGxhbl9pZBgBIAEoCRIOCgZsb2NhbGUYAiABKAkSEAoIY3VycmVuY3kYAyABKAkSIAoYaW1tZWRpYXRlX3N1cHBseV9jb25zZW50GAQgASgIIlwKFkNyZWF0ZUNoZWNrb3V0UmVzcG9uc2USCwoDdXJsGAEgASgJEhsKE2NoZWNrb3V0X3Nlc3Npb25faWQYAiABKAkSGAoQc2lnbmFsX21lbWJlcl9pZBgDIAEoCSKHAQocQ3JlYXRlQ2hlY2tvdXRBdHRlbXB0UmVxdWVzdBIPCgdwbGFuX2lkGAEgASgJEg4KBmxvY2FsZRgCIAEoCRIQCghjdXJyZW5jeRgDIAEoCRIgChhpbW1lZGlhdGVfc3VwcGx5X2NvbnNlbnQYBCABKAgSEgoKcmVxdWVzdF9pZBgFIAEoCSIsCh1DcmVhdGVDaGVja291dEF0dGVtcHRSZXNwb25zZRILCgN1cmwYASABKAkiKAoSR2V0Q2hlY2tvdXRSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkisQEKE0dldENoZWNrb3V0UmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRIaChJtb25leV9zZXNzaW9uX25hbWUYAyABKAkSCwoDdXJsGAQgASgJEhwKFHByb2Nlc3Nvcl9zZXNzaW9uX2lkGAUgASgJEhUKDXNlc3Npb25fc3RhdGUYBiABKAkSGQoRc3ludGhldGljX2ZpeHR1cmUYByABKAkiQwoUQ2xhaW1DaGVja291dFJlcXVlc3QSGwoTY2hlY2tvdXRfc2Vzc2lvbl9pZBgBIAEoCRIOCgZsb2NhbGUYAiABKAkiKAoVQ2xhaW1DaGVja291dFJlc3BvbnNlEg8KB2NsYWltZWQYASABKAgiJQoTQ3JlYXRlUG9ydGFsUmVxdWVzdBIOCgZsb2NhbGUYASABKAkiIwoUQ3JlYXRlUG9ydGFsUmVzcG9uc2USCwoDdXJsGAEgASgJIhsKGUNhbmNlbFN1YnNjcmlwdGlvblJlcXVlc3QiRwoaQ2FuY2VsU3Vic2NyaXB0aW9uUmVzcG9uc2USGQoRYWNjZXNzX2VuZHNfYXRfbXMYAiABKANKBAgBEAJSCHJlZnVuZGVkIhsKGVJlc3VtZVN1YnNjcmlwdGlvblJlcXVlc3QiHAoaUmVzdW1lU3Vic2NyaXB0aW9uUmVzcG9uc2UiKAoRSm9pbkZhbWlseVJlcXVlc3QSEwoLaW52aXRlX2NvZGUYASABKAkiFAoSSm9pbkZhbWlseVJlc3BvbnNlIhQKEkxlYXZlRmFtaWx5UmVxdWVzdCIVChNMZWF2ZUZhbWlseVJlc3BvbnNlIiwKGVJlbW92ZUZhbWlseU1lbWJlclJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSIcChpSZW1vdmVGYW1pbHlNZW1iZXJSZXNwb25zZSIaChhSZXNldEZhbWlseUludml0ZVJlcXVlc3QiMAoZUmVzZXRGYW1pbHlJbnZpdGVSZXNwb25zZRITCgtpbnZpdGVfY29kZRgBIAEoCSp7ChBQbGFuQ2hhbmdlVGltaW5nEiIKHlBMQU5fQ0hBTkdFX1RJTUlOR19VTlNQRUNJRklFRBAAEiAKHFBMQU5fQ0hBTkdFX1RJTUlOR19JTU1FRElBVEUQARIhCh1QTEFOX0NIQU5HRV9USU1JTkdfUEVSSU9EX0VORBACMqwLCg5CaWxsaW5nU2VydmljZRJICglMaXN0UGxhbnMSHC5wdXp6bGVkLnYxLkxpc3RQbGFuc1JlcXVlc3QaHS5wdXp6bGVkLnYxLkxpc3RQbGFuc1Jlc3BvbnNlEloKD0dldFN1YnNjcmlwdGlvbhIiLnB1enpsZWQudjEuR2V0U3Vic2NyaXB0aW9uUmVxdWVzdBojLnB1enpsZWQudjEuR2V0U3Vic2NyaXB0aW9uUmVzcG9uc2USYAoRUHJldmlld1BsYW5DaGFuZ2USJC5wdXp6bGVkLnYxLlByZXZpZXdQbGFuQ2hhbmdlUmVxdWVzdBolLnB1enpsZWQudjEuUHJldmlld1BsYW5DaGFuZ2VSZXNwb25zZRJLCgpDaGFuZ2VQbGFuEh0ucHV6emxlZC52MS5DaGFuZ2VQbGFuUmVxdWVzdBoeLnB1enpsZWQudjEuQ2hhbmdlUGxhblJlc3BvbnNlElcKDlVuZG9QbGFuQ2hhbmdlEiEucHV6emxlZC52MS5VbmRvUGxhbkNoYW5nZVJlcXVlc3QaIi5wdXp6bGVkLnYxLlVuZG9QbGFuQ2hhbmdlUmVzcG9uc2USVwoOQ3JlYXRlQ2hlY2tvdXQSIS5wdXp6bGVkLnYxLkNyZWF0ZUNoZWNrb3V0UmVxdWVzdBoiLnB1enpsZWQudjEuQ3JlYXRlQ2hlY2tvdXRSZXNwb25zZRJsChVDcmVhdGVDaGVja291dEF0dGVtcHQSKC5wdXp6bGVkLnYxLkNyZWF0ZUNoZWNrb3V0QXR0ZW1wdFJlcXVlc3QaKS5wdXp6bGVkLnYxLkNyZWF0ZUNoZWNrb3V0QXR0ZW1wdFJlc3BvbnNlEk4KC0dldENoZWNrb3V0Eh4ucHV6emxlZC52MS5HZXRDaGVja291dFJlcXVlc3QaHy5wdXp6bGVkLnYxLkdldENoZWNrb3V0UmVzcG9uc2USVAoNQ2xhaW1DaGVja291dBIgLnB1enpsZWQudjEuQ2xhaW1DaGVja291dFJlcXVlc3QaIS5wdXp6bGVkLnYxLkNsYWltQ2hlY2tvdXRSZXNwb25zZRJRCgxDcmVhdGVQb3J0YWwSHy5wdXp6bGVkLnYxLkNyZWF0ZVBvcnRhbFJlcXVlc3QaIC5wdXp6bGVkLnYxLkNyZWF0ZVBvcnRhbFJlc3BvbnNlEmMKEkNhbmNlbFN1YnNjcmlwdGlvbhIlLnB1enpsZWQudjEuQ2FuY2VsU3Vic2NyaXB0aW9uUmVxdWVzdBomLnB1enpsZWQudjEuQ2FuY2VsU3Vic2NyaXB0aW9uUmVzcG9uc2USYwoSUmVzdW1lU3Vic2NyaXB0aW9uEiUucHV6emxlZC52MS5SZXN1bWVTdWJzY3JpcHRpb25SZXF1ZXN0GiYucHV6emxlZC52MS5SZXN1bWVTdWJzY3JpcHRpb25SZXNwb25zZRJLCgpKb2luRmFtaWx5Eh0ucHV6emxlZC52MS5Kb2luRmFtaWx5UmVxdWVzdBoeLnB1enpsZWQudjEuSm9pbkZhbWlseVJlc3BvbnNlEk4KC0xlYXZlRmFtaWx5Eh4ucHV6emxlZC52MS5MZWF2ZUZhbWlseVJlcXVlc3QaHy5wdXp6bGVkLnYxLkxlYXZlRmFtaWx5UmVzcG9uc2USYwoSUmVtb3ZlRmFtaWx5TWVtYmVyEiUucHV6emxlZC52MS5SZW1vdmVGYW1pbHlNZW1iZXJSZXF1ZXN0GiYucHV6emxlZC52MS5SZW1vdmVGYW1pbHlNZW1iZXJSZXNwb25zZRJgChFSZXNldEZhbWlseUludml0ZRIkLnB1enpsZWQudjEuUmVzZXRGYW1pbHlJbnZpdGVSZXF1ZXN0GiUucHV6emxlZC52MS5SZXNldEZhbWlseUludml0ZVJlc3BvbnNlQhSSAxEIAhABGAEgAigBMAHCPgIQA2IIZWRpdGlvbnNw6Qc',
+		'ChhwdXp6bGVkL3YxL2JpbGxpbmcucHJvdG8SCnB1enpsZWQudjEihAEKBFBsYW4SCgoCaWQYASABKAkSDgoGZmFtaWx5GAIgASgIEhAKCGludGVydmFsGAMgASgJEiUKBnByaWNlcxgEIAMoCzIVLnB1enpsZWQudjEuUGxhblByaWNlEhIKCnRyaWFsX2RheXMYBSABKAUSEwoLYWNjZXNzX2RheXMYBiABKAUiOAoJUGxhblByaWNlEhAKCGN1cnJlbmN5GAEgASgJEhkKEXVuaXRfYW1vdW50X21pbm9yGAIgASgDIhIKEExpc3RQbGFuc1JlcXVlc3QifQoRTGlzdFBsYW5zUmVzcG9uc2USEgoKc2FsZXNfb3BlbhgBIAEoCBIfCgVwbGFucxgCIAMoCzIQLnB1enpsZWQudjEuUGxhbhIaChJmYW1pbHlfbWF4X21lbWJlcnMYAyABKA1KBAgEEAVSEWNhbmNlbGxhdGlvbl9kYXlzIloKDEZhbWlseU1lbWJlchIPCgd1c2VyX2lkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgVvd25lchgDIAEoCBIUCgxqb2luZWRfYXRfbXMYBCABKAMicgoGRmFtaWx5EgwKBHJvbGUYASABKAkSKQoHbWVtYmVycxgCIAMoCzIYLnB1enpsZWQudjEuRmFtaWx5TWVtYmVyEhMKC21heF9tZW1iZXJzGAMgASgNEhoKC2ludml0ZV9jb2RlGAQgASgJQgWqAQIIASJrChZHZXRTdWJzY3JpcHRpb25SZXF1ZXN0Eg8KB3JlZnJlc2gYASABKAgSGwoTY2hlY2tvdXRfc2Vzc2lvbl9pZBgCIAEoCRIjChtpbmNsdWRlX3BsYW5fY2hhbmdlX2RldGFpbHMYAyABKAgiSwoPU2V0dGxlZENoZWNrb3V0EhAKCG9yZGVyX2lkGAEgASgJEhQKDGFtb3VudF9taW5vchgCIAEoAxIQCghjdXJyZW5jeRgDIAEoCSK5BAoXR2V0U3Vic2NyaXB0aW9uUmVzcG9uc2USEgoKc2FsZXNfb3BlbhgBIAEoCBIQCghlbnRpdGxlZBgCIAEoCBIOCgZzb3VyY2UYAyABKAkSFgoHcGxhbl9pZBgEIAEoCUIFqgECCAESFQoGc3RhdHVzGAUgASgJQgWqAQIIARIkChVjdXJyZW50X3BlcmlvZF9lbmRfbXMYBiABKANCBaoBAggBEhwKFGNhbmNlbF9hdF9wZXJpb2RfZW5kGAcgASgIEiIKBmZhbWlseRgJIAEoCzISLnB1enpsZWQudjEuRmFtaWx5EhwKDXRyaWFsX2VuZHNfbXMYCiABKANCBaoBAggBEigKGXN1YnNjcmlwdGlvbl90cmlhbF9lbmRfbXMYCyABKANCBaoBAggBEjUKEHNldHRsZWRfY2hlY2tvdXQYDCABKAsyGy5wdXp6bGVkLnYxLlNldHRsZWRDaGVja291dBIbChNjaGFuZ2VhYmxlX3BsYW5faWRzGA0gAygJEj4KFXNjaGVkdWxlZF9wbGFuX2NoYW5nZRgOIAEoCzIfLnB1enpsZWQudjEuU2NoZWR1bGVkUGxhbkNoYW5nZRIiChppbW1lZGlhdGVfdXBncmFkZV9wbGFuX2lkcxgPIAMoCRI6ChNwZW5kaW5nX3BsYW5fY2hhbmdlGBAgASgLMh0ucHV6emxlZC52MS5QZW5kaW5nUGxhbkNoYW5nZUoECAgQCVIPcmVmdW5kX3VudGlsX21zIj8KE1NjaGVkdWxlZFBsYW5DaGFuZ2USDwoHcGxhbl9pZBgBIAEoCRIXCg9lZmZlY3RpdmVfYXRfbXMYAiABKAMiQAoRUGVuZGluZ1BsYW5DaGFuZ2USFQoNcGF5bWVudF9zdGF0ZRgBIAEoCRIUCgxyZWNvdmVyeV91cmwYAiABKAkiWQoYUHJldmlld1BsYW5DaGFuZ2VSZXF1ZXN0Eg8KB3BsYW5faWQYASABKAkSLAoGdGltaW5nGAIgASgOMhwucHV6emxlZC52MS5QbGFuQ2hhbmdlVGltaW5nIsEBChlQcmV2aWV3UGxhbkNoYW5nZVJlc3BvbnNlEhAKCGN1cnJlbmN5GAEgASgJEhQKDGNyZWRpdF9taW5vchgCIAEoAxIUCgxjaGFyZ2VfbWlub3IYAyABKAMSHAoUYW1vdW50X2R1ZV9ub3dfbWlub3IYBCABKAMSFwoPZWZmZWN0aXZlX2F0X21zGAUgASgDEhoKEm5leHRfcmVuZXdhbF9hdF9tcxgGIAEoAxITCgtxdW90ZV90b2tlbhgHIAEoCSJ7ChFDaGFuZ2VQbGFuUmVxdWVzdBIPCgdwbGFuX2lkGAEgASgJEiwKBnRpbWluZxgCIAEoDjIcLnB1enpsZWQudjEuUGxhbkNoYW5nZVRpbWluZxISCgpyZXF1ZXN0X2lkGAMgASgJEhMKC3F1b3RlX3Rva2VuGAQgASgJImEKEkNoYW5nZVBsYW5SZXNwb25zZRIPCgdhcHBsaWVkGAEgASgIEjoKE3BlbmRpbmdfcGxhbl9jaGFuZ2UYAiABKAsyHS5wdXp6bGVkLnYxLlBlbmRpbmdQbGFuQ2hhbmdlIisKFVVuZG9QbGFuQ2hhbmdlUmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJIhgKFlVuZG9QbGFuQ2hhbmdlUmVzcG9uc2UibAoVQ3JlYXRlQ2hlY2tvdXRSZXF1ZXN0Eg8KB3BsYW5faWQYASABKAkSDgoGbG9jYWxlGAIgASgJEhAKCGN1cnJlbmN5GAMgASgJEiAKGGltbWVkaWF0ZV9zdXBwbHlfY29uc2VudBgEIAEoCCJcChZDcmVhdGVDaGVja291dFJlc3BvbnNlEgsKA3VybBgBIAEoCRIbChNjaGVja291dF9zZXNzaW9uX2lkGAIgASgJEhgKEHNpZ25hbF9tZW1iZXJfaWQYAyABKAkihwEKHENyZWF0ZUNoZWNrb3V0QXR0ZW1wdFJlcXVlc3QSDwoHcGxhbl9pZBgBIAEoCRIOCgZsb2NhbGUYAiABKAkSEAoIY3VycmVuY3kYAyABKAkSIAoYaW1tZWRpYXRlX3N1cHBseV9jb25zZW50GAQgASgIEhIKCnJlcXVlc3RfaWQYBSABKAkiLAodQ3JlYXRlQ2hlY2tvdXRBdHRlbXB0UmVzcG9uc2USCwoDdXJsGAEgASgJIigKEkdldENoZWNrb3V0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJIrEBChNHZXRDaGVja291dFJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSDQoFc3RhdGUYAiABKAkSGgoSbW9uZXlfc2Vzc2lvbl9uYW1lGAMgASgJEgsKA3VybBgEIAEoCRIcChRwcm9jZXNzb3Jfc2Vzc2lvbl9pZBgFIAEoCRIVCg1zZXNzaW9uX3N0YXRlGAYgASgJEhkKEXN5bnRoZXRpY19maXh0dXJlGAcgASgJIkMKFENsYWltQ2hlY2tvdXRSZXF1ZXN0EhsKE2NoZWNrb3V0X3Nlc3Npb25faWQYASABKAkSDgoGbG9jYWxlGAIgASgJIigKFUNsYWltQ2hlY2tvdXRSZXNwb25zZRIPCgdjbGFpbWVkGAEgASgIIiUKE0NyZWF0ZVBvcnRhbFJlcXVlc3QSDgoGbG9jYWxlGAEgASgJIiMKFENyZWF0ZVBvcnRhbFJlc3BvbnNlEgsKA3VybBgBIAEoCSIbChlDYW5jZWxTdWJzY3JpcHRpb25SZXF1ZXN0IkcKGkNhbmNlbFN1YnNjcmlwdGlvblJlc3BvbnNlEhkKEWFjY2Vzc19lbmRzX2F0X21zGAIgASgDSgQIARACUghyZWZ1bmRlZCIbChlSZXN1bWVTdWJzY3JpcHRpb25SZXF1ZXN0IhwKGlJlc3VtZVN1YnNjcmlwdGlvblJlc3BvbnNlIigKEUpvaW5GYW1pbHlSZXF1ZXN0EhMKC2ludml0ZV9jb2RlGAEgASgJIhQKEkpvaW5GYW1pbHlSZXNwb25zZSIUChJMZWF2ZUZhbWlseVJlcXVlc3QiFQoTTGVhdmVGYW1pbHlSZXNwb25zZSIsChlSZW1vdmVGYW1pbHlNZW1iZXJSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiHAoaUmVtb3ZlRmFtaWx5TWVtYmVyUmVzcG9uc2UiGgoYUmVzZXRGYW1pbHlJbnZpdGVSZXF1ZXN0IjAKGVJlc2V0RmFtaWx5SW52aXRlUmVzcG9uc2USEwoLaW52aXRlX2NvZGUYASABKAkqewoQUGxhbkNoYW5nZVRpbWluZxIiCh5QTEFOX0NIQU5HRV9USU1JTkdfVU5TUEVDSUZJRUQQABIgChxQTEFOX0NIQU5HRV9USU1JTkdfSU1NRURJQVRFEAESIQodUExBTl9DSEFOR0VfVElNSU5HX1BFUklPRF9FTkQQAjKsCwoOQmlsbGluZ1NlcnZpY2USSAoJTGlzdFBsYW5zEhwucHV6emxlZC52MS5MaXN0UGxhbnNSZXF1ZXN0Gh0ucHV6emxlZC52MS5MaXN0UGxhbnNSZXNwb25zZRJaCg9HZXRTdWJzY3JpcHRpb24SIi5wdXp6bGVkLnYxLkdldFN1YnNjcmlwdGlvblJlcXVlc3QaIy5wdXp6bGVkLnYxLkdldFN1YnNjcmlwdGlvblJlc3BvbnNlEmAKEVByZXZpZXdQbGFuQ2hhbmdlEiQucHV6emxlZC52MS5QcmV2aWV3UGxhbkNoYW5nZVJlcXVlc3QaJS5wdXp6bGVkLnYxLlByZXZpZXdQbGFuQ2hhbmdlUmVzcG9uc2USSwoKQ2hhbmdlUGxhbhIdLnB1enpsZWQudjEuQ2hhbmdlUGxhblJlcXVlc3QaHi5wdXp6bGVkLnYxLkNoYW5nZVBsYW5SZXNwb25zZRJXCg5VbmRvUGxhbkNoYW5nZRIhLnB1enpsZWQudjEuVW5kb1BsYW5DaGFuZ2VSZXF1ZXN0GiIucHV6emxlZC52MS5VbmRvUGxhbkNoYW5nZVJlc3BvbnNlElcKDkNyZWF0ZUNoZWNrb3V0EiEucHV6emxlZC52MS5DcmVhdGVDaGVja291dFJlcXVlc3QaIi5wdXp6bGVkLnYxLkNyZWF0ZUNoZWNrb3V0UmVzcG9uc2USbAoVQ3JlYXRlQ2hlY2tvdXRBdHRlbXB0EigucHV6emxlZC52MS5DcmVhdGVDaGVja291dEF0dGVtcHRSZXF1ZXN0GikucHV6emxlZC52MS5DcmVhdGVDaGVja291dEF0dGVtcHRSZXNwb25zZRJOCgtHZXRDaGVja291dBIeLnB1enpsZWQudjEuR2V0Q2hlY2tvdXRSZXF1ZXN0Gh8ucHV6emxlZC52MS5HZXRDaGVja291dFJlc3BvbnNlElQKDUNsYWltQ2hlY2tvdXQSIC5wdXp6bGVkLnYxLkNsYWltQ2hlY2tvdXRSZXF1ZXN0GiEucHV6emxlZC52MS5DbGFpbUNoZWNrb3V0UmVzcG9uc2USUQoMQ3JlYXRlUG9ydGFsEh8ucHV6emxlZC52MS5DcmVhdGVQb3J0YWxSZXF1ZXN0GiAucHV6emxlZC52MS5DcmVhdGVQb3J0YWxSZXNwb25zZRJjChJDYW5jZWxTdWJzY3JpcHRpb24SJS5wdXp6bGVkLnYxLkNhbmNlbFN1YnNjcmlwdGlvblJlcXVlc3QaJi5wdXp6bGVkLnYxLkNhbmNlbFN1YnNjcmlwdGlvblJlc3BvbnNlEmMKElJlc3VtZVN1YnNjcmlwdGlvbhIlLnB1enpsZWQudjEuUmVzdW1lU3Vic2NyaXB0aW9uUmVxdWVzdBomLnB1enpsZWQudjEuUmVzdW1lU3Vic2NyaXB0aW9uUmVzcG9uc2USSwoKSm9pbkZhbWlseRIdLnB1enpsZWQudjEuSm9pbkZhbWlseVJlcXVlc3QaHi5wdXp6bGVkLnYxLkpvaW5GYW1pbHlSZXNwb25zZRJOCgtMZWF2ZUZhbWlseRIeLnB1enpsZWQudjEuTGVhdmVGYW1pbHlSZXF1ZXN0Gh8ucHV6emxlZC52MS5MZWF2ZUZhbWlseVJlc3BvbnNlEmMKElJlbW92ZUZhbWlseU1lbWJlchIlLnB1enpsZWQudjEuUmVtb3ZlRmFtaWx5TWVtYmVyUmVxdWVzdBomLnB1enpsZWQudjEuUmVtb3ZlRmFtaWx5TWVtYmVyUmVzcG9uc2USYAoRUmVzZXRGYW1pbHlJbnZpdGUSJC5wdXp6bGVkLnYxLlJlc2V0RmFtaWx5SW52aXRlUmVxdWVzdBolLnB1enpsZWQudjEuUmVzZXRGYW1pbHlJbnZpdGVSZXNwb25zZUIUkgMRCAIQARgBIAIoATABwj4CEANiCGVkaXRpb25zcOkH',
 		[file_google_protobuf_cpp_features],
 	)
 
@@ -232,6 +232,13 @@ export type GetSubscriptionRequest = Message<'puzzled.v1.GetSubscriptionRequest'
 	 * @generated from field: string checkout_session_id = 2;
 	 */
 	checkoutSessionId: string
+
+	/**
+	 * Only the signed-in subscriber may read private payment recovery details.
+	 *
+	 * @generated from field: bool include_plan_change_details = 3;
+	 */
+	includePlanChangeDetails: boolean
 }
 
 /**
@@ -358,6 +365,16 @@ export type GetSubscriptionResponse = Message<'puzzled.v1.GetSubscriptionRespons
 	 * @generated from field: puzzled.v1.ScheduledPlanChange scheduled_plan_change = 14;
 	 */
 	scheduledPlanChange?: ScheduledPlanChange | undefined
+
+	/**
+	 * @generated from field: repeated string immediate_upgrade_plan_ids = 15;
+	 */
+	immediateUpgradePlanIds: string[]
+
+	/**
+	 * @generated from field: puzzled.v1.PendingPlanChange pending_plan_change = 16;
+	 */
+	pendingPlanChange?: PendingPlanChange | undefined
 }
 
 /**
@@ -392,6 +409,33 @@ export const ScheduledPlanChangeSchema: GenMessage<ScheduledPlanChange> =
 	messageDesc(file_puzzled_v1_billing, 9)
 
 /**
+ * @generated from message puzzled.v1.PendingPlanChange
+ */
+export type PendingPlanChange = Message<'puzzled.v1.PendingPlanChange'> & {
+	/**
+	 * pending | action_required | failed, reported by Money.
+	 *
+	 * @generated from field: string payment_state = 1;
+	 */
+	paymentState: string
+
+	/**
+	 * Private hosted invoice, only when Money verifies a recovery action.
+	 *
+	 * @generated from field: string recovery_url = 2;
+	 */
+	recoveryUrl: string
+}
+
+/**
+ * Describes the message puzzled.v1.PendingPlanChange.
+ * Use `create(PendingPlanChangeSchema)` to create a new message.
+ */
+export const PendingPlanChangeSchema: GenMessage<PendingPlanChange> =
+	/*@__PURE__*/
+	messageDesc(file_puzzled_v1_billing, 10)
+
+/**
  * @generated from message puzzled.v1.PreviewPlanChangeRequest
  */
 export type PreviewPlanChangeRequest = Message<'puzzled.v1.PreviewPlanChangeRequest'> & {
@@ -412,7 +456,7 @@ export type PreviewPlanChangeRequest = Message<'puzzled.v1.PreviewPlanChangeRequ
  */
 export const PreviewPlanChangeRequestSchema: GenMessage<PreviewPlanChangeRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 10)
+	messageDesc(file_puzzled_v1_billing, 11)
 
 /**
  * @generated from message puzzled.v1.PreviewPlanChangeResponse
@@ -447,6 +491,13 @@ export type PreviewPlanChangeResponse = Message<'puzzled.v1.PreviewPlanChangeRes
 	 * @generated from field: int64 next_renewal_at_ms = 6;
 	 */
 	nextRenewalAtMs: bigint
+
+	/**
+	 * Short-lived, opaque Money precondition for an immediate upgrade.
+	 *
+	 * @generated from field: string quote_token = 7;
+	 */
+	quoteToken: string
 }
 
 /**
@@ -455,7 +506,7 @@ export type PreviewPlanChangeResponse = Message<'puzzled.v1.PreviewPlanChangeRes
  */
 export const PreviewPlanChangeResponseSchema: GenMessage<PreviewPlanChangeResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 11)
+	messageDesc(file_puzzled_v1_billing, 12)
 
 /**
  * @generated from message puzzled.v1.ChangePlanRequest
@@ -477,6 +528,11 @@ export type ChangePlanRequest = Message<'puzzled.v1.ChangePlanRequest'> & {
 	 * @generated from field: string request_id = 3;
 	 */
 	requestId: string
+
+	/**
+	 * @generated from field: string quote_token = 4;
+	 */
+	quoteToken: string
 }
 
 /**
@@ -485,7 +541,7 @@ export type ChangePlanRequest = Message<'puzzled.v1.ChangePlanRequest'> & {
  */
 export const ChangePlanRequestSchema: GenMessage<ChangePlanRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 12)
+	messageDesc(file_puzzled_v1_billing, 13)
 
 /**
  * @generated from message puzzled.v1.ChangePlanResponse
@@ -497,6 +553,11 @@ export type ChangePlanResponse = Message<'puzzled.v1.ChangePlanResponse'> & {
 	 * @generated from field: bool applied = 1;
 	 */
 	applied: boolean
+
+	/**
+	 * @generated from field: puzzled.v1.PendingPlanChange pending_plan_change = 2;
+	 */
+	pendingPlanChange?: PendingPlanChange | undefined
 }
 
 /**
@@ -505,7 +566,7 @@ export type ChangePlanResponse = Message<'puzzled.v1.ChangePlanResponse'> & {
  */
 export const ChangePlanResponseSchema: GenMessage<ChangePlanResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 13)
+	messageDesc(file_puzzled_v1_billing, 14)
 
 /**
  * @generated from message puzzled.v1.UndoPlanChangeRequest
@@ -525,7 +586,7 @@ export type UndoPlanChangeRequest = Message<'puzzled.v1.UndoPlanChangeRequest'> 
  */
 export const UndoPlanChangeRequestSchema: GenMessage<UndoPlanChangeRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 14)
+	messageDesc(file_puzzled_v1_billing, 15)
 
 /**
  * @generated from message puzzled.v1.UndoPlanChangeResponse
@@ -538,7 +599,7 @@ export type UndoPlanChangeResponse = Message<'puzzled.v1.UndoPlanChangeResponse'
  */
 export const UndoPlanChangeResponseSchema: GenMessage<UndoPlanChangeResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 15)
+	messageDesc(file_puzzled_v1_billing, 16)
 
 /**
  * @generated from message puzzled.v1.CreateCheckoutRequest
@@ -578,7 +639,7 @@ export type CreateCheckoutRequest = Message<'puzzled.v1.CreateCheckoutRequest'> 
  */
 export const CreateCheckoutRequestSchema: GenMessage<CreateCheckoutRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 16)
+	messageDesc(file_puzzled_v1_billing, 17)
 
 /**
  * @generated from message puzzled.v1.CreateCheckoutResponse
@@ -610,7 +671,7 @@ export type CreateCheckoutResponse = Message<'puzzled.v1.CreateCheckoutResponse'
  */
 export const CreateCheckoutResponseSchema: GenMessage<CreateCheckoutResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 17)
+	messageDesc(file_puzzled_v1_billing, 18)
 
 /**
  * @generated from message puzzled.v1.CreateCheckoutAttemptRequest
@@ -650,7 +711,7 @@ export type CreateCheckoutAttemptRequest = Message<'puzzled.v1.CreateCheckoutAtt
  */
 export const CreateCheckoutAttemptRequestSchema: GenMessage<CreateCheckoutAttemptRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 18)
+	messageDesc(file_puzzled_v1_billing, 19)
 
 /**
  * @generated from message puzzled.v1.CreateCheckoutAttemptResponse
@@ -668,7 +729,7 @@ export type CreateCheckoutAttemptResponse = Message<'puzzled.v1.CreateCheckoutAt
  */
 export const CreateCheckoutAttemptResponseSchema: GenMessage<CreateCheckoutAttemptResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 19)
+	messageDesc(file_puzzled_v1_billing, 20)
 
 /**
  * @generated from message puzzled.v1.GetCheckoutRequest
@@ -688,7 +749,7 @@ export type GetCheckoutRequest = Message<'puzzled.v1.GetCheckoutRequest'> & {
  */
 export const GetCheckoutRequestSchema: GenMessage<GetCheckoutRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 20)
+	messageDesc(file_puzzled_v1_billing, 21)
 
 /**
  * @generated from message puzzled.v1.GetCheckoutResponse
@@ -742,7 +803,7 @@ export type GetCheckoutResponse = Message<'puzzled.v1.GetCheckoutResponse'> & {
  */
 export const GetCheckoutResponseSchema: GenMessage<GetCheckoutResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 21)
+	messageDesc(file_puzzled_v1_billing, 22)
 
 /**
  * @generated from message puzzled.v1.ClaimCheckoutRequest
@@ -771,7 +832,7 @@ export type ClaimCheckoutRequest = Message<'puzzled.v1.ClaimCheckoutRequest'> & 
  */
 export const ClaimCheckoutRequestSchema: GenMessage<ClaimCheckoutRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 22)
+	messageDesc(file_puzzled_v1_billing, 23)
 
 /**
  * @generated from message puzzled.v1.ClaimCheckoutResponse
@@ -791,7 +852,7 @@ export type ClaimCheckoutResponse = Message<'puzzled.v1.ClaimCheckoutResponse'> 
  */
 export const ClaimCheckoutResponseSchema: GenMessage<ClaimCheckoutResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 23)
+	messageDesc(file_puzzled_v1_billing, 24)
 
 /**
  * @generated from message puzzled.v1.CreatePortalRequest
@@ -809,7 +870,7 @@ export type CreatePortalRequest = Message<'puzzled.v1.CreatePortalRequest'> & {
  */
 export const CreatePortalRequestSchema: GenMessage<CreatePortalRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 24)
+	messageDesc(file_puzzled_v1_billing, 25)
 
 /**
  * @generated from message puzzled.v1.CreatePortalResponse
@@ -827,7 +888,7 @@ export type CreatePortalResponse = Message<'puzzled.v1.CreatePortalResponse'> & 
  */
 export const CreatePortalResponseSchema: GenMessage<CreatePortalResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 25)
+	messageDesc(file_puzzled_v1_billing, 26)
 
 /**
  * @generated from message puzzled.v1.CancelSubscriptionRequest
@@ -840,7 +901,7 @@ export type CancelSubscriptionRequest = Message<'puzzled.v1.CancelSubscriptionRe
  */
 export const CancelSubscriptionRequestSchema: GenMessage<CancelSubscriptionRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 26)
+	messageDesc(file_puzzled_v1_billing, 27)
 
 /**
  * @generated from message puzzled.v1.CancelSubscriptionResponse
@@ -858,7 +919,7 @@ export type CancelSubscriptionResponse = Message<'puzzled.v1.CancelSubscriptionR
  */
 export const CancelSubscriptionResponseSchema: GenMessage<CancelSubscriptionResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 27)
+	messageDesc(file_puzzled_v1_billing, 28)
 
 /**
  * @generated from message puzzled.v1.ResumeSubscriptionRequest
@@ -871,7 +932,7 @@ export type ResumeSubscriptionRequest = Message<'puzzled.v1.ResumeSubscriptionRe
  */
 export const ResumeSubscriptionRequestSchema: GenMessage<ResumeSubscriptionRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 28)
+	messageDesc(file_puzzled_v1_billing, 29)
 
 /**
  * @generated from message puzzled.v1.ResumeSubscriptionResponse
@@ -884,7 +945,7 @@ export type ResumeSubscriptionResponse = Message<'puzzled.v1.ResumeSubscriptionR
  */
 export const ResumeSubscriptionResponseSchema: GenMessage<ResumeSubscriptionResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 29)
+	messageDesc(file_puzzled_v1_billing, 30)
 
 /**
  * @generated from message puzzled.v1.JoinFamilyRequest
@@ -902,7 +963,7 @@ export type JoinFamilyRequest = Message<'puzzled.v1.JoinFamilyRequest'> & {
  */
 export const JoinFamilyRequestSchema: GenMessage<JoinFamilyRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 30)
+	messageDesc(file_puzzled_v1_billing, 31)
 
 /**
  * @generated from message puzzled.v1.JoinFamilyResponse
@@ -915,7 +976,7 @@ export type JoinFamilyResponse = Message<'puzzled.v1.JoinFamilyResponse'> & {}
  */
 export const JoinFamilyResponseSchema: GenMessage<JoinFamilyResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 31)
+	messageDesc(file_puzzled_v1_billing, 32)
 
 /**
  * @generated from message puzzled.v1.LeaveFamilyRequest
@@ -928,7 +989,7 @@ export type LeaveFamilyRequest = Message<'puzzled.v1.LeaveFamilyRequest'> & {}
  */
 export const LeaveFamilyRequestSchema: GenMessage<LeaveFamilyRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 32)
+	messageDesc(file_puzzled_v1_billing, 33)
 
 /**
  * @generated from message puzzled.v1.LeaveFamilyResponse
@@ -941,7 +1002,7 @@ export type LeaveFamilyResponse = Message<'puzzled.v1.LeaveFamilyResponse'> & {}
  */
 export const LeaveFamilyResponseSchema: GenMessage<LeaveFamilyResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 33)
+	messageDesc(file_puzzled_v1_billing, 34)
 
 /**
  * @generated from message puzzled.v1.RemoveFamilyMemberRequest
@@ -959,7 +1020,7 @@ export type RemoveFamilyMemberRequest = Message<'puzzled.v1.RemoveFamilyMemberRe
  */
 export const RemoveFamilyMemberRequestSchema: GenMessage<RemoveFamilyMemberRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 34)
+	messageDesc(file_puzzled_v1_billing, 35)
 
 /**
  * @generated from message puzzled.v1.RemoveFamilyMemberResponse
@@ -972,7 +1033,7 @@ export type RemoveFamilyMemberResponse = Message<'puzzled.v1.RemoveFamilyMemberR
  */
 export const RemoveFamilyMemberResponseSchema: GenMessage<RemoveFamilyMemberResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 35)
+	messageDesc(file_puzzled_v1_billing, 36)
 
 /**
  * @generated from message puzzled.v1.ResetFamilyInviteRequest
@@ -985,7 +1046,7 @@ export type ResetFamilyInviteRequest = Message<'puzzled.v1.ResetFamilyInviteRequ
  */
 export const ResetFamilyInviteRequestSchema: GenMessage<ResetFamilyInviteRequest> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 36)
+	messageDesc(file_puzzled_v1_billing, 37)
 
 /**
  * @generated from message puzzled.v1.ResetFamilyInviteResponse
@@ -1003,7 +1064,7 @@ export type ResetFamilyInviteResponse = Message<'puzzled.v1.ResetFamilyInviteRes
  */
 export const ResetFamilyInviteResponseSchema: GenMessage<ResetFamilyInviteResponse> =
 	/*@__PURE__*/
-	messageDesc(file_puzzled_v1_billing, 37)
+	messageDesc(file_puzzled_v1_billing, 38)
 
 /**
  * @generated from enum puzzled.v1.PlanChangeTiming

@@ -47,7 +47,7 @@ export async function readSubscriptionPage(
 		})
 	}
 	const subscription = await billing
-		.subscription(handoff.fromCheckout || hasClaimCookie, handoff.session ?? '')
+		.subscription(handoff.fromCheckout || hasClaimCookie, handoff.session ?? '', true)
 		.catch((error) => {
 			logger.warn('plus.subscription-page-read-failed', { error })
 			return null

@@ -129,9 +129,11 @@ fn plan_changes_isolate_store_items_one_off_passes_and_other_live_subscriptions(
         trial_end: None,
         price_keys: vec!["m".into()],
         scheduled_plan_change: None,
+        has_pending_plan_change: false,
     };
     let mut rows = vec![("owner".into(), sub.clone())];
-    let owned = owned_recurring(&rows, &plans).unwrap();
+    let (owner, owned) = owned_recurring(&rows, &plans).unwrap();
+    assert_eq!(owner, "owner");
     assert_eq!(
         alternatives(owned, &plans)
             .map(|p| p.price_key.as_str())

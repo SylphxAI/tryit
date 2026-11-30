@@ -85,6 +85,7 @@ fn entitlement_live_is_unchanged_by_the_erasure_rule() {
         price_keys: vec![],
         source: "stripe".into(),
         scheduled_plan_change: None,
+        has_pending_plan_change: false,
     };
     assert!(!s.live() && !s.renews() && s.renews_for_erasure());
 }
@@ -191,11 +192,24 @@ async fn plan_lifecycle_uses_published_money_actions_without_checkout() {
             let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
             let path = parts.uri.path().to_string();
             let key = parts.headers.get("idempotency-key").map(|v| v.to_str().unwrap().to_owned());
+            let immediate = body["effective"] == "immediate";
             seen.lock().unwrap().push((path.clone(), key, body));
+            let detail_path = "/v1/orgs/o/projects/p/envs/e/customer_subscriptions/csb_1";
+            let owner = &detail_path[4..];
+            let pending = json!({"name": owner, "subject":{"end_user":USER}, "items":[{"price":"old"}], "pending_plan_change":{
+                "product":"family", "price":"next", "payment_state":"action_required", "recovery_url":"https://invoice.stripe.com/i/synthetic"}});
             let answer = if path.ends_with(":previewPlanChange") {
-                json!({"currency_code":"USD", "charge_minor":"1499", "effective_time":"2099-01-01T00:00:00Z"})
+                if immediate {
+                    json!({"currency_code":"USD", "amount_due_now_minor":"420", "quote_token":"opaque-fixture"})
+                } else {
+                    json!({"currency_code":"USD", "charge_minor":"1499", "effective_time":"2099-01-01T00:00:00Z"})
+                }
             } else if path.ends_with(":changePlan") {
-                json!({"items":[{"price":"old"}], "scheduled_plan_change":{"product":"family", "price":"next"}})
+                if immediate { pending } else {
+                    json!({"name":owner, "subject":{"end_user":USER}, "items":[{"price":"old"}], "scheduled_plan_change":{"product":"family", "price":"next"}})
+                }
+            } else if path == detail_path {
+                pending
             } else if path.ends_with(":cancelScheduledPlanChange") {
                 json!({"items":[{"price":"old"}]})
             } else {
@@ -222,7 +236,7 @@ async fn plan_lifecycle_uses_published_money_actions_without_checkout() {
     assert_eq!(quote.charge_minor, 1499);
     for _ in 0..2 {
         let scheduled = money
-            .schedule_plan_change("csb_1", "family", "next", "schedule-once")
+            .change_plan("csb_1", USER, "family", "next", "schedule-once", None)
             .await
             .unwrap();
         assert_eq!(scheduled.items[0].price, "old");
@@ -231,8 +245,40 @@ async fn plan_lifecycle_uses_published_money_actions_without_checkout() {
     let undone = money.undo_plan_change("csb_1", "undo-once").await.unwrap();
     assert_eq!(undone.items[0].price, "old");
     assert!(undone.scheduled_plan_change.is_none());
+    let immediate = money
+        .quote_plan_change(
+            "csb_1",
+            "family",
+            "next",
+            sylphx::money::PlanChangeEffective::Immediate,
+        )
+        .await
+        .unwrap();
+    assert_eq!(immediate.amount_due_now_minor, 420);
+    let awaiting = money
+        .change_plan(
+            "csb_1",
+            USER,
+            "family",
+            "next",
+            "immediate-once",
+            Some(&immediate.quote_token),
+        )
+        .await
+        .unwrap();
+    assert_eq!(awaiting.items[0].price, "old");
+    assert!(awaiting.pending_plan_change.is_some());
+    let detail = money.subscription_detail("csb_1", USER).await.unwrap();
+    assert_eq!(
+        detail.pending_plan_change.unwrap().recovery_url,
+        "https://invoice.stripe.com/i/synthetic"
+    );
+    assert!(money
+        .subscription_detail("csb_1", "somebody_else")
+        .await
+        .is_err());
     let calls = captured.lock().unwrap();
-    assert_eq!(calls.len(), 4);
+    assert_eq!(calls.len(), 8);
     assert_eq!(calls[0].2["effective"], "period_end");
     assert_eq!(calls[1], calls[2]);
     assert_eq!(calls[1].1.as_deref(), Some("schedule-once"));
@@ -241,4 +287,13 @@ async fn plan_lifecycle_uses_published_money_actions_without_checkout() {
         json!({"product":"family", "price":"next", "effective":"period_end"})
     );
     assert_eq!(calls[3].1.as_deref(), Some("undo-once"));
+    assert_eq!(
+        calls[4].2,
+        json!({"product":"family", "price":"next", "effective":"immediate", "proration_behavior":"always_invoice"})
+    );
+    assert_eq!(calls[5].1.as_deref(), Some("immediate-once"));
+    assert_eq!(
+        calls[5].2,
+        json!({"product":"family", "price":"next", "effective":"immediate", "proration_behavior":"always_invoice", "payment_behavior":"pending_if_incomplete", "quote_token":"opaque-fixture"})
+    );
 }

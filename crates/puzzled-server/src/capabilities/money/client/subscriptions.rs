@@ -16,6 +16,7 @@ pub struct Subscription {
     /// The catalogue price keys it sells.
     pub price_keys: Vec<String>,
     pub scheduled_plan_change: Option<sylphx::money::ScheduledPlanChange>,
+    pub has_pending_plan_change: bool,
     pub source: String,
 }
 
@@ -112,6 +113,9 @@ impl Money {
                     scheduled_plan_change: sub
                         .get("scheduled_plan_change")
                         .and_then(|value| serde_json::from_value(value.clone()).ok()),
+                    has_pending_plan_change: sub
+                        .get("pending_plan_change")
+                        .is_some_and(Value::is_object),
                     source: sub
                         .get("source")
                         .and_then(Value::as_str)

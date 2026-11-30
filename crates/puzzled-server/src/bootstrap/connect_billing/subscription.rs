@@ -72,13 +72,34 @@ pub(super) async fn get_subscription(
                 let plans = catalog.as_deref().map(pricing::plans).unwrap_or_default();
                 let plan = plans.iter().find(|p| sub.price_keys.contains(&p.price_key));
                 if !identity.is_delegated() {
-                    if let Some(owned) = plan_change::owned_recurring(&subs, &plans) {
+                    if let Some((subject, owned)) = plan_change::owned_recurring(&subs, &plans) {
                         response.scheduled_plan_change =
                             plan_change::scheduled(owned, &plans).into();
-                        if owned.renews() {
-                            response.changeable_plan_ids = plan_change::alternatives(owned, &plans)
-                                .map(|p| p.plan_id.clone())
-                                .collect();
+                        if owned.has_pending_plan_change && request.include_plan_change_details {
+                            response.pending_plan_change = Some(
+                                money
+                                    .subscription_detail(&owned.id, subject)
+                                    .await
+                                    .ok()
+                                    .and_then(|sub| sub.pending_plan_change)
+                                    .map(|pending| plan_change::pending_view(&pending))
+                                    .unwrap_or_else(|| {
+                                        crate::proto::puzzled::v1::PendingPlanChange {
+                                            payment_state: "pending".into(),
+                                            ..Default::default()
+                                        }
+                                    }),
+                            )
+                            .into();
+                        } else if owned.renews() && !owned.has_pending_plan_change {
+                            for plan in plan_change::alternatives(owned, &plans) {
+                                response.changeable_plan_ids.push(plan.plan_id.clone());
+                                if plan_change::immediate_upgrade(owned, &plans, plan) {
+                                    response
+                                        .immediate_upgrade_plan_ids
+                                        .push(plan.plan_id.clone());
+                                }
+                            }
                         }
                     }
                 }
@@ -124,7 +145,7 @@ pub(super) async fn get_subscription(
                 .await
                 .into();
     }
-    Response::ok(response)
+    Ok(Response::new(response).with_header("cache-control", "private, no-store"))
 }
 
 async fn settled_checkout(

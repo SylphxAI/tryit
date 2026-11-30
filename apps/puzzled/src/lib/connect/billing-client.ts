@@ -15,7 +15,7 @@ import {
 	CreatePortalRequestSchema,
 	JoinFamilyRequestSchema,
 	LeaveFamilyRequestSchema,
-	PlanChangeTiming,
+	type PlanChangeTiming,
 	PreviewPlanChangeRequestSchema,
 	RemoveFamilyMemberRequestSchema,
 	ResetFamilyInviteRequestSchema,
@@ -86,15 +86,18 @@ export async function resetFamilyInvite() {
 	return (await client().resetFamilyInvite(create(ResetFamilyInviteRequestSchema, {}))).inviteCode
 }
 
-export async function previewScheduledPlan(planId: string) {
-	return client().previewPlanChange(
-		create(PreviewPlanChangeRequestSchema, { planId, timing: PlanChangeTiming.PERIOD_END }),
-	)
+export async function previewPlan(planId: string, timing: PlanChangeTiming) {
+	return client().previewPlanChange(create(PreviewPlanChangeRequestSchema, { planId, timing }))
 }
 
-export async function schedulePlan(planId: string, requestId: string) {
-	await client().changePlan(
-		create(ChangePlanRequestSchema, { planId, requestId, timing: PlanChangeTiming.PERIOD_END }),
+export async function changePlan(
+	planId: string,
+	requestId: string,
+	timing: PlanChangeTiming,
+	quoteToken: string,
+) {
+	return client().changePlan(
+		create(ChangePlanRequestSchema, { planId, requestId, timing, quoteToken }),
 	)
 }
 

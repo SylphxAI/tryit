@@ -1,7 +1,8 @@
 use sylphx::money::{
     CancelScheduledCustomerSubscriptionPlanChangeRequest, ChangeCustomerSubscriptionPlanRequest,
-    CustomerSubscription, PlanChangeEffective, PreviewCustomerSubscriptionPlanChangeRequest,
-    PreviewCustomerSubscriptionPlanChangeResponse, ProrationBehavior,
+    CustomerSubscription, GetCustomerSubscriptionRequest, PlanChangeEffective,
+    PreviewCustomerSubscriptionPlanChangeRequest, PreviewCustomerSubscriptionPlanChangeResponse,
+    ProrationBehavior, SubscriptionPaymentBehavior,
 };
 
 use super::transport::{segment, WithHeaders};
@@ -39,20 +40,63 @@ impl Money {
             .map_err(|error| self.map_sdk_error(error))
     }
 
-    pub(crate) async fn schedule_plan_change(
+    pub(crate) async fn subscription_detail(
         &self,
         id: &str,
+        subject: &str,
+    ) -> Result<CustomerSubscription, MoneyError> {
+        let mut request = GetCustomerSubscriptionRequest::default();
+        request.name = self.subscription_name(id).await?;
+        let name = request.name.clone();
+        let sub = self
+            .sdk
+            .money()
+            .customer_subscriptions()
+            .get(request)
+            .await
+            .map_err(|error| self.map_sdk_error(error))?;
+        Self::verified_subscription(sub, &name, subject)
+    }
+
+    fn verified_subscription(
+        sub: CustomerSubscription,
+        name: &str,
+        subject: &str,
+    ) -> Result<CustomerSubscription, MoneyError> {
+        if sub.name != name
+            || sub.subject.as_ref().and_then(|s| s.end_user.as_deref()) != Some(subject)
+        {
+            return Err(MoneyError::Unavailable(
+                "subscription ownership mismatch".into(),
+            ));
+        }
+        Ok(sub)
+    }
+
+    pub(crate) async fn change_plan(
+        &self,
+        id: &str,
+        subject: &str,
         product: &str,
         price: &str,
         key: &str,
+        immediate_quote: Option<&str>,
     ) -> Result<CustomerSubscription, MoneyError> {
         let mut request = ChangeCustomerSubscriptionPlanRequest::default();
         request.name = self.subscription_name(id).await?;
         request.product = product.into();
         request.price = price.into();
-        request.effective = Some(PlanChangeEffective::PeriodEnd);
+        if let Some(quote) = immediate_quote {
+            request.effective = Some(PlanChangeEffective::Immediate);
+            request.proration_behavior = Some(ProrationBehavior::AlwaysInvoice);
+            request.payment_behavior = Some(SubscriptionPaymentBehavior::PendingIfIncomplete);
+            request.quote_token = quote.into();
+        } else {
+            request.effective = Some(PlanChangeEffective::PeriodEnd);
+        }
+        let name = request.name.clone();
         let headers = [("Idempotency-Key".into(), key.into())];
-        sylphx::Client::new(WithHeaders {
+        let sub = sylphx::Client::new(WithHeaders {
             transport: self.sdk.transport(),
             headers: &headers,
         })
@@ -60,7 +104,8 @@ impl Money {
         .customer_subscriptions()
         .change_plan(request)
         .await
-        .map_err(|error| self.map_sdk_error(error))
+        .map_err(|error| self.map_sdk_error(error))?;
+        Self::verified_subscription(sub, &name, subject)
     }
 
     pub(crate) async fn undo_plan_change(

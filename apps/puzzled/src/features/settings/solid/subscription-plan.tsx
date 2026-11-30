@@ -24,7 +24,11 @@ export function SubscriptionPlan(props: Props) {
 	return (
 		<ConsoleCard title={t('title')} bodyClassName="space-y-4 text-sm">
 			<Switch>
-				<Match when={!current().salesOpen}>
+				<Match
+					when={
+						!current().salesOpen && (current().source === 'none' || current().source === 'trial')
+					}
+				>
 					<p>{t('closed')}</p>
 				</Match>
 				<Match when={current().source === 'none' || current().source === 'trial'}>
