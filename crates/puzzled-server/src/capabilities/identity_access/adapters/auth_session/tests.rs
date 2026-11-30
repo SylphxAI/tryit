@@ -171,7 +171,7 @@ fn token_comes_from_bearer_or_cookie_only_when_it_is_an_auth_session() {
 }
 
 #[test]
-fn old_cookie_name_still_signs_in_and_the_new_name_wins() {
+fn retired_cookie_is_ignored_without_affecting_the_current_session() {
     let mut headers = HeaderMap::new();
     headers.insert(
         COOKIE,
@@ -179,10 +179,7 @@ fn old_cookie_name_still_signs_in_and_the_new_name_wins() {
             .parse()
             .unwrap(),
     );
-    assert_eq!(
-        session_token(&headers).as_deref(),
-        Some("identity_org_session_old")
-    );
+    assert_eq!(session_token(&headers), None);
     headers.insert(
         COOKIE,
         "sylphx_identity_session=identity_org_session_old; puzzled_session=identity_org_session_new"

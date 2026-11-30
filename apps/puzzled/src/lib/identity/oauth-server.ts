@@ -11,8 +11,7 @@ import { authIdValue } from './dest'
 import { OAUTH_ACCEPTANCE, OAUTH_PREFIX } from './oauth-contract'
 import { isAcceptedPrivacyVersion } from './policy-consent'
 import { requestUserAgent, resolveUser } from './request-identity'
-import { LEGACY_SESSION_COOKIE, SESSION_COOKIE } from './session-cookie'
-import { expiredSessionCookie } from './session-response'
+import { SESSION_COOKIE } from './session-cookie'
 import { markSignalSignUp } from './signal-sign-up'
 import { recordSignupAttribution } from './signup-attribution'
 
@@ -94,7 +93,7 @@ export async function handleOAuth(request: Request): Promise<Response> {
 					return [[SESSION_COOKIE, session.token, age]]
 				},
 				// The public handler only mounts config/start/callback. Settings still
-				// revokes via the app's existing logout route and clears both names.
+				// revokes via the app's existing logout route.
 				async logout() {
 					return new Response(null, { status: 404 })
 				},
@@ -102,7 +101,6 @@ export async function handleOAuth(request: Request): Promise<Response> {
 		})
 		const response = await handle(request)
 		if (response.headers.getSetCookie().some((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`))) {
-			response.headers.append('set-cookie', expiredSessionCookie(LEGACY_SESSION_COOKIE, true))
 			if (signup) {
 				response.headers.append('set-cookie', signUpCookieHeader('oauth'))
 				markSignalSignUp(response, signup.token, signup.userId, 'oauth')

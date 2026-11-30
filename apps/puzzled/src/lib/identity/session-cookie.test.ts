@@ -5,9 +5,9 @@ function token(cookie: string) {
 	return readSessionToken(new Request('https://tryit.fun/', { headers: { cookie } }))
 }
 
-test('uses the existing app cookie and reads the previous name for returning players', () => {
+test('uses the current app cookie and ignores the retired name', () => {
 	expect(token('puzzled_session=new; sylphx_identity_session=old')).toBe('new')
-	expect(token('sylphx_identity_session=old')).toBe('old')
+	expect(token('sylphx_identity_session=old')).toBeUndefined()
 	expect(token('')).toBeUndefined()
 })
 

@@ -1,15 +1,11 @@
 import { expect, test } from 'bun:test'
 import { expireSessions, issueSession } from './session-response'
 
-test('sign-in preserves the Rust cookie name and sign-out clears both names', () => {
+test('sign-in issues and sign-out expires only the current session cookie', () => {
 	const response = issueSession(new Response(), 'fixture-new', true)
-	const [session, expired] = response.headers.getSetCookie()
-	expect(session).toBe('puzzled_session=fixture-new; Path=/; HttpOnly; Secure; SameSite=Lax')
-	expect(expired).toStartWith('sylphx_identity_session=; Max-Age=0;')
-	const clear = expireSessions(new Response(), true).headers.getSetCookie()
-	expect(clear.map((cookie) => cookie.split(';')[0])).toEqual([
-		'puzzled_session=',
-		'sylphx_identity_session=',
+	expect(response.headers.getSetCookie()).toEqual([
+		'puzzled_session=fixture-new; Path=/; HttpOnly; Secure; SameSite=Lax',
 	])
-	expect(clear.every((cookie) => cookie.includes('Max-Age=0'))).toBe(true)
+	const clear = expireSessions(new Response(), true).headers.getSetCookie()
+	expect(clear).toEqual([expect.stringContaining('puzzled_session=; Max-Age=0;')])
 })
