@@ -8,6 +8,7 @@ import { CONSENT_KEY, CONSENT_VERSION_KEY, SIGNAL_STORAGE_KEY } from '@/lib/stor
 import { GET } from '@/routes/api/consent-context'
 import { checkoutSignalHeaders, setCheckoutMeasurementId } from './checkout-signal'
 import {
+	bindSignalCheckout,
 	CONSENT_VERSION,
 	canUseMeta,
 	captureSignalTouch,
@@ -508,8 +509,13 @@ function deferred<T>() {
 	return { promise, resolve }
 }
 
-for (const owner of [undefined, member]) {
-	test(`native checkout waits for the binding response (${owner ? 'member' : 'guest'})`, async () => {
+const moneyCheckoutId = 'chk-s2nsxcgwn46b'
+for (const { label, owner, id } of [
+	{ label: 'guest', owner: undefined, id: moneyCheckoutId },
+	{ label: 'member', owner: member, id: moneyCheckoutId },
+	{ label: 'underscored fixture', owner: undefined, id: 'chk_fixture' },
+]) {
+	test(`native checkout waits for the binding response (${label})`, async () => {
 		const store = browser()
 		store.set(CONSENT_KEY, 'granted')
 		store.set(CONSENT_VERSION_KEY, CONSENT_VERSION)
@@ -526,7 +532,7 @@ for (const owner of [undefined, member]) {
 				expect(new Headers(init?.headers).get('x-puzzled-entry-surface')).toBe('pricing_subscribe')
 				return Response.json({
 					url: payUrl,
-					checkoutSessionId: 'chk_fixture',
+					checkoutSessionId: id,
 					signalMemberId: owner,
 				})
 			}
@@ -562,7 +568,7 @@ for (const owner of [undefined, member]) {
 		])
 		expect(done).toBe(false)
 		expect(binding).toMatchObject({
-			checkout_session_id: 'chk_fixture',
+			checkout_session_id: id,
 			signal_session_id: sessionId,
 			consent: { meta_capi: 'granted' },
 			fbc: expect.stringMatching(/\.fixture_fb$/),
@@ -579,6 +585,25 @@ for (const owner of [undefined, member]) {
 	})
 }
 
+test.each(['', 'chk', 'chk-', 'chk_', 'cs_fixture', 'chk-a/b', 'chk-a b', 'chk-a\n', 'chk-é'])(
+	'invalid checkout session id does not send analytics: %j',
+	async (id) => {
+		const store = browser()
+		store.set(CONSENT_KEY, 'granted')
+		store.set(CONSENT_VERSION_KEY, CONSENT_VERSION)
+		await context('US', undefined, stream)
+		const requests: string[] = []
+		globalThis.fetch = (async (url) => {
+			requests.push(String(url))
+			return Response.json({ accepted_events: 1 }, { status: 202 })
+		}) as typeof fetch
+
+		await bindSignalCheckout(id)
+
+		expect(requests).toEqual([])
+	},
+)
+
 test.each(['no-ack', 'timeout', 'refused', 'gpc', 'withdrawn', 'null', 'analytics_only', 'old'])(
 	'checkout privacy and ACK: %s',
 	async (mode) => {
@@ -591,6 +616,7 @@ test.each(['no-ack', 'timeout', 'refused', 'gpc', 'withdrawn', 'null', 'analytic
 		if (mode !== 'old') store.set(CONSENT_VERSION_KEY, CONSENT_VERSION)
 		await context('US', mode === 'gpc' ? '1' : undefined, stream)
 		let creates = 0
+		let handoffs = 0
 		let binds = 0
 		globalThis.fetch = (async (url, init) => {
 			const path = String(url)
@@ -600,11 +626,17 @@ test.each(['no-ack', 'timeout', 'refused', 'gpc', 'withdrawn', 'null', 'analytic
 				if (mode === 'withdrawn') saveCookieChoice('denied')
 				return Response.json({
 					url: payUrl,
-					checkoutSessionId: mode === 'gpc' ? '' : 'chk_fixture',
+					checkoutSessionId: moneyCheckoutId,
 				})
 			}
 			const body = JSON.parse(String(init?.body))
 			if (path.endsWith('/events:batch')) {
+				if (
+					body.events.some(
+						(event: { event_name: string }) => event.event_name === 'checkout_handoff',
+					)
+				)
+					handoffs++
 				if (mode === 'timeout') return new Promise<Response>(() => {})
 				return Response.json({ accepted_events: mode === 'no-ack' ? 0 : 1 }, { status: 202 })
 			}
@@ -615,6 +647,7 @@ test.each(['no-ack', 'timeout', 'refused', 'gpc', 'withdrawn', 'null', 'analytic
 		}) as typeof fetch
 		expect(await startCheckout('individual_monthly', 'en-US', 'USD', false)).toBe(payUrl)
 		expect(creates).toBe(1)
+		expect(handoffs).toBe(['refused', 'gpc', 'withdrawn'].includes(mode) ? 0 : 1)
 		expect(binds).toBe(['null', 'analytics_only', 'old'].includes(mode) ? 1 : 0)
 	},
 )

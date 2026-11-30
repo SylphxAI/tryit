@@ -278,7 +278,7 @@ export function trackSignalEvent(
  * endpoint cannot strand or retry a Money checkout. */
 export async function bindSignalCheckout(id: string, memberId?: string, gaMeasurementId?: string) {
 	const stream = context?.stream
-	if (!stream || !/^chk_[A-Za-z0-9_-]+$/.test(id) || !canIngestSignal()) return
+	if (!stream || !/^chk[-_][A-Za-z0-9_-]+$/.test(id) || !canIngestSignal()) return
 	try {
 		syncBrowser()
 		const sdk = browser
