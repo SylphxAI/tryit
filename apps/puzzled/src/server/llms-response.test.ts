@@ -25,6 +25,7 @@ test('/llms.txt is stable public copy covering the lineup, plans, locales and co
 	expect(text).toContain('puzzles from the past 30 days')
 	expect(text).toContain('Tryit Family extends those benefits to up to 4 accounts')
 	expect(text).toContain('one-time 3-Day Pass')
+	expect(text).not.toMatch(/full archive|every past day/i)
 	const links = [...text.matchAll(/\]\((https:\/\/tryit\.fun[^)]+)\)/g)].map(
 		(match) => new URL(match[1]).pathname,
 	)

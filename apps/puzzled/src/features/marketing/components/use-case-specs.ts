@@ -131,7 +131,7 @@ export const USE_CASE_SPECS = {
 	'daily-word-and-logic-puzzles-online': {
 		slug: 'daily-word-and-logic-puzzles-online',
 		path: useCasePath('daily-word-and-logic-puzzles-online'),
-		llmsSummary: `${TOTAL_GAMES} daily games, any 3 free each day, a daily reset at 16:00 UTC, and full archive access with Plus.`,
+		llmsSummary: `${TOTAL_GAMES} daily games, any 3 free each day, a daily reset at 16:00 UTC, and puzzles from the past 30 days with Plus.`,
 		metaTitle: `${TOTAL_GAMES} Daily Word, Logic, Number & Spatial Puzzles Online`,
 		metaDescription: `Play ${TOTAL_GAMES} daily word, logic, number, and spatial puzzles in one clean web suite. Pick any 3 to play free every day with no account; unlock all ${TOTAL_GAMES} games and the full archive with a ${PASS} 3-Day Pass or from ${PLUS_MONTH}/mo.`,
 		eyebrow: `${TOTAL_GAMES} daily puzzles · Fresh set every day`,
