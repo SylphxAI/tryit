@@ -11,10 +11,22 @@ export function usePricingOfferVisibility() {
 	const viewed = useContext(PricingOfferVisit)
 	return (row: HTMLElement, card: 'plus' | 'family' | 'pass', plan: PlanId) => {
 		if (!viewed || viewed.has(card) || typeof IntersectionObserver !== 'function') return
-		observeVisible(row, () => {
-			if (viewed.has(card)) return
+		let unsubscribe = () => {}
+		onCleanup(() => unsubscribe())
+		const report = () => {
+			if (viewed.has(card) || !cookieConsent().analytics) return
 			viewed.add(card)
 			trackGa4PricingOffer('plus_view', plan)
+		}
+		observeVisible(row, () => {
+			const initial = cookieConsent()
+			if (initial.ready) return report()
+			if (initial.gpc || (!initial.explicit && !initial.unanswered)) return
+			unsubscribe = onConsentChange(() => {
+				unsubscribe()
+				const current = cookieConsent()
+				if (initial.explicit ? current.explicit : current.unanswered) report()
+			})
 		})
 	}
 }
