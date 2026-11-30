@@ -23,6 +23,7 @@ const denied = 'denied,denied,denied,denied'
 const metaBrowserId = `fb.1.${Date.now()}.444`
 const signalOrigin = 'https://signal.example.test'
 const checkoutId = 'chk_paid_touch'
+const fixtureMemberId = '12887b86-ccc1-4ddd-a18d-4419bc151f83'
 const signalPath = `${signalOrigin}/v1/events/attribution_bindings`
 
 async function checkout(page: Page, trigger?: string) {
@@ -101,10 +102,25 @@ test.beforeEach(async ({ page, baseURL }) => {
 	}
 	await page.route(`${signalOrigin}/v1/analytics/events:batch`, async (route) => {
 		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+		const body = route.request().postDataJSON()
+		// Signal uses the same endpoint for a consented guest-to-member alias.
+		if ('identify' in body) {
+			expect(body).toEqual({
+				consent: 'granted',
+				identify: {
+					anonymous_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+					user_id: fixtureMemberId,
+					proof: expect.stringMatching(/^[0-9a-f]{64}$/),
+				},
+			})
+			expect(body.identify.anonymous_id).not.toBe(fixtureMemberId)
+			return route.fulfill({ status: 202, headers: cors })
+		}
+		expect(Array.isArray(body.events)).toBe(true)
 		await route.fulfill({
 			status: 202,
 			headers: cors,
-			json: { accepted_events: route.request().postDataJSON().events.length },
+			json: { accepted_events: body.events.length },
 		})
 	})
 	await page.route(signalPath, async (route) => {
@@ -133,7 +149,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 				checkoutSessionId: eligible ? checkoutId : '',
 				...(eligible &&
 					headers.cookie?.includes('puzzled_session=') && {
-						signalMemberId: '12887b86-ccc1-4ddd-a18d-4419bc151f83',
+						signalMemberId: fixtureMemberId,
 					}),
 			},
 		})
