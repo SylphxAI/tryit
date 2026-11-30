@@ -21,6 +21,12 @@ type Props = {
 export function SubscriptionPlan(props: Props) {
 	const { current, locale, t, trial, date } = props
 	const { busy, confirming, setConfirming, isMounted, run } = props.actions
+	const cancelPlan = () => {
+		const { planId } = current()
+		if (planId === 'family_monthly' || planId === 'family_yearly') return t('cancelPlanFamily')
+		if (planId === 'individual_monthly' || planId === 'individual_yearly') return 'Tryit Plus'
+		return t('cancelPlanCurrent')
+	}
 	return (
 		<ConsoleCard title={t('title')} bodyClassName="space-y-4 text-sm">
 			<Switch>
@@ -115,7 +121,12 @@ export function SubscriptionPlan(props: Props) {
 						}
 					>
 						<div class="space-y-3 rounded-xl border border-border p-4">
-							<p>{t('cancelPeriodConfirm', { date: date(current().periodEndMs) })}</p>
+							<p>
+								{t('cancelPeriodConfirm', {
+									plan: cancelPlan(),
+									date: date(current().periodEndMs),
+								})}
+							</p>
 							<div class="flex flex-wrap gap-2">
 								<button
 									type="button"
@@ -123,8 +134,9 @@ export function SubscriptionPlan(props: Props) {
 									disabled={busy()}
 									onClick={() =>
 										run(async ({ cancelSubscription }) => {
+											const plan = cancelPlan()
 											const done = await cancelSubscription()
-											return t('cancelledPeriod', { date: date(done.accessEndsAtMs) })
+											return t('cancelledPeriod', { plan, date: date(done.accessEndsAtMs) })
 										})
 									}
 								>

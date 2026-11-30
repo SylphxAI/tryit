@@ -42,6 +42,13 @@ message RecordEventRequest {
   string result = 21;
 }
 message RecordEventResponse {}
+// Same-origin first-party measurement; identity is resolved from the verified session.
+message GetSignalMemberRequest {}
+message GetSignalMemberResponse {
+  string member_id = 1;
+}
+
 service FunnelService {
+  rpc GetSignalMember(GetSignalMemberRequest) returns (GetSignalMemberResponse);
   rpc RecordEvent(RecordEventRequest) returns (RecordEventResponse);
 }

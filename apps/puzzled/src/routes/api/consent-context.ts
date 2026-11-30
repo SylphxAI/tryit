@@ -2,6 +2,7 @@ import { resolveEffectiveConsent } from '@sylphx/sdk/signal'
 import { googleTagIds } from '@/features/analytics/lib/google-tag'
 import { metaPixelId } from '@/features/analytics/lib/meta-pixel'
 import { env } from '@/lib/env'
+import { readSessionToken } from '@/lib/identity/session-cookie'
 import { takeSignalSignUp } from '@/lib/identity/signal-sign-up'
 import { signalStreamConfig } from '@/lib/signal-config'
 
@@ -32,6 +33,11 @@ export function GET({ request }: { request: Request }) {
 			region: analytics_storage === 'granted' ? 'ROW' : 'EEA',
 			optOutMarket: OPT_OUT_MARKETS.has(country),
 			gpc,
+			mayIdentify:
+				!gpc &&
+				!verification &&
+				request.headers.get('sec-fetch-site') === 'same-origin' &&
+				Boolean(readSessionToken(request)),
 			signup: gpc || verification ? undefined : signup,
 			ids: { ...googleTagIds(env), meta: metaPixelId(env) },
 			stream: verification ? undefined : signalStreamConfig(),

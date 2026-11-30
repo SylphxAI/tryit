@@ -1,6 +1,9 @@
+import { createClient } from '@connectrpc/connect'
+import { createConnectTransport } from '@connectrpc/connect-web'
 import { useIsRouting, useLocation } from '@solidjs/router'
 import { createEffect, onCleanup, onMount } from 'solid-js'
 import { subscriptionReturn } from '@/features/settings/solid/subscription-return'
+import { FunnelService } from '@/gen/connect/puzzled/v1/funnel_pb'
 import {
 	consumeSignUpCookie,
 	type SignUpMethod,
@@ -10,8 +13,10 @@ import { CONSENT_KEY } from '@/lib/storage-keys'
 import { syncEntrySurface } from '../lib/checkout-entry-surface'
 import { setCheckoutMeasurementId } from '../lib/checkout-signal'
 import {
+	canIngestSignal,
 	captureSignalTouch,
 	cookieConsent,
+	identifySignalMember,
 	notifyConsentChange,
 	onConsentChange,
 	rememberLanding,
@@ -181,6 +186,18 @@ export function ConsentRuntime() {
 					optOutMarket: data.optOutMarket === true,
 					stream,
 				})
+				if (stream && data.mayIdentify === true && canIngestSignal()) {
+					// Use the same verified Tryit player ID as checkout, not the Auth subject.
+					const client = createClient(
+						FunnelService,
+						createConnectTransport({ baseUrl: window.location.origin }),
+					)
+					const member = await client
+						.getSignalMember({}, { timeoutMs: 1500, signal: abort.signal })
+						.catch(() => null)
+					if (abort.signal.aborted) return
+					if (member?.memberId) identifySignalMember(member.memberId)
+				}
 				const verifiedMethod = signUpMethodFrom(data.signup?.method)
 				const signupId = data.signup?.id
 				if (verifiedMethod && typeof signupId === 'string' && /^[\w-]{43}$/.test(signupId))
