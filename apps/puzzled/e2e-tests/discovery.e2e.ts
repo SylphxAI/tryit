@@ -169,7 +169,7 @@ test('all locale homepages serve an indexable Tryit Plus image in initial HTML',
 	// CI sets the canonical production origin while serving the built app locally.
 	const image = await request.get(imageUrl.pathname + imageUrl.search, {
 		maxRedirects: 0,
-		headers: googlebot,
+		headers: { ...googlebot, host: imageUrl.host },
 	})
 	expect(image.status()).toBe(200)
 	expect(image.headers()['content-type']).toBe('image/png')
@@ -186,6 +186,7 @@ test('the sitemap index serves one canonical XML URL set per locale', async ({ p
 	const getXml = async (path: string, root: 'sitemapindex' | 'urlset') => {
 		const headers = {
 			...googlebot,
+			host: 'tryit.fun',
 			cookie: 'NEXT_LOCALE=es; sylphx_identity_session=ignored-fixture',
 		}
 		const response = await request.get(path, { maxRedirects: 0, headers })

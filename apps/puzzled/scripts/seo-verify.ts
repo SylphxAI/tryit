@@ -6,11 +6,12 @@
  * Run from `apps/puzzled` against `bun run start` (never against dev):
  *
  *   bun run build
- *   SYLPHX_PUBLIC_URL=https://tryit.fun bun run start -p 3014 &
+ *   SYLPHX_PUBLIC_URL=https://tryit.fun PORT=3014 bun run start &
  *   bun run verify:seo --base http://localhost:3014
  *
  * What it asserts, from real HTTP responses only:
- *   1. `/robots.txt` disallows exactly the crawl-blocked prefixes of
+ *   1. Non-production hosts deny all crawling and emit a noindex header.
+ *      On production, `/robots.txt` disallows exactly the crawl-blocked prefixes of
  *      `lib/seo/routes.ts` (route handlers and the operator console) for every
  *      locale, leaves every user-facing route crawlable, and points at the
  *      sitemap.
@@ -51,6 +52,7 @@ const BASE = (
 	'http://localhost:3014'
 ).replace(/\/$/, '')
 
+const localFixture = isLoopbackHostname(new URL(BASE).hostname)
 const USER_AGENT = 'puzzled-seo-verify/1.0'
 const REQUEST_TIMEOUT_MS = 30_000
 const POOL = 8
@@ -82,10 +84,14 @@ function note(name: string, detail: string): void {
 	results.push({ status: 'note', name, detail })
 }
 
-async function request(path: string): Promise<Response> {
+async function request(path: string, hostname = 'tryit.fun'): Promise<Response> {
 	return fetch(`${BASE}${path}`, {
 		redirect: 'manual',
-		headers: { 'user-agent': USER_AGENT, accept: 'text/html,application/xml,text/plain,*/*' },
+		headers: {
+			'user-agent': USER_AGENT,
+			accept: 'text/html,application/xml,text/plain,*/*',
+			...(localFixture ? { host: hostname } : {}),
+		},
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 	})
 }
@@ -231,6 +237,45 @@ function sortedEntries(record: Record<string, string>): string {
 
 async function main(): Promise<void> {
 	console.log(`tryit SEO contract harness — base ${BASE}\n`)
+
+	await check('production home stays indexable', async () => {
+		const home = await request('/')
+		assert(home.status === 200, `GET / answered ${home.status}`)
+		assert(!home.headers.get('x-robots-tag')?.includes('noindex'), 'production home is noindex')
+		return 'GET / serves 200 without noindex'
+	})
+
+	if (localFixture) {
+		await check('www preserves the production robots rules', async () => {
+			const apex = await request('/robots.txt')
+			const www = await request('/robots.txt', 'www.tryit.fun')
+			assert(www.status === 200, `www.tryit.fun/robots.txt answered ${www.status}`)
+			assert(!www.headers.has('x-robots-tag'), 'www.tryit.fun/robots.txt is noindex')
+			assert((await www.text()) === (await apex.text()), 'www serves different rules than apex')
+			return 'www and apex serve the same robots.txt'
+		})
+		await check('staging and preview deny crawlers and emit noindex', async () => {
+			for (const host of ['staging.tryit.fun', 'preview.sylphx.app', 'puzzled.gg', 'localhost']) {
+				const robots = await request('/robots.txt', host)
+				assert(robots.status === 200, `${host}/robots.txt answered ${robots.status}`)
+				assert((await robots.text()) === 'User-agent: *\nDisallow: /\n', `${host} allows crawling`)
+				for (const [path, status] of [
+					['/', 200],
+					['/favicon.svg', 200],
+					['/sitemap.xml', 200],
+					['/not-a-puzzle-page', 404],
+				] as const) {
+					const response = await request(path, host)
+					assert(response.status === status, `${host}${path} answered ${response.status}`)
+					assert(
+						response.headers.get('x-robots-tag') === 'noindex, nofollow',
+						`${host}${path} lacks noindex`,
+					)
+				}
+			}
+			return 'each non-production host has deny-all robots.txt and noindex responses'
+		})
+	}
 
 	// ── robots.txt ──────────────────────────────────────────────────────────
 	const robots = await fetchHtml('/robots.txt')

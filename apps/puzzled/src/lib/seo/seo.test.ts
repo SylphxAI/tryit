@@ -306,7 +306,7 @@ describe('robots', () => {
 	let lines: string[]
 	let disallow: string[]
 	beforeAll(async () => {
-		const response = robotsResponse()
+		const response = robotsResponse({ request: new Request(`${BASE}/robots.txt`) })
 		expect(response.status).toBe(200)
 		expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8')
 		lines = (await response.text()).split('\n')

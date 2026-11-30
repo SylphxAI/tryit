@@ -7,6 +7,10 @@
 
 export const PRODUCTION_SITE_ORIGIN = 'https://tryit.fun'
 
+export function isIndexableHost(hostname: string): boolean {
+	return hostname === 'tryit.fun' || hostname === 'www.tryit.fun'
+}
+
 export type SiteOriginInput = {
 	/** Request `host` header (may include a port). */
 	host?: string | null

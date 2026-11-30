@@ -1,25 +1,19 @@
 import { robotsDisallowPaths } from '@/lib/seo/routes'
-import { getServerBaseUrl } from '@/lib/utils'
+import { isIndexableHost, PRODUCTION_SITE_ORIGIN } from '@/lib/site-origin'
 
-/**
- * `/robots.txt` — crawl rules for the routes the app actually serves.
- *
- * The disallow list is generated from `lib/seo/routes.ts` (the same table the
- * sitemap is built from), so "crawlable" and "listed" cannot drift apart: no
- * private surface is ever advertised, and no public surface is ever blocked.
- * Every HTML route on the private list also sets `robots: noindex` itself —
- * the block stops the crawl, the meta tag stops the *URL* from being indexed
- * without content when it is discovered through a link.
- */
-export function GET(): Response {
-	const document = [
-		'User-Agent: *',
-		'Allow: /',
-		...robotsDisallowPaths().map((path) => `Disallow: ${path}`),
-		'',
-		`Sitemap: ${getServerBaseUrl()}/sitemap.xml`,
-		'',
-	].join('\n')
+/** The production crawl rules use the same route table as the sitemap. */
+export function GET({ request }: { request: Request }): Response {
+	const indexable = isIndexableHost(new URL(request.url).hostname)
+	const document = indexable
+		? [
+				'User-Agent: *',
+				'Allow: /',
+				...robotsDisallowPaths().map((path) => `Disallow: ${path}`),
+				'',
+				`Sitemap: ${PRODUCTION_SITE_ORIGIN}/sitemap.xml`,
+				'',
+			].join('\n')
+		: 'User-agent: *\nDisallow: /\n'
 	return new Response(document, {
 		headers: {
 			'Content-Type': 'text/plain; charset=utf-8',

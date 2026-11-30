@@ -23,6 +23,7 @@ export default defineConfig({
 		solidStart({ middleware: './src/middleware.ts' }),
 		nitro({
 			preset: 'node-server',
+			plugins: ['./src/server/indexing-policy.ts'],
 			compressPublicAssets: { brotli: true, gzip: true },
 			routeRules: { '/sw.js': { headers: { 'cache-control': 'no-cache, no-store, must-revalidate' } } },
 		}),
