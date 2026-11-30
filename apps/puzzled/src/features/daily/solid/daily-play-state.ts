@@ -1,5 +1,6 @@
 import { ConnectError } from '@connectrpc/connect'
-import { createEffect, createResource, createSignal, onMount } from 'solid-js'
+import { createEffect, createResource, createSignal, onCleanup, onMount } from 'solid-js'
+import { withVisitAnalyticsConsent } from '@/features/analytics/lib/consent'
 import { sendFunnel } from '@/features/analytics/lib/funnel'
 import { trackCoreAction } from '@/features/analytics/lib/signal-stages'
 import type { GamePageData } from '@/features/catalog/solid/game-data'
@@ -55,10 +56,21 @@ export function createDailyPlayState(
 	const autoStart = props.started && !archive && !choose && hasBoard
 	const input = { gameSlug: slug, difficulty: props.difficulty, puzzleDate: props.day.puzzleDate }
 	const [mounted, setMounted] = createSignal(false)
+	let disposed = false
+	let stopStartSignal: (() => void) | undefined
+	onCleanup(() => {
+		disposed = true
+		stopStartSignal?.()
+	})
 	const openDaily = async (puzzleDate: string) => {
 		const { daily, signalGuestStart } = await startDaily({ ...input, puzzleDate })
 		const next = classifyDailyResponse(daily)
-		if (next.kind === 'playable' && !archive && signalGuestStart) trackCoreAction(slug, 'start')
+		if (next.kind === 'playable' && !archive && signalGuestStart && !disposed) {
+			stopStartSignal?.()
+			stopStartSignal = withVisitAnalyticsConsent(() => {
+				trackCoreAction(slug, 'start')
+			})
+		}
 		return next.kind === 'startable' ? { kind: 'unavailable' as const } : next
 	}
 	const [state, { mutate, refetch }] = createResource(

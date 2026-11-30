@@ -1460,7 +1460,9 @@ for (const width of [1440, 390]) {
 					await expect(picks).toHaveCount(0)
 					await expect(board.getByRole('row').first()).toContainText('C')
 					expect(progressReads).toBe(5)
-					await page.getByRole('button', { name: 'Try again', exact: true }).click()
+					const retry = page.getByRole('button', { name: 'Retry progress', exact: true })
+					await expect(retry).toHaveAccessibleDescription(/^We could not load your saved progress/)
+					await retry.click()
 					await expect(picks).toBeVisible()
 					await expect(warning).toHaveCount(0)
 					expect({ bootstraps, starts, progressReads }).toEqual({

@@ -349,6 +349,37 @@ export function onConsentChange(callback: () => void): () => void {
 	return () => window.removeEventListener(EVENT, callback)
 }
 
+/** Resolve consent for a just-observed action without backfilling after a later opt-in. */
+export function withVisitAnalyticsConsent(send: () => void): (() => void) | undefined {
+	if (typeof window === 'undefined') return
+	const initial = cookieConsent()
+	if (initial.gpc || (!initial.explicit && !initial.unanswered)) return
+	const allowsStart = (consent: ReturnType<typeof cookieConsent>) =>
+		consent.ready &&
+		consent.analytics &&
+		!consent.gpc &&
+		(initial.explicit ? consent.explicit : consent.unanswered && consent.optOutMarket)
+	if (initial.ready) {
+		if (allowsStart(initial)) send()
+		return
+	}
+	// Cold play can finish loading before the regional consent context.
+	let cancelled = false
+	const stop = onConsentChange(() => {
+		stop()
+		// Failure or a choice change before initialization cancels the attempt.
+		if (!allowsStart(cookieConsent())) return
+		// Let ConsentRuntime finish synchronizing the tag in this notification.
+		queueMicrotask(() => {
+			if (!cancelled && allowsStart(cookieConsent())) send()
+		})
+	})
+	return () => {
+		cancelled = true
+		stop()
+	}
+}
+
 export function saveCookieChoice(choice: SignalConsentChoice): void {
 	const consent = cookieConsent()
 	if (!context || (choice !== 'denied' && (consent.gpc || !consent.storageAvailable))) return

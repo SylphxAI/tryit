@@ -14,6 +14,7 @@
 		"playersToday": "{count, plural, one {# jugador ha terminado hoy} other {# jugadores han terminado hoy}}",
 		"progressRingLabel": "{done} de {total} puzzles completados hoy",
 		"progressUnverified": "No pudimos cargar tu progreso guardado ahora mismo. Aun así puedes jugar: comprobamos tu resultado cuando lo envíes.",
+		"retryProgress": "Volver a cargar el progreso",
 		"ogEyebrow": "19 puzzles diarios",
 		"ogBadge": "3 de 19 gratis cada día"
 	},

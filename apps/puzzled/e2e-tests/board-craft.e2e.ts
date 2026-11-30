@@ -81,7 +81,9 @@ test.describe('browser Signal regional consent', () => {
 				},
 			})
 		})
+		const consentReady = Promise.withResolvers<void>()
 		await page.route('**/api/consent-context', async (route) => {
+			await consentReady.promise
 			const response = await route.fetch()
 			await route.fulfill({
 				response,
@@ -94,9 +96,17 @@ test.describe('browser Signal regional consent', () => {
 		})
 		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'US' })
 		await routeSudoku(page)
-		await page.goto('/en-US/games/sudoku?difficulty=easy&start=1&ref=fixture#play')
+		try {
+			await page.goto('/en-US/games/sudoku?difficulty=easy&start=1&ref=fixture#play')
+			await expect(page.locator('[data-game-stage="board"]')).toBeVisible()
+			expect(eventNames).toEqual([])
+		} finally {
+			consentReady.resolve()
+		}
 		await expect.poll(() => eventNames).toContain('landing_view')
-		await expect.poll(() => eventNames).toContain('core_action')
+		await expect
+			.poll(() => eventNames.filter((name) => name === 'core_action'))
+			.toEqual(['core_action'])
 		const signupCookie = async () =>
 			(await page.context().cookies()).find(({ name }) => name === 'puzzled_signup_attr')?.value
 		expect(await signupCookie()).toBeUndefined()

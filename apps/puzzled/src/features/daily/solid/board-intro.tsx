@@ -1,6 +1,6 @@
 /** @jsxImportSource solid-js */
 import { ArrowLeft, CircleHelp, SlidersHorizontal, X } from 'lucide-solid'
-import { For, Show } from 'solid-js'
+import { createUniqueId, For, Show } from 'solid-js'
 import type { GamePageData } from '@/features/catalog/solid/game-data'
 import { slugToCamelCase } from '@/lib/game-slug'
 import { createTranslator } from '@/lib/i18n/translate'
@@ -25,6 +25,7 @@ export function BoardIntro(props: {
 	englishWordNoticeInHero: boolean
 }) {
 	const t = createTranslator(props.data.locale)
+	const progressStatusId = createUniqueId()
 	let rules: HTMLDialogElement | undefined
 	const wordNotice = () =>
 		!props.englishWordNoticeInHero && needsEnglishWordNotice(props.data.locale, props.data.slug)
@@ -55,17 +56,17 @@ export function BoardIntro(props: {
 					</Show>
 					<Show when={props.progressFailed}>
 						<span aria-hidden="true">·</span>
-						<span class="sr-only" role="status">
+						<span id={progressStatusId} class="sr-only" role="status">
 							{t('home.hero.progressUnverified')}
 						</span>
 						<button
 							type="button"
 							class="underline"
-							title={t('home.hero.progressUnverified')}
+							aria-describedby={progressStatusId}
 							disabled={props.progressPending}
 							onClick={props.retryProgress}
 						>
-							{t('common.retry')}
+							{t('home.hero.retryProgress')}
 						</button>
 					</Show>
 				</div>

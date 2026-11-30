@@ -146,7 +146,7 @@ export function HomeDayLead(props: {
 						class="chrome-control min-h-11 underline"
 						onClick={() => window.location.reload()}
 					>
-						{t('common.retry')}
+						{t('home.hero.retryProgress')}
 					</button>
 				</div>
 			</Show>
