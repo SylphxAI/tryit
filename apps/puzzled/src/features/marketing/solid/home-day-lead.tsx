@@ -32,7 +32,6 @@ export function HomeDayLead(props: {
 				<a
 					class="chrome-control flex min-h-12 w-full flex-wrap gap-x-2 rounded-xl border border-border bg-card px-3 text-center text-sm font-semibold"
 					href={href(todayPlayPath(game().slug))}
-					data-start-intent={game().slug}
 				>
 					{t('home.day.playToday', { game: game().name })}
 					<span class="text-muted-foreground">· {game().duration}</span>
@@ -114,7 +113,6 @@ export function HomeDayLead(props: {
 							? todayResultPath(page.featured.slug)
 							: todayPlayPath(page.featured.slug),
 					)}
-					data-start-intent={cta() === 'play' ? page.featured.slug : undefined}
 				>
 					{/* Wrap, never clip: the game name and "today" both stay readable on a
 					    phone. CJK breaks at the title brackets, not inside a word. The
@@ -141,7 +139,16 @@ export function HomeDayLead(props: {
 			{featuredCard(() => copy().cta)}
 			{fastPick()}
 			<Show when={props.facts()?.hasIdentity && props.unread}>
-				<p class="text-sm text-muted-foreground">{t('home.hero.progressUnverified')}</p>
+				<div class="text-sm text-muted-foreground" role="status">
+					<p>{t('home.hero.progressUnverified')}</p>
+					<button
+						type="button"
+						class="chrome-control min-h-11 underline"
+						onClick={() => window.location.reload()}
+					>
+						{t('common.retry')}
+					</button>
+				</div>
 			</Show>
 			<Show when={props.facts()?.hasIdentity && !props.unread}>
 				<ProgressRing

@@ -23,6 +23,7 @@ import {
 	hasProgressCookie,
 	requestConnectTransport,
 } from '@/lib/api/request-connect'
+import { readTodayProgress } from '@/lib/connect/today-progress'
 import { getTodaysFreeGame, getTomorrowsFreeGame } from '@/lib/free-rotation'
 import { slugToCamelCase } from '@/lib/game-slug'
 import type { Locale } from '@/lib/i18n/config'
@@ -121,12 +122,15 @@ export async function readHomeFacts(request: Request, dayKey: string) {
 	const [member, daily, streak, playerCount, subscription, notices] = await Promise.all([
 		readSignedIn(request),
 		hasIdentity
-			? withPresentationDeadline(
-					createClient(PuzzleService, viewerTransport).getTodayProgress({
-						gameSlugs: getAllGameMetadata().map((game) => game.slug),
-					}),
-					null,
-				)
+			? readTodayProgress((timeoutMs) =>
+					createClient(
+						PuzzleService,
+						requestConnectTransport(request.headers, timeoutMs + 100),
+					).getTodayProgress(
+						{ gameSlugs: getAllGameMetadata().map((game) => game.slug) },
+						{ timeoutMs },
+					),
+				).catch(() => null)
 			: null,
 		hasIdentity
 			? withPresentationDeadline(

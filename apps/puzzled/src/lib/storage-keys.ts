@@ -41,13 +41,6 @@ export const DAILY_PLAY_DRAFT_PREFIX = 'puzzled:play-draft:v2:'
 export const DAILY_PLAY_DRAFT_TAB_KEY = 'puzzled:play-draft-tab'
 export const PAINT_MODE_CUE_SEEN_DAY_KEY = 'puzzled:paint:mode-cue-seen-day'
 
-/**
- * Same-tab, one-shot record of a pressed "Play" for one game
- * (`{ slug, at }`), read once by that game's page to open the board without a
- * second press. Session storage: a shared or crawled link never carries it.
- */
-export const START_INTENT_KEY = 'puzzled:start:intent'
-
 // ==========================================
 // Share challenge
 // ==========================================

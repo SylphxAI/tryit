@@ -11,7 +11,6 @@ import { classifyDailyResponse, type DailySnapshot, loadDailySnapshot } from '..
 import { claimedDailyPicks } from '../lib/daily-picks'
 import { rememberDailyLevel } from '../lib/daily-resume-path'
 import type { GameDayRequest } from '../lib/day-request'
-import { takeStartIntent } from '../lib/start-intent'
 import { readPlayGuestStatus } from './play-analytics-context'
 import { readPlayDraftScope } from './play-scope'
 
@@ -53,15 +52,28 @@ export function createDailyPlayState(
 ) {
 	const [starting, setStarting] = createSignal(false)
 	const [entered, setEntered] = createSignal(false)
+	const autoStart = props.started && !archive && !choose && hasBoard
 	const input = { gameSlug: slug, difficulty: props.difficulty, puzzleDate: props.day.puzzleDate }
 	const [mounted, setMounted] = createSignal(false)
+	const openDaily = async (puzzleDate: string) => {
+		const { daily, signalGuestStart } = await startDaily({ ...input, puzzleDate })
+		const next = classifyDailyResponse(daily)
+		if (next.kind === 'playable' && !archive && signalGuestStart) trackCoreAction(slug, 'start')
+		return next.kind === 'startable' ? { kind: 'unavailable' as const } : next
+	}
 	const [state, { mutate, refetch }] = createResource(
 		mounted,
 		async (_, { refetching }): Promise<State> => {
 			// Keep the SSR snapshot on hydration; only a fallback or explicit retry reads again.
 			if (!refetching && props.initial) return withDraftScope(props.initial, archive)
 			try {
-				return await withDraftScope(await loadDailySnapshot(input), archive)
+				// Read first: a reload of an already picked board must not StartDaily again.
+				const snapshot = await loadDailySnapshot(input)
+				const next =
+					autoStart && snapshot.kind === 'startable'
+						? await openDaily(snapshot.puzzleDate)
+						: snapshot
+				return await withDraftScope(next, archive)
 			} catch (error) {
 				return failed(error)
 			}
@@ -76,11 +88,7 @@ export function createDailyPlayState(
 		if (starting() || !hasBoard) return
 		setStarting(true)
 		try {
-			const { daily, signalGuestStart } = await startDaily({ ...input, puzzleDate })
-			const snapshot = classifyDailyResponse(daily)
-			if (snapshot.kind === 'playable' && !archive && signalGuestStart)
-				trackCoreAction(slug, 'start')
-			const next = await withDraftScope(snapshot, archive)
+			const next = await withDraftScope(await openDaily(puzzleDate), archive)
 			if (next.kind === 'playable') setEntered(true)
 			mutate(next)
 		} catch (error) {
@@ -89,15 +97,6 @@ export function createDailyPlayState(
 			setStarting(false)
 		}
 	}
-	let handled = false
-	createEffect(() => {
-		const value = state()
-		if (!value || handled || !props.started) return
-		handled = true
-		const intent = takeStartIntent(slug)
-		if (intent && !archive && hasBoard && !choose && value.kind === 'startable')
-			void play(value.puzzleDate)
-	})
 	const snapshot = <K extends State['kind']>(kind: K) => {
 		const value = state.latest
 		// Do not mount editable real boards until the scope read has settled.
@@ -118,19 +117,19 @@ export function createDailyPlayState(
 		if (snapshot('locked') || (choose && (snapshot('closed') || snapshot('completed'))))
 			props.onLandingBlocked()
 	})
-	const [claimedPicks] = createResource(
+	const [claimedPicks, { refetch: retryPicks }] = createResource(
 		() => mounted() && !archive && snapshot('playable')?.puzzleDate,
 		async (dayKey) => {
 			try {
 				const claimed = claimedDailyPicks(await getTodayProgress([]), dayKey)
-				return claimed?.includes(slug) ? claimed : null
+				return { picks: claimed?.includes(slug) ? claimed : null }
 			} catch {
-				return null
+				return { failed: true as const }
 			}
 		},
 		{ initialValue: null },
 	)
-	const pickIndex = () => (claimedPicks.latest?.indexOf(slug) ?? -1) + 1
+	const pickIndex = () => (claimedPicks.latest?.picks?.indexOf(slug) ?? -1) + 1
 	return {
 		state,
 		refetch,
@@ -141,6 +140,7 @@ export function createDailyPlayState(
 		play,
 		snapshot,
 		claimedPicks,
+		retryPicks,
 		pickIndex,
 	}
 }

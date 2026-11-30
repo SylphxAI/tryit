@@ -39,7 +39,6 @@ export function DailyNextLink(props: {
 				props.locale,
 				props.resume ? dailyResumePath(props.dayKey, props.slug) : todayPlayPath(props.slug),
 			)}
-			data-start-intent={props.resume ? undefined : props.slug}
 		>
 			{t(props.resume ? 'gameResult.resumeNext' : 'gameResult.playNext', {
 				game: t(`games.${slugToCamelCase(props.slug)}.name`),

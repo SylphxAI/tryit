@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { productDayKey } from '../src/lib/product-day'
-import { CONSENT_KEY, START_INTENT_KEY } from '../src/lib/storage-keys'
+import { CONSENT_KEY } from '../src/lib/storage-keys'
 
 async function guardPlay(page: Page, origin: string) {
 	const starts: string[] = []
@@ -41,7 +41,7 @@ async function guardPlay(page: Page, origin: string) {
 }
 
 const dock = (page: Page) => page.locator('[data-consent-banner]')
-const lastCard = (page: Page) => page.locator('[data-home-game][data-start-intent]').last()
+const lastCard = (page: Page) => page.locator('[data-home-game][href*="start=1"]').last()
 const cardPoint = (card: Locator) =>
 	card.evaluate((el) => {
 		const rect = el.getBoundingClientRect()
@@ -105,15 +105,12 @@ for (const width of [1440, 390]) {
 				expect((await cardPoint(sameCard)).y).toBeCloseTo(before.y, 0)
 				await expect(sameCard).toHaveAttribute('href', href)
 				expect(starts).toEqual([slug])
-				expect(
-					await page.evaluate((key) => sessionStorage.getItem(key), START_INTENT_KEY),
-				).toBeNull()
 			})
 		}
 	})
 }
 
-test('a trusted modified card press leaves Home and Play intent untouched', async ({
+test('a trusted modified card press leaves Home and daily picks untouched', async ({
 	page,
 	baseURL,
 }) => {
@@ -152,32 +149,11 @@ test('a trusted modified card press leaves Home and Play intent untouched', asyn
 		{ isTrusted: true, button: 0, ctrlKey: true, defaultPrevented: false, href: target },
 	])
 	expect(await page.evaluate(() => history.state)).toEqual(original)
-	expect(await page.evaluate((key) => sessionStorage.getItem(key), START_INTENT_KEY)).toBeNull()
 	await page.clock.resume()
 	await expect(page).toHaveURL(home)
 
-	// Model the new tab's destination and referrer without depending on popup startup.
-	await page.goto(target, { referer: home })
-	await expectPlayWithoutStart(page, target)
 	expect(starts).toEqual([])
 })
-
-test('a pasted lineup URL keeps the #play target but waits for Play', async ({ page, baseURL }) => {
-	const starts = await guardPlay(page, new URL(baseURL!).origin)
-	await openHome(page, false)
-	const target = new URL((await lastCard(page).getAttribute('href'))!, page.url()).href
-	await page.goto(target)
-	await expectPlayWithoutStart(page, target)
-	expect(starts).toEqual([])
-})
-
-async function expectPlayWithoutStart(page: Page, target: string) {
-	expect(new URL(target).hash).toBe('#play')
-	await expect(page).toHaveURL(target)
-	await expect(
-		page.locator('#play [data-game-stage="start"]').getByRole('button', { name: 'Play' }),
-	).toBeEnabled()
-}
 
 test('ordinary navigation home does not restore the departed lineup position', async ({
 	page,

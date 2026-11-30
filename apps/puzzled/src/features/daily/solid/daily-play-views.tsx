@@ -63,7 +63,9 @@ export function renderDailyCompletion(
 				}}
 				locale={props.data.locale}
 			/>
-			<p>{t('daily.comeBackTomorrow')}</p>
+			<Show when={result().session.status === 'won'}>
+				<p>{t('daily.comeBackTomorrow')}</p>
+			</Show>
 			<a class="inline-flex min-h-11 items-center underline" href={props.data.catalog}>
 				{t('daily.backToGames')}
 			</a>

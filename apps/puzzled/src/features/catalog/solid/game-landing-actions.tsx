@@ -21,19 +21,9 @@ export type GameLandingActionsProps = {
 	signedIn: boolean
 }
 
-function LandingPlayLink(props: {
-	slug: string
-	href: string
-	label: string
-	class: string
-	daily: boolean
-}) {
+function LandingPlayLink(props: { href: string; label: string; class: string }) {
 	return (
-		<a
-			href={props.href}
-			data-start-intent={props.daily ? props.slug : undefined}
-			class={props.class}
-		>
+		<a href={props.href} class={props.class}>
 			<Play class="h-4 w-4" fill="currentColor" aria-hidden="true" />
 			{props.label}
 		</a>
@@ -43,13 +33,7 @@ function LandingPlayLink(props: {
 export function renderPlayLink(props: GameLandingActionsProps) {
 	return (
 		<Show when={!props.locked && !props.chooseDifficulty}>
-			<LandingPlayLink
-				slug={props.data.slug}
-				href={props.playHref}
-				label={props.data.labels.play}
-				class={playButton}
-				daily={props.daily}
-			/>
+			<LandingPlayLink href={props.playHref} label={props.data.labels.play} class={playButton} />
 		</Show>
 	)
 }
@@ -90,11 +74,9 @@ export function renderDifficultyPicker(props: GameLandingActionsProps) {
 									{level.description}
 								</p>
 								<LandingPlayLink
-									slug={d().slug}
 									href={localizedPath(d().locale, todayPlayPath(d().slug, level.level))}
 									label={d().labels.play}
 									class={`${playButton} order-3 hidden w-full group-has-checked/level:inline-flex`}
-									daily
 								/>
 							</div>
 						)}

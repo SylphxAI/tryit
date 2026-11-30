@@ -125,7 +125,6 @@ export function ensureGuestSession(base = resolveConnectBaseUrl()): Promise<Gues
 // These requests use credentials already present. Practice requires an account.
 const noGuestBootstrap = new Set([
 	'GetDaily',
-	'GetTodayProgress',
 	'GetPracticePuzzle',
 	'CheckPracticeGuess',
 	'SubmitPractice',
@@ -143,7 +142,10 @@ export function getConnectTransport(baseUrl?: string): Transport {
 		useBinaryFormat: false, // browserDefaultEncoding: protojson
 		interceptors: [
 			((next) => async (req) => {
-				if (!noGuestBootstrap.has(req.method.name)) {
+				if (req.method.name === 'GetTodayProgress') {
+					// Wait for a pending cookie, but never mint a session on a progress read.
+					await guestSession
+				} else if (!noGuestBootstrap.has(req.method.name)) {
 					await ensureGuestSession(base).catch(() => undefined)
 				}
 				return next(req)

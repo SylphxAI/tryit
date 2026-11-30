@@ -13,7 +13,7 @@ const tones: Record<Feedback, string> = {
 	present: 'border-present bg-present text-[#1a1712]',
 	absent: 'border-border bg-muted text-muted-foreground',
 }
-const badges: Record<Feedback, string> = { correct: '🟪', present: '🟧', absent: '⬛' }
+const badges: Record<Feedback, string> = { correct: '🟩', present: '🟨', absent: '⬛' }
 const tone = (grade: Feedback | undefined, fallback: string) => (grade ? tones[grade] : fallback)
 
 export default function WordGuessBoard(props: DailyBoardProps) {

@@ -36,9 +36,8 @@ test('guest admission leaves an open language disclosure in place', async ({ pag
 		})
 	})
 	try {
-		await page.goto('/games/sudoku?difficulty=easy&start=1#play')
 		const requested = page.waitForRequest('**/v1/guest/session')
-		await page.locator('[data-game-stage="start"]').getByRole('button').click()
+		await page.goto('/games/sudoku?difficulty=easy&start=1#play')
 		await requested
 		const trigger = languageTrigger(page)
 		await trigger.press('Enter')

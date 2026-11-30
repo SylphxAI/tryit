@@ -121,10 +121,10 @@ test('opening a catalog tile stays passive and can show a playable board', async
 	await page.goto('/games')
 	const tile = page.locator('[data-game-tile="word-guess"]')
 	await expect(tile).toHaveAttribute('href', '/games/word-guess')
-	await expect(page.locator('[data-game-tile][data-start-intent]')).toHaveCount(0)
+	await expect(page.locator('[data-game-tile][href*="start=1"]')).toHaveCount(0)
 	await tile.click()
 	await expect(page).toHaveURL(/\/games\/word-guess$/)
-	await expect(page.locator('a[data-start-intent="word-guess"]')).toHaveAttribute(
+	await expect(page.locator('.game-hero a[href$="?start=1#play"]')).toHaveAttribute(
 		'href',
 		'/games/word-guess?start=1#play',
 	)

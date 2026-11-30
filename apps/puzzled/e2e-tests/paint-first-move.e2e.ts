@@ -163,7 +163,6 @@ for (const touch of [false, true]) {
 					contentType: 'image/png',
 				})
 			await page.goto(path('en-US'))
-			await press(page.locator('[data-game-stage="start"] button'))
 			await expect(cue.getByRole('status')).toHaveText('Mode: Fill')
 			await expect(fill).toHaveAttribute('aria-pressed', 'true')
 			await expect(fill.locator('svg').last()).toBeVisible()
@@ -214,10 +213,6 @@ for (const [
 			await page.goto(path(locale))
 			const consent = banner(page)
 			await expect(consent).toBeVisible()
-			await expect(board(page)).toHaveCount(0)
-			await expect(buttons(page)).toHaveCount(0)
-			expect(calls.starts).toBe(0)
-			await press(page.locator('[data-game-stage="start"] button'))
 			const fill = buttons(page).getByRole('button', { name: fillLabel, exact: true })
 			const mark = buttons(page).getByRole('button', { name: markLabel, exact: true })
 			await expect(fill.getByText(fillCue, { exact: true })).toBeVisible()
@@ -270,7 +265,6 @@ test('Paint locks the brushes while submitting and does not reopen a finished bo
 }) => {
 	const { calls, release } = await fixture(page, baseURL, 'finish')
 	await page.goto(path('en-US'))
-	await page.locator('[data-game-stage="start"] button').click()
 	try {
 		await cell(page, 0, 0).click()
 		await expect.poll(() => calls.submits).toBe(1)

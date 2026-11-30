@@ -29,6 +29,7 @@ export function DailyPlay(props: DailyPlayProps & { englishWordNoticeInHero: boo
 		play,
 		snapshot,
 		claimedPicks,
+		retryPicks,
 		pickIndex,
 	} = createDailyPlayState(props, { slug, archive, choose, hasBoard: Boolean(board) })
 
@@ -36,7 +37,12 @@ export function DailyPlay(props: DailyPlayProps & { englishWordNoticeInHero: boo
 		<div class="play-entry mx-auto max-w-md space-y-2 text-center">
 			<h2 class="font-display text-xl">{t('daily.unavailableTitle')}</h2>
 			<p>{t('daily.unavailableDescription')}</p>
-			<button type="button" class={playButton} onClick={() => void refetch()}>
+			<button
+				type="button"
+				class={playButton}
+				disabled={state.loading}
+				onClick={() => void refetch()}
+			>
 				{t('common.retry')}
 			</button>
 		</div>
@@ -56,10 +62,13 @@ export function DailyPlay(props: DailyPlayProps & { englishWordNoticeInHero: boo
 			data={props.data}
 			date={date()}
 			picks={
-				snapshot('playable') && claimedPicks.latest
-					? dailyPickCount(claimedPicks.latest)
+				snapshot('playable') && claimedPicks.latest?.picks
+					? dailyPickCount(claimedPicks.latest.picks)
 					: undefined
 			}
+			progressFailed={Boolean(snapshot('playable') && claimedPicks.latest?.failed)}
+			progressPending={claimedPicks.loading}
+			retryProgress={() => void retryPicks()}
 			locked={Boolean(snapshot('locked'))}
 			changeDifficulty={!archive && props.data.difficultyLevels.length > 0}
 			englishWordNoticeInHero={props.englishWordNoticeInHero}
@@ -101,7 +110,7 @@ export function DailyPlay(props: DailyPlayProps & { englishWordNoticeInHero: boo
 					board ? (
 						<div class="play-entry mx-auto max-w-md space-y-4 text-center" data-game-stage="start">
 							{pickNotice()}
-							<Show when={archive || props.started}>
+							<Show when={archive}>
 								<button
 									type="button"
 									class={playButton}

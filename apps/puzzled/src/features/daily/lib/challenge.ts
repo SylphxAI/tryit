@@ -135,9 +135,8 @@ export function landingPlayTarget(
  * and `utm_source` across navigation from `/r/<shareId>` or `/daily?ref=...`.
  *
  * With `start`, the link opens today's started board (`?start=1#play`, at the
- * given level or the default for games with levels). The game page still
- * starts only when the click recorded a start intent, so a pasted or crawled
- * copy of this link shows the start card and spends no pick.
+ * given level or the default for games with levels), including on a direct visit.
+ * Fetching the document alone does not claim a pick.
  */
 export function sharedPlayHref(input: {
 	gameSlug: string

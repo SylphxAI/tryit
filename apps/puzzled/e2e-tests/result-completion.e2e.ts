@@ -17,7 +17,7 @@ const sudokuPuzzle = {
 	difficulty: 'easy',
 }
 
-const fiveGrid = '🟪🟧⬛⬛⬛\n🟪🟪🟪🟪🟪'
+const fiveGrid = '🟩🟨⬛⬛⬛\n🟩🟩🟩🟩🟩'
 
 async function playFixture(page: Page, slug: 'number-path' | 'sudoku' | 'word-guess') {
 	const isPath = slug === 'number-path'
@@ -350,10 +350,10 @@ for (const viewport of [
 					{ x: 540, y: 880 },
 				])
 				expect(pixels).toEqual([
-					[139, 85, 197],
-					[237, 154, 66],
+					[74, 154, 92],
+					[212, 162, 31],
 					[64, 61, 76],
-					[139, 85, 197],
+					[74, 154, 92],
 				])
 				expect(await readClipboard()).toBe(caption)
 
@@ -498,7 +498,6 @@ for (const viewport of [
 						'href',
 						new RegExp(`^${gamePath(next)}\\?.*start=1#play$`),
 					)
-					await expect(playNext).toHaveAttribute('data-start-intent', next)
 					await expect(dialog.getByRole('link', { name: 'All games' })).toHaveAttribute(
 						'href',
 						'/games',

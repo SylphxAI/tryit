@@ -45,7 +45,6 @@ async function start(page: Page, baseURL?: string, locale = 'en-US') {
 	await page.goto(`/${locale}/games/sudoku?difficulty=easy&start=1#play`)
 	const decline = page.getByRole('button', { name: /^(Decline|拒絕)$/ })
 	if (await decline.isVisible()) await decline.click()
-	await page.locator('[data-game-stage="start"]').getByRole('button').click()
 	const board = page.locator('[role="group"]').filter({ has: page.locator('button[data-given]') })
 	await expect(board).toBeVisible()
 	await expect(board.locator('button')).toHaveCount(81)
@@ -97,7 +96,6 @@ test.describe('browser Signal regional consent', () => {
 		await routeSudoku(page)
 		await page.goto('/en-US/games/sudoku?difficulty=easy&start=1&ref=fixture#play')
 		await expect.poll(() => eventNames).toContain('landing_view')
-		await page.locator('[data-game-stage="start"]').getByRole('button').click()
 		await expect.poll(() => eventNames).toContain('core_action')
 		const signupCookie = async () =>
 			(await page.context().cookies()).find(({ name }) => name === 'puzzled_signup_attr')?.value
@@ -671,10 +669,6 @@ for (const viewport of [
 				await page.goto(`/en-US/games/${slug}?${difficulty}start=1#play`)
 				const decline = page.getByRole('button', { name: 'Decline', exact: true })
 				await decline.click()
-				await page
-					.locator('[data-game-stage="start"]')
-					.getByRole('button', { name: 'Play' })
-					.click()
 				const stage = page.locator('[data-game-stage="board"]')
 				const board = stage.locator(fixture.board)
 				await expect(board).toBeVisible()

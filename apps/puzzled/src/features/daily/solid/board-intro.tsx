@@ -17,6 +17,9 @@ export function BoardIntro(props: {
 	data: GamePageData
 	date?: string
 	picks?: number
+	progressFailed: boolean
+	progressPending: boolean
+	retryProgress: () => void
 	locked: boolean
 	changeDifficulty: boolean
 	englishWordNoticeInHero: boolean
@@ -67,6 +70,19 @@ export function BoardIntro(props: {
 					<span>{t('common.help')}</span>
 				</button>
 			</div>
+			<Show when={props.progressFailed}>
+				<div class="text-sm text-muted-foreground" role="status">
+					{t('home.hero.progressUnverified')}{' '}
+					<button
+						type="button"
+						class="chrome-control min-h-11 underline"
+						disabled={props.progressPending}
+						onClick={props.retryProgress}
+					>
+						{t('common.retry')}
+					</button>
+				</div>
+			</Show>
 			<Show when={!props.locked && props.data.slug !== 'killer-sudoku'}>
 				<div class="play-cue">
 					<p class="text-muted-foreground" data-first-action>

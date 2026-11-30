@@ -79,7 +79,7 @@ export async function readShareLanding(
 				? t('share.card.attemptsCount', { attempts: shared.attempts })
 				: null
 	// One tap starts play only for a share of today's board in a known game.
-	const startSlug = shared && target.sameAsShared ? target.gameSlug : null
+	const start = shared && target.sameAsShared ? { difficulty: shared.difficulty } : null
 	const path = shareSegment === null ? '/daily' : `/r/${encodeURIComponent(shareSegment)}`
 	return {
 		kind: 'page',
@@ -118,14 +118,13 @@ export async function readShareLanding(
 			sameAsShared: target.sameAsShared,
 			playName,
 			useTodayLabel: !target.sameAsShared && (Boolean(shared) || !fallbackGame),
-			startSlug,
 			playHref: localizedPath(
 				locale,
 				sharedPlayHref({
 					gameSlug: target.gameSlug,
 					shareId: shared ? shareId : rawShareId,
 					utmSource: query.utm_source,
-					start: startSlug ? { difficulty: shared?.difficulty } : null,
+					start,
 				}),
 			),
 		},
