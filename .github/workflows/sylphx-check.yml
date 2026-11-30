@@ -41,7 +41,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: SylphxAI/.github/.github/workflows/rust-check.yml@9c708c83b4c77914e69b0326780d3870ebd193f8 # SylphxAI/.github #607
+    uses: SylphxAI/.github/.github/workflows/rust-check.yml@main
     with:
       ref: ${{ inputs.ref }}
       packages: ${{ inputs.packages }}
