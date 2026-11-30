@@ -154,7 +154,7 @@ function captureLanding() {
 	}
 }
 
-function canIngestSignal(consent = cookieConsent()): boolean {
+export function canIngestSignal(consent = cookieConsent()): boolean {
 	return consent.analytics && (consent.explicit || consent.optOutMarket)
 }
 
@@ -274,6 +274,31 @@ export function trackSignalEvent(
 	}
 }
 
+/** Keep the SDK-managed tab session when a guest becomes a verified member. */
+function setSignalMember(sdk: ReturnType<typeof createSignalBrowser>, memberId?: string): boolean {
+	if (memberId === signalMember) return true
+	if (signalMember !== undefined) resetSignalIdentity()
+	if (memberId && !sdk.identify(memberId)) return false
+	signalMember = memberId
+	return true
+}
+
+export function identifySignalMember(memberId: string): boolean {
+	if (!canIngestSignal()) return false
+	try {
+		syncBrowser()
+		return Boolean(browser && streaming && setSignalMember(browser, memberId))
+	} catch {
+		return false
+	}
+}
+
+export function resetSignalIdentity(): void {
+	browser?.reset()
+	signalMember = undefined
+	lastRoute = undefined
+}
+
 /** Await the only attribution writer before navigating. An unavailable measurement
  * endpoint cannot strand or retry a Money checkout. */
 export async function bindSignalCheckout(id: string, memberId?: string, gaMeasurementId?: string) {
@@ -283,12 +308,7 @@ export async function bindSignalCheckout(id: string, memberId?: string, gaMeasur
 		syncBrowser()
 		const sdk = browser
 		if (!sdk || !streaming) return
-		if (memberId !== signalMember) {
-			sdk.reset()
-			signalMember = undefined
-			if (memberId && !sdk.identify(memberId)) return
-			signalMember = memberId
-		}
+		if (!setSignalMember(sdk, memberId)) return
 		const signal = AbortSignal.timeout(750)
 		const expired = new Promise<false>((resolve) => {
 			signal.addEventListener('abort', () => resolve(false), { once: true })

@@ -510,6 +510,38 @@ function deferred<T>() {
 }
 
 const moneyCheckoutId = 'chk-s2nsxcgwn46b'
+test('the first verified checkout owner inherits the guest landing and signup session', async () => {
+	const { store } = signalBrowser()
+	store.set(CONSENT_KEY, 'analytics_only')
+	await context('US', undefined, stream)
+	const events: { event_name: string; session_id: string; distinct_id: string }[] = []
+	const bindings: unknown[] = []
+	globalThis.fetch = (async (url, init) => {
+		const body = JSON.parse(String(init?.body))
+		if (body.events) events.push(...body.events)
+		if (String(url).endsWith('/attribution_bindings')) bindings.push(body)
+		return Response.json({ accepted_events: 1 }, { status: 202 })
+	}) as typeof fetch
+	trackSignalPage('/')
+	await flush()
+	await context('US', undefined, stream) // Email OTP returns through a fresh document.
+	trackSignalEvent('sign_up', { method: 'email' }, { eventId: 'sign_up:fixture' })
+	await flush()
+	await bindSignalCheckout(moneyCheckoutId, member)
+	expect(events.map(({ event_name }) => event_name)).toEqual([
+		'landing_view',
+		'sign_up',
+		'checkout_handoff',
+	])
+	const session = events[0]?.session_id
+	expect(session).toBeTruthy()
+	expect(events.map(({ session_id }) => session_id)).toEqual([session, session, session])
+	expect(events[2]?.distinct_id).toBe(member)
+	expect(bindings).toEqual([
+		expect.objectContaining({ checkout_session_id: moneyCheckoutId, signal_session_id: session }),
+	])
+})
+
 for (const { label, owner, id } of [
 	{ label: 'guest', owner: undefined, id: moneyCheckoutId },
 	{ label: 'member', owner: member, id: moneyCheckoutId },

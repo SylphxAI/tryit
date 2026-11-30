@@ -10,8 +10,10 @@ import { CONSENT_KEY } from '@/lib/storage-keys'
 import { syncEntrySurface } from '../lib/checkout-entry-surface'
 import { setCheckoutMeasurementId } from '../lib/checkout-signal'
 import {
+	canIngestSignal,
 	captureSignalTouch,
 	cookieConsent,
+	identifySignalMember,
 	notifyConsentChange,
 	onConsentChange,
 	rememberLanding,
@@ -181,6 +183,16 @@ export function ConsentRuntime() {
 					optOutMarket: data.optOutMarket === true,
 					stream,
 				})
+				if (stream && data.mayIdentify === true && canIngestSignal()) {
+					// Guests and visitors without consent never need the Connect client.
+					const memberId = await import('../lib/signal-member')
+						.then(({ getSignalMember }) => {
+							if (!abort.signal.aborted && canIngestSignal()) return getSignalMember(abort.signal)
+						})
+						.catch(() => undefined)
+					if (abort.signal.aborted) return
+					if (memberId) identifySignalMember(memberId)
+				}
 				const verifiedMethod = signUpMethodFrom(data.signup?.method)
 				const signupId = data.signup?.id
 				if (verifiedMethod && typeof signupId === 'string' && /^[\w-]{43}$/.test(signupId))

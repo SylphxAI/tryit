@@ -4,7 +4,10 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::proto::puzzled::v1::{FunnelService, RecordEventRequest, RecordEventResponse};
+use crate::proto::puzzled::v1::{
+    FunnelService, GetSignalMemberRequest, GetSignalMemberResponse, RecordEventRequest,
+    RecordEventResponse,
+};
 use connectrpc::{
     ConnectError, ErrorCode, RequestContext, Response, ServiceRequest, ServiceResult,
 };
@@ -45,6 +48,34 @@ pub struct FunnelConnectService {
 
 #[allow(refining_impl_trait_internal, refining_impl_trait_reachable)]
 impl FunnelService for FunnelConnectService {
+    async fn get_signal_member(
+        &self,
+        ctx: RequestContext,
+        _request: ServiceRequest<'_, GetSignalMemberRequest>,
+    ) -> ServiceResult<GetSignalMemberResponse> {
+        if ctx
+            .headers()
+            .get("sec-fetch-site")
+            .is_none_or(|value| value != "same-origin")
+            || ctx
+                .headers()
+                .get("sec-gpc")
+                .is_some_and(|value| value != "0")
+        {
+            return Err(ConnectError::new(
+                ErrorCode::PermissionDenied,
+                "measurement_not_allowed",
+            ));
+        }
+        // Use exactly the canonical mapped player identity used by checkout; never a guest.
+        let identity = super::identity::require_identity(&ctx)?;
+        Ok(Response::new(GetSignalMemberResponse {
+            member_id: identity.user_id,
+            ..Default::default()
+        })
+        .with_header("cache-control", "private, no-store"))
+    }
+
     async fn record_event(
         &self,
         ctx: RequestContext,

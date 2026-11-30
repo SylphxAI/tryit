@@ -275,7 +275,7 @@ test.describe('Solid subscription and family settings', () => {
 		const cancel = page.getByRole('button', { name: 'Cancel subscription' })
 		await cancel.click()
 		await expect(
-			page.getByText('Cancel? You keep Tryit Plus until', { exact: false }),
+			page.getByText('Cancel? You keep Tryit Family, yearly until', { exact: false }),
 		).toBeVisible()
 		const calls = async () =>
 			(await (await fetch(`${fixture}/__fixture`)).json()).filter(
@@ -283,7 +283,9 @@ test.describe('Solid subscription and family settings', () => {
 			)
 		expect(await calls()).toEqual([])
 		await cancel.click()
-		await expect(page.getByText('Cancelled. Tryit Plus stays open', { exact: false })).toBeVisible()
+		await expect(
+			page.getByText('Cancelled. Tryit Family, yearly stays open', { exact: false }),
+		).toBeVisible()
 		await page.getByRole('button', { name: 'Keep my subscription' }).click()
 		await expect(page.getByText('Your subscription will renew as before.')).toBeVisible()
 		await expect(

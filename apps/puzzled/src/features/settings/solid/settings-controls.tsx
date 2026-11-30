@@ -1,6 +1,8 @@
 /** @jsxImportSource solid-js */
+
 import { ExternalLink } from 'lucide-solid'
 import { type ComponentProps, Show, splitProps } from 'solid-js'
+import { resetSignalIdentity } from '@/features/analytics/lib/consent'
 import { ConsoleHeader } from '@/features/console/solid/console-chrome'
 import type { Locale } from '@/lib/i18n/config'
 import type { Translate } from '@/lib/i18n/translate'
@@ -68,4 +70,5 @@ export async function signOutDevice() {
 		credentials: 'same-origin',
 	})
 	if (!response.ok) throw new Error('sign_out_failed')
+	resetSignalIdentity()
 }

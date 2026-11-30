@@ -19,7 +19,7 @@ import { file_google_protobuf_cpp_features } from '@bufbuild/protobuf/wkt'
 export const file_puzzled_v1_funnel: GenFile =
 	/*@__PURE__*/
 	fileDesc(
-		'ChdwdXp6bGVkL3YxL2Z1bm5lbC5wcm90bxIKcHV6emxlZC52MSLJAwoSUmVjb3JkRXZlbnRSZXF1ZXN0Eg0KBWV2ZW50GAEgASgJEgwKBHBhdGgYAiABKAkSEQoJZ2FtZV9zbHVnGAMgASgJEg4KBm1ldHJpYxgEIAEoCRIUCgV2YWx1ZRgFIAEoAUIFqgECCAESDgoGcmF0aW5nGAYgASgJEgwKBG1vZGUYByABKAkSDgoGc3RhdHVzGAggASgJEhkKCnBpY2tfaW5kZXgYCSABKA1CBaoBAggBEhwKDXRpbWVfYnVja2V0X3MYCiABKA1CBaoBAggBEhcKCGlzX2d1ZXN0GAsgASgIQgWqAQIIARIiChNwcm9ncmVzc19wY3RfYnVja2V0GAwgASgNQgWqAQIIARIZCgpoaW50X2NvdW50GA0gASgNQgWqAQIIARIOCgZhY3Rpb24YDiABKAkSHQoOaGFzX3BlcmNlbnRpbGUYDyABKAhCBaoBAggBEg8KB3N1cmZhY2UYECABKAkSGQoKcGlja3NfdXNlZBgRIAEoDUIFqgECCAESEAoIY3VycmVuY3kYEiABKAkSEAoIcGxhdGZvcm0YEyABKAkSDwoHdHJpZ2dlchgUIAEoCRIOCgZyZXN1bHQYFSABKAkiFQoTUmVjb3JkRXZlbnRSZXNwb25zZTJfCg1GdW5uZWxTZXJ2aWNlEk4KC1JlY29yZEV2ZW50Eh4ucHV6emxlZC52MS5SZWNvcmRFdmVudFJlcXVlc3QaHy5wdXp6bGVkLnYxLlJlY29yZEV2ZW50UmVzcG9uc2VCFJIDEQgCEAEYASACKAEwAcI+AhADYghlZGl0aW9uc3DpBw',
+		'ChdwdXp6bGVkL3YxL2Z1bm5lbC5wcm90bxIKcHV6emxlZC52MSLJAwoSUmVjb3JkRXZlbnRSZXF1ZXN0Eg0KBWV2ZW50GAEgASgJEgwKBHBhdGgYAiABKAkSEQoJZ2FtZV9zbHVnGAMgASgJEg4KBm1ldHJpYxgEIAEoCRIUCgV2YWx1ZRgFIAEoAUIFqgECCAESDgoGcmF0aW5nGAYgASgJEgwKBG1vZGUYByABKAkSDgoGc3RhdHVzGAggASgJEhkKCnBpY2tfaW5kZXgYCSABKA1CBaoBAggBEhwKDXRpbWVfYnVja2V0X3MYCiABKA1CBaoBAggBEhcKCGlzX2d1ZXN0GAsgASgIQgWqAQIIARIiChNwcm9ncmVzc19wY3RfYnVja2V0GAwgASgNQgWqAQIIARIZCgpoaW50X2NvdW50GA0gASgNQgWqAQIIARIOCgZhY3Rpb24YDiABKAkSHQoOaGFzX3BlcmNlbnRpbGUYDyABKAhCBaoBAggBEg8KB3N1cmZhY2UYECABKAkSGQoKcGlja3NfdXNlZBgRIAEoDUIFqgECCAESEAoIY3VycmVuY3kYEiABKAkSEAoIcGxhdGZvcm0YEyABKAkSDwoHdHJpZ2dlchgUIAEoCRIOCgZyZXN1bHQYFSABKAkiFQoTUmVjb3JkRXZlbnRSZXNwb25zZSIYChZHZXRTaWduYWxNZW1iZXJSZXF1ZXN0IiwKF0dldFNpZ25hbE1lbWJlclJlc3BvbnNlEhEKCW1lbWJlcl9pZBgBIAEoCTK7AQoNRnVubmVsU2VydmljZRJaCg9HZXRTaWduYWxNZW1iZXISIi5wdXp6bGVkLnYxLkdldFNpZ25hbE1lbWJlclJlcXVlc3QaIy5wdXp6bGVkLnYxLkdldFNpZ25hbE1lbWJlclJlc3BvbnNlEk4KC1JlY29yZEV2ZW50Eh4ucHV6emxlZC52MS5SZWNvcmRFdmVudFJlcXVlc3QaHy5wdXp6bGVkLnYxLlJlY29yZEV2ZW50UmVzcG9uc2VCFJIDEQgCEAEYASACKAEwAcI+AhADYghlZGl0aW9uc3DpBw',
 		[file_google_protobuf_cpp_features],
 	)
 
@@ -160,9 +160,50 @@ export const RecordEventResponseSchema: GenMessage<RecordEventResponse> =
 	messageDesc(file_puzzled_v1_funnel, 1)
 
 /**
+ * Same-origin first-party measurement; identity is resolved from the verified session.
+ *
+ * @generated from message puzzled.v1.GetSignalMemberRequest
+ */
+export type GetSignalMemberRequest = Message<'puzzled.v1.GetSignalMemberRequest'> & {}
+
+/**
+ * Describes the message puzzled.v1.GetSignalMemberRequest.
+ * Use `create(GetSignalMemberRequestSchema)` to create a new message.
+ */
+export const GetSignalMemberRequestSchema: GenMessage<GetSignalMemberRequest> =
+	/*@__PURE__*/
+	messageDesc(file_puzzled_v1_funnel, 2)
+
+/**
+ * @generated from message puzzled.v1.GetSignalMemberResponse
+ */
+export type GetSignalMemberResponse = Message<'puzzled.v1.GetSignalMemberResponse'> & {
+	/**
+	 * @generated from field: string member_id = 1;
+	 */
+	memberId: string
+}
+
+/**
+ * Describes the message puzzled.v1.GetSignalMemberResponse.
+ * Use `create(GetSignalMemberResponseSchema)` to create a new message.
+ */
+export const GetSignalMemberResponseSchema: GenMessage<GetSignalMemberResponse> =
+	/*@__PURE__*/
+	messageDesc(file_puzzled_v1_funnel, 3)
+
+/**
  * @generated from service puzzled.v1.FunnelService
  */
 export const FunnelService: GenService<{
+	/**
+	 * @generated from rpc puzzled.v1.FunnelService.GetSignalMember
+	 */
+	getSignalMember: {
+		methodKind: 'unary'
+		input: typeof GetSignalMemberRequestSchema
+		output: typeof GetSignalMemberResponseSchema
+	}
 	/**
 	 * @generated from rpc puzzled.v1.FunnelService.RecordEvent
 	 */

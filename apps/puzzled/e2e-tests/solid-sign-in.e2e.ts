@@ -480,11 +480,20 @@ for (const [mode, consent, expectedGa, expectedSignal] of [
 ] as const) {
 	test(`Signup: ${mode} account with ${consent} analytics`, async ({ page, context }) => {
 		await fixture(mode)
-		const signals: unknown[] = []
+		const signals: { event_name: string; session_id: string; distinct_id: string }[] = []
+		const landings: typeof signals = []
+		const playerId = '12887b86-ccc1-4ddd-a18d-4419bc151f83'
+		let identityReads = 0
+		await page.route('**/puzzled.v1.FunnelService/GetSignalMember', (route) => {
+			identityReads++
+			return route.fulfill({ json: { memberId: playerId } })
+		})
 		await page.route('https://signal.example.test/v1/analytics/events:batch', (route) => {
-			for (const event of route.request().postDataJSON().events)
+			for (const event of route.request().postDataJSON().events ?? []) {
 				if (event.event_name === 'sign_up') signals.push(event)
-			return route.fulfill({ status: 202 })
+				if (event.event_name === 'landing_view') landings.push(event)
+			}
+			return route.fulfill({ status: 202, json: { accepted_events: 1 } })
 		})
 		await capture(page)
 		await routeThroughEdge(page, 'sign-in')
@@ -502,6 +511,14 @@ for (const [mode, consent, expectedGa, expectedSignal] of [
 			},
 			{ consent, key: CONSENT_KEY },
 		)
+		await page.goto('/')
+		await expect(page.locator('html')).toHaveAttribute('data-fixture-consent-ready', 'true')
+		if (consent === 'accepted' || consent === 'pending') {
+			await expect.poll(() => landings.length).toBeGreaterThan(0)
+		} else {
+			expect(landings).toEqual([])
+		}
+		const landing = landings[0]
 		await page.goto('/sign-in?callbackUrl=%2Farchive')
 		await page.locator('#email').fill('synthetic@example.test')
 		await page.getByRole('button', { name: 'Continue', exact: true }).click()
@@ -520,12 +537,20 @@ for (const [mode, consent, expectedGa, expectedSignal] of [
 			expectedSignal
 				? [
 						expect.objectContaining({
+							distinct_id: playerId,
+							session_id: landing?.session_id,
 							event_id: expect.stringMatching(/^sign_up:[\w-]{43}$/),
 							properties: { method: 'email' },
 						}),
 					]
 				: [],
 		)
+		if (consent === 'accepted' || consent === 'pending') {
+			await expect.poll(() => identityReads).toBe(1)
+			if (expectedSignal) expect(landing?.distinct_id).not.toBe(playerId)
+		} else {
+			expect(identityReads).toBe(0)
+		}
 		expect((await context.cookies()).some(({ name }) => name === SIGNUP_COOKIE)).toBe(false)
 		await page.reload()
 		await expect(page.locator('html')).toHaveAttribute('data-fixture-consent-ready', 'true')
