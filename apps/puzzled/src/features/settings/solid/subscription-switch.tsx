@@ -1,5 +1,6 @@
 /** @jsxImportSource solid-js */
 import { ConnectError } from '@connectrpc/connect'
+import { uuidv7 } from '@sylphx/sdk/runtime'
 import { type Accessor, createSignal, For, Show } from 'solid-js'
 import {
 	PlanChangeTiming,
@@ -47,7 +48,7 @@ export function SubscriptionSwitch(props: {
 							disabled={busy()}
 							onClick={() =>
 								run(async ({ undoPlan }) => {
-									const id = undoId() ?? crypto.randomUUID()
+									const id = undoId() ?? uuidv7()
 									setUndoId(id)
 									await undoPlan(id)
 									setUndoId(undefined)
@@ -113,7 +114,7 @@ export function SubscriptionSwitch(props: {
 									const preview = (timing: PlanChangeTiming) =>
 										run(async ({ previewPlan }) => {
 											const data = await previewPlan(planId, timing)
-											setQuote({ planId, timing, data, id: crypto.randomUUID() })
+											setQuote({ planId, timing, data, id: uuidv7() })
 										})
 									return (
 										<>
