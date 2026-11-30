@@ -48,7 +48,7 @@
 		"subtitle": "La versión corta de cómo funciona Tryit.",
 		"free": {
 			"question": "¿Tryit es gratis?",
-			"answer": "Sí: elige 3 juegos gratis cada día, sin necesidad de cuenta. Plus da acceso a los 19 juegos y al archivo completo."
+			"answer": "Sí: elige 3 juegos gratis cada día, sin necesidad de cuenta. Plus da acceso a los 19 juegos y a los puzles de los últimos {days} días."
 		},
 		"account": {
 			"question": "¿Necesito una cuenta para jugar?",

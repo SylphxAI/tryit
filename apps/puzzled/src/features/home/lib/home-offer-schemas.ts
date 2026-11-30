@@ -1,15 +1,25 @@
+import { parseCookie } from 'cookie-es'
 import { getAllGameMetadata } from '@/games/registry'
+import { COUNTRY_HEADER, CURRENCY_COOKIE, chooseCurrency } from '@/lib/billing/currency'
 import { currencyFractionDigits, minorUnitsToMajor } from '@/lib/billing/plus'
 import { canonicalUrl } from '@/lib/seo/urls'
 import catalogue from '../../../../../../config/commercial/catalogue.json'
 
 /** Discovery prices come from the declaration applied to Money, never a second price list. */
-export function homeOfferSchemas(locale: string, baseUrl: string) {
+const available = Object.keys(catalogue.plans[0].unit_amounts).filter((code) =>
+	catalogue.plans.every((plan) => Object.hasOwn(plan.unit_amounts, code)),
+)
+
+export function homeOfferSchemas(locale: string, baseUrl: string, headers = new Headers()) {
 	const pricingUrl = canonicalUrl(baseUrl, locale, '/pricing')
 	const gameCount = getAllGameMetadata().length
-	const currency =
-		(catalogue.currency_display as { by_locale?: Record<string, string> }).by_locale?.[locale] ??
-		catalogue.base_currency
+	const currency = chooseCurrency({
+		locale,
+		available,
+		cookie: parseCookie(headers.get('cookie') ?? '')[CURRENCY_COOKIE],
+		country: headers.get(COUNTRY_HEADER),
+		acceptLanguage: headers.get('accept-language'),
+	})
 	const fractionDigits = currencyFractionDigits(currency)
 	const nameFor = (names: Record<string, string>) => names[locale] ?? names['en-US']
 	const schema = {

@@ -15,6 +15,7 @@ import {
 	COMPARISON_HUB_PATH,
 	COMPARISON_SLUGS,
 } from '@/features/marketing/components/comparison-slugs'
+import { USE_CASE_SLUGS, useCasePath } from '@/features/marketing/components/use-case-slugs'
 import { defaultLocale, locales } from '@/lib/i18n/config'
 import { SIGN_IN_ALIASES } from '@/lib/identity/return-path'
 
@@ -46,24 +47,14 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
 	// Shared archive calendar; account state only controls access to dated play.
 	{ path: '/archive', changeFrequency: 'daily', priority: 0.8 },
 	{ path: '/pricing', changeFrequency: 'weekly', priority: 0.7 },
-	{
-		path: '/use-cases/daily-word-and-logic-puzzles-online',
-		changeFrequency: 'monthly',
-		priority: 0.8,
-		englishOnly: true,
-	},
-	{
-		path: '/use-cases/family-brain-games-no-ads',
-		changeFrequency: 'monthly',
-		priority: 0.8,
-		englishOnly: true,
-	},
-	{
-		path: '/use-cases/quick-brain-break-no-sign-up',
-		changeFrequency: 'monthly',
-		priority: 0.8,
-		englishOnly: true,
-	},
+	...USE_CASE_SLUGS.map(
+		(slug): PublicRoute => ({
+			path: useCasePath(slug),
+			changeFrequency: 'monthly',
+			priority: 0.8,
+			englishOnly: true,
+		}),
+	),
 	{ path: COMPARISON_HUB_PATH, changeFrequency: 'monthly', priority: 0.8, englishOnly: true },
 	...COMPARISON_SLUGS.map(
 		(slug): PublicRoute => ({

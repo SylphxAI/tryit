@@ -94,6 +94,11 @@ export const KNOWN_VARS: readonly EnvVar[] = [
 	},
 	// Deployment / dev host facts
 	{
+		name: 'PUZZLED_REVERSE_TRIAL',
+		required: false,
+		description: 'Whether eligible new accounts earn a free week of Plus after three finished days',
+	},
+	{
 		name: 'SYLPHX_PUBLIC_URL',
 		required: false,
 		description: 'Public site origin the platform sets on each service at runtime',
@@ -239,6 +244,9 @@ export const env = {
 	/** Configured site origin (baked at build) */
 	/** Sylphx app id for the login surface (baked at build) */
 	/** Public site origin (platform, runtime) */
+	get PUZZLED_REVERSE_TRIAL(): string | undefined {
+		return process.env.PUZZLED_REVERSE_TRIAL
+	},
 	get SYLPHX_PUBLIC_URL(): string | undefined {
 		return process.env.SYLPHX_PUBLIC_URL
 	},

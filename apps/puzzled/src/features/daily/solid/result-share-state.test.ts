@@ -57,7 +57,7 @@ async function mountShare(
 	input: Parameters<typeof createResultShare>[0] = {
 		facts,
 		locale: 'en-US',
-		shareText: 'Five 2/6\n🟨⬛⬛⬛⬛\n🟩🟩🟩🟩🟩',
+		shareText: '🟨⬛⬛⬛⬛\n🟩🟩🟩🟩🟩',
 	},
 ) {
 	const share = createRoot((d) => {
@@ -103,9 +103,9 @@ test('one rail tap opens the share sheet with a spoiler-free caption and counts 
 	expect(copy.writeText).not.toHaveBeenCalled()
 	const text = share.mock.calls[0]?.[0].text ?? ''
 	expect(text).toContain('🟩🟩🟩🟩🟩')
-	expect(text).toContain('/r/abc123')
+	expect(text).toContain('Give it a try: https://tryit.fun/r/abc123?utm_source=share')
 	expect(text).not.toContain(SECRET)
-	expect(state.feedback()).toBeUndefined()
+	expect(state.feedback()).toEqual({ surface: 'rail', message: 'share.card.opened' })
 	expect(state.pending()).toBe(false)
 })
 
@@ -202,4 +202,22 @@ test('a Hive share and copy carry the grid and a words/pangrams key, not hit or 
 		expect(text).not.toMatch(/\b(hit|near|miss)\b/)
 	}
 	expect(taps()).toEqual(['native_share', 'copy_challenge'])
+})
+
+test('Copy works on the first tap even if the ID is pending, and never copies unvalidated text', async () => {
+	const slow = Promise.withResolvers<string>()
+	shareResult.mockImplementationOnce(() => slow.promise).mockImplementationOnce(() => slow.promise)
+	const copy = clipboard(async () => {})
+	setNavigator({ clipboard: copy })
+	const state = await mountShare({ facts, locale: 'en-US', shareText: `🟩🟩🟩🟩🟩\n${SECRET}` })
+	const first = state.sharePrimary('rail')
+	expect(copy.writeText).toHaveBeenCalledTimes(1)
+	const caption = String(copy.writeText.mock.calls[0]?.[0])
+	expect(caption).toContain('https://tryit.fun/games/word-guess?utm_source=share')
+	expect(caption).not.toContain(SECRET)
+	await first
+	slow.resolve('abc123')
+	await slow.promise
+	await state.sharePrimary('rail')
+	expect(String(copy.writeText.mock.calls[1]?.[0])).toContain('/r/abc123?utm_source=share')
 })

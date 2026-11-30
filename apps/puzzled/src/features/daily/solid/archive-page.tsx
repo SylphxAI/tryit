@@ -16,34 +16,16 @@ export function ArchivePage(props: { data: ArchivePageData }) {
 	const translate = createTranslator(locale)
 	const t = (key: string, values?: Record<string, string | number>) =>
 		translate(`archive.${key}`, values)
-	const tOffer = (key: string, values: Record<string, string | number>) =>
-		translate(`plus.offer.${key}`, values)
-	const tPlus = (key: string) => translate(`plus.${key}`)
 	const yesterday = new Intl.DateTimeFormat(locale, {
 		dateStyle: 'medium',
 		timeZone: 'UTC',
 	}).format(new Date(`${days[0]}T00:00:00Z`))
 	const tCatalog = (key: string) => translate(`catalog.${key}`)
-	const priceLine =
-		offerPrices.passPrice && offerPrices.yearlyPrice
-			? tOffer('resultPriceWithPass', {
-					days: offerPrices.passDays ?? 3,
-					passPrice: offerPrices.passPrice,
-					plan: tPlus('name'),
-					price: offerPrices.yearlyPrice,
-				})
-			: offerPrices.passPrice
-				? tOffer('resultPassPrice', {
-						days: offerPrices.passDays ?? 3,
-						passPrice: offerPrices.passPrice,
-					})
-				: offerPrices.yearlyPrice
-					? tOffer('resultPrice', { plan: tPlus('name'), price: offerPrices.yearlyPrice })
-					: null
-
-	const pricingHref = localizedPath(
+	const pricingQuery = { callbackUrl: localizedPath(locale, '/archive'), trigger: 'archive_banner' }
+	const pricingHref = localizedPath(locale, `/pricing?${new URLSearchParams(pricingQuery)}`)
+	const passHref = localizedPath(
 		locale,
-		`/pricing?${new URLSearchParams({ callbackUrl: localizedPath(locale, '/archive'), trigger: 'archive_banner' })}`,
+		`/pricing?${new URLSearchParams({ ...pricingQuery, plan: 'individual_once' })}#plus`,
 	)
 
 	return (
@@ -87,18 +69,31 @@ export function ArchivePage(props: { data: ArchivePageData }) {
 										{t('mobileUnlockTitle', { days: ARCHIVE_WINDOW_DAYS })}
 									</h2>
 									<p class="mt-1 text-sm leading-relaxed text-muted-foreground tabular-nums">
-										{priceLine ??
-											t('mobileUnlockBody', { count: ARCHIVE_WINDOW_DAYS, games: games.length })}
+										{t('mobileUnlockBody', { count: ARCHIVE_WINDOW_DAYS, games: games.length })}
 									</p>
 								</div>
 							</div>
-							<a
-								href={pricingHref}
-								class="chrome-control chrome-primary w-full gap-2 px-5 text-center text-sm font-bold md:w-auto"
-							>
-								{t('mobileUnlockCta')}
-								<ArrowRight size={16} aria-hidden="true" />
-							</a>
+							<div class="flex flex-wrap items-center gap-2">
+								<a
+									href={pricingHref}
+									class="chrome-control chrome-primary min-h-12 px-5 text-sm font-bold"
+								>
+									{t('mobileUnlockCta')} <ArrowRight size={16} aria-hidden="true" />
+								</a>
+								<Show when={offerPrices.passPrice && offerPrices.passDays}>
+									<a
+										href={passHref}
+										class="chrome-control min-h-12 flex-col items-start justify-center rounded-xl border border-border px-3 py-1 text-sm"
+									>
+										<span class="font-semibold">
+											{translate('plus.pricing.weekendPass', { days: offerPrices.passDays ?? 3 })}
+										</span>
+										<span class="text-xs text-muted-foreground">
+											{translate('plus.passOffer.price', { price: offerPrices.passPrice ?? '' })}
+										</span>
+									</a>
+								</Show>
+							</div>
 						</aside>
 					</Show>
 					<section aria-labelledby="archive-list-title">

@@ -19,6 +19,7 @@ const getHome = query(async (value: string) => {
 		canonicalSiteOrigin(request.headers),
 		new Date(),
 		lineupMotifSvg,
+		request.headers,
 	)
 	return { page, facts: await readHomeFacts(request, page.dayKey) }
 }, 'home-document')

@@ -23,6 +23,23 @@ export function HomeDayLead(props: {
 }) {
 	const { page, t, href, copy, format } = props
 	const count = page.catalog.length
+	const five = page.catalog.find(({ slug }) => slug === 'word-guess')
+	const fastPick = () => (
+		<Show
+			when={five && page.featured.slug !== five.slug && !props.facts()?.hasIdentity ? five : null}
+		>
+			{(game) => (
+				<a
+					class="chrome-control flex min-h-12 w-full flex-wrap gap-x-2 rounded-xl border border-border bg-card px-3 text-center text-sm font-semibold"
+					href={href(todayPlayPath(game().slug))}
+					data-start-intent={game().slug}
+				>
+					{t('home.day.playToday', { game: game().name })}
+					<span class="text-muted-foreground">· {game().duration}</span>
+				</a>
+			)}
+		</Show>
+	)
 	const fiveNotice =
 		page.featured.slug === 'word-guess' && needsEnglishWordNotice(page.locale, page.featured.slug)
 	const headline = (key: HomeDayCopy['headlineKey']) => (
@@ -122,6 +139,7 @@ export function HomeDayLead(props: {
 		<div class="home-day-lead min-w-0 space-y-3 sm:space-y-4">
 			{headline(copy().headlineKey)}
 			{featuredCard(() => copy().cta)}
+			{fastPick()}
 			<Show when={props.facts()?.hasIdentity && props.unread}>
 				<p class="text-sm text-muted-foreground">{t('home.hero.progressUnverified')}</p>
 			</Show>
@@ -147,6 +165,7 @@ export function HomeDayLead(props: {
 				<div class="home-day-lead min-w-0 space-y-3 sm:space-y-4">
 					{headline('guestTitle')}
 					{featuredCard(() => 'play')}
+					{fastPick()}
 				</div>
 			}
 		>
