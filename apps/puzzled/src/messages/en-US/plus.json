@@ -161,7 +161,6 @@
 		"undoPlanChange": "Undo scheduled change",
 		"planChangeUndone": "Scheduled change removed. Your current plan stays in place.",
 		"cancel": "Cancel subscription",
-		"cancelPlanFamily": "Tryit Family",
 		"cancelPlanCurrent": "your current plan",
 		"cancelPeriodConfirm": "Cancel? You keep {plan} until {date} and will not be charged again.",
 		"cancelledPeriod": "Cancelled. {plan} stays open until {date}.",

@@ -161,7 +161,6 @@
 		"undoPlanChange": "Desfazer mudança agendada",
 		"planChangeUndone": "A mudança agendada foi desfeita. Seu plano atual continua ativo.",
 		"cancel": "Cancelar assinatura",
-		"cancelPlanFamily": "Tryit Family",
 		"cancelPlanCurrent": "seu plano atual",
 		"cancelPeriodConfirm": "Cancelar? Você continua com acesso a {plan} até {date} e não será cobrado de novo.",
 		"cancelledPeriod": "Assinatura cancelada. Você tem acesso a {plan} até {date}.",

@@ -161,7 +161,6 @@
 		"undoPlanChange": "変更予約を取り消す",
 		"planChangeUndone": "変更予約を取り消しました。現在のプランはそのままです。",
 		"cancel": "サブスクリプションを解約",
-		"cancelPlanFamily": "Tryit Plus ファミリー",
 		"cancelPlanCurrent": "現在のプラン",
 		"cancelPeriodConfirm": "解約しますか？{date}までは{plan}をご利用いただけます。今後、料金は請求されません。",
 		"cancelledPeriod": "解約しました。{plan}は{date}までご利用いただけます。",

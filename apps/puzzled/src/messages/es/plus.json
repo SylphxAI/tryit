@@ -161,7 +161,6 @@
 		"undoPlanChange": "Anular el cambio programado",
 		"planChangeUndone": "Se ha anulado el cambio. Tu plan actual sigue activo.",
 		"cancel": "Cancelar suscripción",
-		"cancelPlanFamily": "Tryit Family",
 		"cancelPlanCurrent": "tu plan actual",
 		"cancelPeriodConfirm": "¿Cancelar? Tendrás acceso a {plan} hasta el {date} y no se te volverá a cobrar.",
 		"cancelledPeriod": "Suscripción cancelada. Tendrás acceso a {plan} hasta el {date}.",

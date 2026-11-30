@@ -23,9 +23,7 @@ export function SubscriptionPlan(props: Props) {
 	const { busy, confirming, setConfirming, isMounted, run } = props.actions
 	const cancelPlan = () => {
 		const { planId } = current()
-		if (planId === 'family_monthly' || planId === 'family_yearly') return t('cancelPlanFamily')
-		if (planId === 'individual_monthly' || planId === 'individual_yearly') return 'Tryit Plus'
-		return t('cancelPlanCurrent')
+		return planId ? t(`plan.${planId}`) : t('cancelPlanCurrent')
 	}
 	return (
 		<ConsoleCard title={t('title')} bodyClassName="space-y-4 text-sm">

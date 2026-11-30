@@ -161,7 +161,6 @@
 		"undoPlanChange": "取消預約更改",
 		"planChangeUndone": "已取消預約更改。現有方案不變。",
 		"cancel": "取消訂閱",
-		"cancelPlanFamily": "Tryit Family",
 		"cancelPlanCurrent": "目前的方案",
 		"cancelPeriodConfirm": "取消？你可繼續使用 {plan} 至 {date}，之後不會再收費。",
 		"cancelledPeriod": "已取消。你可繼續使用 {plan} 至 {date}。",

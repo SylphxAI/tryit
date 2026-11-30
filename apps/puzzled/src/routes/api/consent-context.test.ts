@@ -20,8 +20,8 @@ test.each([
 			Object.keys(body)
 				.filter((key) => key !== 'stream')
 				.sort(),
-		).toEqual(['gpc', 'ids', 'optOutMarket', 'region'])
-		expect(body).toMatchObject({ region, optOutMarket })
+		).toEqual(['gpc', 'ids', 'mayIdentify', 'optOutMarket', 'region'])
+		expect(body).toMatchObject({ region, optOutMarket, mayIdentify: false })
 	},
 )
 
