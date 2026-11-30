@@ -6,6 +6,7 @@ import {
 	COUNTRY_HEADER,
 	CURRENCY_COOKIE,
 	chooseCurrency,
+	normalizeCurrency,
 } from '@/lib/billing/currency'
 import { type PlanCard, planCards } from '@/lib/billing/plus'
 import { withPresentationDeadline } from '@/lib/presentation-document'
@@ -76,15 +77,20 @@ export function selectPricingPlans(
 	plans: ListPlansResponse | null,
 	headers: Headers,
 	locale: string,
+	quoteCurrency?: string | null,
 ) {
 	const currencies = plans?.salesOpen ? availableCurrencies(plans.plans) : []
-	const currency = chooseCurrency({
-		cookie: parseCookie(headers.get('cookie') ?? '')[CURRENCY_COOKIE],
-		country: headers.get(COUNTRY_HEADER),
-		acceptLanguage: headers.get('accept-language'),
-		locale,
-		available: currencies,
-	})
+	const requested = normalizeCurrency(quoteCurrency)
+	const currency =
+		requested && currencies.includes(requested)
+			? requested
+			: chooseCurrency({
+					cookie: parseCookie(headers.get('cookie') ?? '')[CURRENCY_COOKIE],
+					country: headers.get(COUNTRY_HEADER),
+					acceptLanguage: headers.get('accept-language'),
+					locale,
+					available: currencies,
+				})
 	const cards = plans?.salesOpen ? planCards(plans.plans, currency) : []
 	const planState = pricingPlanState(plans, cards.length)
 	return { currencies, currency, cards, planState }

@@ -14,7 +14,13 @@ const meta = pageMetadata({
 	imagePath: '/og?title=Tryit+Plus',
 })
 const t = createTranslator('en-GB')
-const defaults = { currency: 'gbp', trialDays: 0, accessDays: 0, family: false } as const
+const defaults = {
+	currency: 'gbp',
+	taxBehavior: 'inclusive',
+	trialDays: 0,
+	accessDays: 0,
+	family: false,
+} as const
 const familyYear: PlanCard = {
 	...defaults,
 	id: 'family_yearly',
@@ -41,11 +47,11 @@ test('Product links to the page and advertises exactly the live open plans', () 
 		url,
 		image: 'https://tryit.fun/og?title=Tryit+Plus',
 		offers: [
-			['3-day pass', '1.99', 'individual_once#pass'],
-			['Tryit Plus, monthly', '4.99', 'individual_monthly#plus'],
-			['Tryit Plus, yearly', '39.00', 'individual_yearly#plus'],
-			['Tryit Family, monthly', '7.99', 'family_monthly#family'],
-			['Tryit Family, yearly', '71.99', 'family_yearly#family'],
+			['3-day pass', '1.99', 'individual_once&quoteCurrency=gbp#pass'],
+			['Tryit Plus, monthly', '4.99', 'individual_monthly&quoteCurrency=gbp#plus'],
+			['Tryit Plus, yearly', '39.00', 'individual_yearly&quoteCurrency=gbp#plus'],
+			['Tryit Family, monthly', '7.99', 'family_monthly&quoteCurrency=gbp#family'],
+			['Tryit Family, yearly', '71.99', 'family_yearly&quoteCurrency=gbp#family'],
 		].map(([name, price, target]) => ({
 			'@type': 'Offer',
 			name,
@@ -53,6 +59,12 @@ test('Product links to the page and advertises exactly the live open plans', () 
 			priceCurrency: 'GBP',
 			availability: 'https://schema.org/InStock',
 			url: `${url}?plan=${target}`,
+			priceSpecification: {
+				'@type': 'UnitPriceSpecification',
+				price,
+				priceCurrency: 'GBP',
+				valueAddedTaxIncluded: true,
+			},
 		})),
 	})
 	for (const state of ['closed', 'unavailable'] as const)

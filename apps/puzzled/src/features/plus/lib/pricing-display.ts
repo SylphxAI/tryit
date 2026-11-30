@@ -11,9 +11,8 @@ export function hasTwoMonthsFree(monthly?: PlanCard, yearly?: PlanCard): boolean
 	)
 }
 
-/** Show only the basis of the selected Money price. HK has no VAT/GST label. */
+/** Show the selected Money price’s tax basis, with a specific disclosure for HKD. */
 export function priceTaxNote(card: PlanCard) {
-	if (card.currency === 'hkd') return undefined
 	if (card.taxBehavior === 'exclusive') return 'taxExclusive'
-	if (card.taxBehavior === 'inclusive') return 'taxInclusive'
+	if (card.taxBehavior === 'inclusive') return card.currency === 'hkd' ? 'taxNone' : 'taxInclusive'
 }

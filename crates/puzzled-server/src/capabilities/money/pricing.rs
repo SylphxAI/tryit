@@ -1,4 +1,4 @@
-//! The price list, read from Money's `catalogs/default`. Money is the one
+//! The price list, read from Money's `price_catalogs/default`. Money is the one
 //! source of prices, plans and seats: nothing here names a price key, an
 //! amount, a currency or a seat count. A plan is derived from the catalogue:
 //! a product whose `features` contain `plus`, ranked by its `seats` limit
@@ -7,7 +7,7 @@
 //! pass carries Money's access term as `access_days`. Adding a plan is a catalogue change only.
 
 use super::access::{FEATURE_PLUS, FEATURE_SEATS};
-use super::client::{Catalog, CatalogPrice, CatalogProduct};
+use sylphx::money::{Catalog, LicenceTermUnit, Price, Product};
 
 /// One plan as the pricing page shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,7 +40,7 @@ impl PlanPrices {
     }
 }
 
-fn seats_of(product: &CatalogProduct) -> u32 {
+fn seats_of(product: &Product) -> u32 {
     product
         .features
         .get(FEATURE_SEATS)
@@ -48,19 +48,19 @@ fn seats_of(product: &CatalogProduct) -> u32 {
         .unwrap_or(1)
 }
 
-fn sold(price: &CatalogPrice) -> Option<&'static str> {
+fn sold(price: &Price) -> Option<&'static str> {
     if price.archived || price.unit_amounts.is_empty() {
         return None;
     }
-    match price.recurring_interval.as_deref() {
-        Some("month") => Some("monthly"),
-        Some("year") => Some("yearly"),
-        None | Some("") => Some("once"),
+    match price.recurring_interval.as_str() {
+        "month" => Some("monthly"),
+        "year" => Some("yearly"),
+        "" => Some("once"),
         _ => None,
     }
 }
 
-fn amounts(price: &CatalogPrice) -> Vec<(String, i64)> {
+fn amounts(price: &Price) -> Vec<(String, i64)> {
     price
         .unit_amounts
         .iter()
@@ -74,8 +74,10 @@ fn amounts(price: &CatalogPrice) -> Vec<(String, i64)> {
 #[must_use]
 pub fn variants(catalog: &Catalog) -> Vec<PlanPrices> {
     let mut found: Vec<PlanPrices> = Vec::new();
-    for product in catalog
-        .spec
+    let Some(spec) = &catalog.spec else {
+        return found;
+    };
+    for product in spec
         .products
         .iter()
         .filter(|p| p.features.contains_key(FEATURE_PLUS))
@@ -87,8 +89,10 @@ pub fn variants(catalog: &Catalog) -> Vec<PlanPrices> {
             let access_days = product
                 .licence
                 .as_ref()
-                .filter(|licence| licence.term.unit == "days")
-                .map_or(0, |licence| licence.term.count);
+                .and_then(|licence| licence.term.as_ref())
+                .filter(|term| term.unit == Some(LicenceTermUnit::Days))
+                .and_then(|term| u32::try_from(term.count).ok())
+                .unwrap_or_default();
             // A missing or malformed term must fail closed. Otherwise a cheap
             // one-time price could become a permanent Plus unlock.
             if word == "once" && access_days == 0 {
@@ -99,11 +103,11 @@ pub fn variants(catalog: &Catalog) -> Vec<PlanPrices> {
                 plan_id: format!("{kind}_{word}"),
                 price_key: price.key.clone(),
                 product_key: product.key.clone(),
-                tax_behavior: price.tax_behavior.clone().unwrap_or_default(),
-                interval: price.recurring_interval.clone().unwrap_or_default(),
+                tax_behavior: price.tax_behavior.clone(),
+                interval: price.recurring_interval.clone(),
                 family,
                 seats,
-                trial_days: price.trial_days,
+                trial_days: u32::try_from(price.trial_days).unwrap_or_default(),
                 access_days,
                 prices: amounts(price),
             });

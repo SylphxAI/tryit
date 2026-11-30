@@ -4,6 +4,7 @@
 		"twoMonthsFree": "2か月分無料",
 		"taxExclusive": "適用される税金は別途かかります。",
 		"taxInclusive": "税込。",
+		"taxNone": "付加価値税（VAT）・物品サービス税（GST）はかかりません。",
 		"unavailableTitle": "現在、Tryit Plusのプランを表示できません",
 		"unavailableBody": "プランと料金を読み込めませんでした。しばらくしてからもう一度お試しください。",
 		"currencyPlanUnavailable": "以前選んだプランはこの通貨では利用できません。続けるにはプランを選んでください。",

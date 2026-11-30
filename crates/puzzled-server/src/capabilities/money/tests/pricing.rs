@@ -150,3 +150,170 @@ fn split_tax_keys_keep_one_offer_and_checkout_never_switches_currency() {
     value["spec"]["products"][1]["prices"][0]["unit_amounts"]["USD"] = json!("500");
     assert!(checkout_plan(&parsed(value), "individual_monthly", "usd").is_none());
 }
+
+#[tokio::test]
+async fn regional_catalog_projects_all_prices_and_routes_guest_checkout_to_the_quoted_key() {
+    use axum::body::to_bytes;
+    use serde_json::Value;
+
+    let (money, fake) = fake_money(200, json!({})).await;
+    let wire: Value = serde_json::from_str(include_str!(
+        "../../../../tests/fixtures/tryit-money-catalog.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        wire["spec"]["products"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|product| product["prices"].as_array().unwrap().len())
+            .sum::<usize>(),
+        10
+    );
+    fake.lock().unwrap().catalog = wire;
+
+    // Checkout needs a configured pool, but this fixture omits the optional
+    // processor session ID, so no alias is stored and it never opens a DB connection.
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .connect_lazy("postgresql://localhost/unused_fixture")
+        .unwrap();
+    fake.lock().unwrap().omit_processor_id = true;
+    let app = crate::router(crate::AppState::new(Some(pool)).with_money(Some(money)));
+    let request = |rpc: &str, body: Value| {
+        Request::post(format!("/puzzled.v1.BillingService/{rpc}"))
+            .header("content-type", "application/json")
+            .header("connect-protocol-version", "1")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let res = app
+        .clone()
+        .oneshot(request("ListPlans", json!({})))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let res: Value =
+        serde_json::from_slice(&to_bytes(res.into_body(), 65_536).await.unwrap()).unwrap();
+    assert_eq!(res["salesOpen"], true);
+    assert_eq!(res["familyMaxMembers"], 4);
+    let plans = res["plans"].as_array().unwrap();
+    assert_eq!(plans.len(), 5);
+    for (id, lookup_key, usd, cad, eur, gbp, hkd) in [
+        (
+            "individual_once",
+            "puzzled_starter_unlock",
+            300,
+            500,
+            300,
+            300,
+            2800,
+        ),
+        (
+            "individual_monthly",
+            "plus_individual_monthly",
+            500,
+            800,
+            500,
+            500,
+            3800,
+        ),
+        (
+            "individual_yearly",
+            "plus_individual_yearly",
+            5000,
+            8000,
+            5000,
+            5000,
+            38000,
+        ),
+        (
+            "family_monthly",
+            "plus_family_monthly",
+            900,
+            1200,
+            900,
+            900,
+            6800,
+        ),
+        (
+            "family_yearly",
+            "plus_family_yearly",
+            9000,
+            12000,
+            9000,
+            9000,
+            68000,
+        ),
+    ] {
+        let plan = plans.iter().find(|plan| plan["id"] == id).unwrap();
+        if id == "individual_once" {
+            assert_eq!(plan["accessDays"], 3);
+        }
+        let prices = plan["prices"].as_array().unwrap();
+        assert_eq!(
+            prices
+                .iter()
+                .map(|price| price["currency"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            [
+                "aud", "cad", "eur", "gbp", "hkd", "idr", "jpy", "krw", "myr", "nzd", "php", "sgd",
+                "thb", "twd", "usd", "vnd"
+            ]
+        );
+        for price in prices {
+            let tax = if price["currency"] == "usd" || price["currency"] == "cad" {
+                "exclusive"
+            } else {
+                "inclusive"
+            };
+            assert_eq!(price["taxBehavior"], tax, "{id} {price}");
+        }
+        let item = |currency, amount| {
+            let price = prices
+                .iter()
+                .find(|price| price["currency"] == currency)
+                .unwrap();
+            assert_eq!(price["unitAmountMinor"], amount, "{id} {currency}");
+        };
+        for (currency, minor) in [
+            ("usd", usd),
+            ("cad", cad),
+            ("eur", eur),
+            ("gbp", gbp),
+            ("hkd", hkd),
+        ] {
+            item(currency, minor.to_string());
+            let expected = if matches!(currency, "usd" | "cad") {
+                format!("{lookup_key}_exclusive")
+            } else {
+                lookup_key.to_string()
+            };
+            let res = app
+                .clone()
+                .oneshot(request(
+                    "CreateCheckout",
+                    json!({
+                        "planId": id, "locale": "en-US", "currency": currency,
+                        "immediateSupplyConsent": id == "individual_once",
+                    }),
+                ))
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "{id} {currency}");
+            let body = fake.lock().unwrap().sessions.pop().unwrap();
+            assert_eq!(body["line_items"][0]["price"], expected);
+            assert_eq!(body["currency_code"], currency.to_ascii_uppercase());
+        }
+    }
+    let res = app
+        .oneshot(request(
+            "CreateCheckout",
+            json!({
+                "planId": "individual_yearly", "locale": "en-US", "currency": "xyz",
+            }),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(fake.lock().unwrap().sessions.is_empty());
+}

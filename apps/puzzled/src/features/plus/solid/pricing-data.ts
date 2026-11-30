@@ -4,6 +4,7 @@ import { resolvePricingCheckoutTrigger } from '@/features/plus-offer/lib/plus-of
 import { PRACTICE_GAMES } from '@/features/practice/lib/practice'
 import { getAllGameMetadata } from '@/games/registry'
 import { readBillingPlans, requestBilling } from '@/lib/api/request-billing'
+import { normalizeCurrency } from '@/lib/billing/currency'
 import { showsCurrentPlan } from '@/lib/billing/plus'
 import { getTodaysFreeGame } from '@/lib/free-rotation'
 import { gamePath, slugToCamelCase } from '@/lib/game-slug'
@@ -40,10 +41,12 @@ export async function readPricingPage(
 		pricingPlans,
 		user.then((viewer) => withPresentationDeadline(billing.access(Boolean(viewer)), null)),
 	])
+	const quoteCurrency = normalizeCurrency(search.get('quoteCurrency'))
 	const { currencies, currency, cards, planState } = selectPricingPlans(
 		plans,
 		request.headers,
 		locale,
+		quoteCurrency,
 	)
 	const trigger = (fallback: string) =>
 		resolvePricingCheckoutTrigger({
@@ -86,9 +89,9 @@ export async function readPricingPage(
 		signedIn: Boolean(viewer),
 		checkout: search.get('checkout'),
 		plan: search.get('plan') ?? undefined,
-		currencySwitch: search.has('quoteCurrency')
+		currencySwitch: quoteCurrency
 			? {
-					currency: search.get('quoteCurrency'),
+					currency: quoteCurrency,
 					plus: search.get('plusPlan'),
 					family: search.get('familyPlan'),
 				}

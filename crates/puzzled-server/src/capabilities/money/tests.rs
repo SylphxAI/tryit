@@ -28,6 +28,7 @@ struct FakeMoney {
     checks: Vec<Value>,
     sessions: Vec<Value>,
     reject_checkout: bool,
+    omit_processor_id: bool,
     catalog: Value,
 }
 
@@ -48,12 +49,11 @@ async fn session(State(fake): State<Fake>, Json(body): Json<Value>) -> (StatusCo
     if fake.reject_checkout {
         return (StatusCode::SERVICE_UNAVAILABLE, Json(json!({})));
     }
-    (
-        StatusCode::OK,
-        Json(
-            json!({"name": "orgs/o/projects/p/envs/e/checkout_sessions/chk_1", "url": "https://checkout.example/pay/cs_1", "processor_session_id": "cs_1", "state": "open"}),
-        ),
-    )
+    let mut result = json!({"name": "orgs/o/projects/p/envs/e/checkout_sessions/chk_1", "url": "https://checkout.example/pay/cs_1", "state": "open"});
+    if !fake.omit_processor_id {
+        result["processor_session_id"] = json!("cs_1");
+    }
+    (StatusCode::OK, Json(result))
 }
 
 async fn subscriptions(State(fake): State<Fake>) -> (StatusCode, Json<Value>) {
