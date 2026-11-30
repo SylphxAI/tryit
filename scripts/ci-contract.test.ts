@@ -25,7 +25,7 @@ type Workflow = { on?: Record<string, unknown> | string[] | string; jobs: Record
 const workflow = (name: string) => Bun.YAML.parse(read(`.github/workflows/${name}.yml`)) as Workflow
 const reusable = new Set([
 	'SylphxAI/.github/.github/workflows/red-main.yml@25ee18a1893955a28481d1c0035464c610775a26',
-	'SylphxAI/.github/.github/workflows/rust-check.yml@13890e5cc13e308f376748fd23f626b637a47771',
+	'SylphxAI/.github/.github/workflows/rust-check.yml@9c708c83b4c77914e69b0326780d3870ebd193f8',
 	'./.github/workflows/verify.yml',
 ])
 const browserJobs = new Set(['a11y', 'lighthouse', 'vitals', 'craft', 'capture'])

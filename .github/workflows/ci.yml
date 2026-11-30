@@ -23,7 +23,7 @@ concurrency:
   group: ${{ github.event_name == 'pull_request' && format('{0}-pr-{1}', github.workflow, github.event.pull_request.number) || format('{0}-run-{1}', github.workflow, github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Least privilege: every job only reads the repository.
+# Default to read-only; only jobs that exchange OIDC identities opt in below.
 permissions:
   contents: read
   actions: read
@@ -215,6 +215,12 @@ jobs:
           SKIP_ENV_VALIDATION: 'true'
 
   rust-api:
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+      id-token: write
     name: Rust API
     needs: fast-gate
     if: fromJSON(needs.fast-gate.outputs.run).rust && (github.event_name != 'pull_request' || github.event.pull_request.draft)
@@ -241,10 +247,7 @@ jobs:
       - name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
-      - uses: SylphxAI/.github/.github/actions/rust-sccache@af0cb3e5ed20701ab32265b990174cf3c9de91f5 # SylphxAI/.github main (optimistic-merge template)
-        with:
-          s3-access-key: ${{ secrets.SYLPHX_CI_CACHE_ACCESS_KEY }}
-          s3-secret-key: ${{ secrets.SYLPHX_CI_CACHE_SECRET_KEY }}
+      - uses: SylphxAI/.github/.github/actions/rust-sccache@9c708c83b4c77914e69b0326780d3870ebd193f8 # SylphxAI/.github #607
 
       # One workspace of two crates; the server depends on core, so both run.
       # Database-backed tests skip here (no PUZZLED_TEST_DATABASE_URL); the
@@ -265,6 +268,12 @@ jobs:
   # ==========================================
 
   migrations:
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+      id-token: write
     name: Migration Integrity
     needs: fast-gate
     if: fromJSON(needs.fast-gate.outputs.run).migrations
@@ -366,10 +375,7 @@ jobs:
       - name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
-      - uses: SylphxAI/.github/.github/actions/rust-sccache@af0cb3e5ed20701ab32265b990174cf3c9de91f5 # SylphxAI/.github main (optimistic-merge template)
-        with:
-          s3-access-key: ${{ secrets.SYLPHX_CI_CACHE_ACCESS_KEY }}
-          s3-secret-key: ${{ secrets.SYLPHX_CI_CACHE_SECRET_KEY }}
+      - uses: SylphxAI/.github/.github/actions/rust-sccache@9c708c83b4c77914e69b0326780d3870ebd193f8 # SylphxAI/.github #607
 
       # The tests that apply apps/puzzled/atlas/migrations to a throwaway
       # database (billing flow and cutover, Money access, result shares, account
