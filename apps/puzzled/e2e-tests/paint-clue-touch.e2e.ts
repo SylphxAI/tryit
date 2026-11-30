@@ -77,13 +77,9 @@ async function fixture(page: Page, baseURL: string | undefined, long: boolean) {
 	return calls
 }
 
-async function open(page: Page, locale: string, touch: boolean) {
+async function open(page: Page, locale: string) {
 	await page.goto(path(locale))
 	await expect(consent(page)).toBeVisible()
-	await expect(board(page)).toHaveCount(0)
-	const start = page.locator('[data-game-stage="start"] button')
-	if (touch) await start.tap()
-	else await start.click()
 	await expect(board(page)).toBeVisible()
 	await page.evaluate(() => document.fonts.ready)
 }
@@ -187,7 +183,7 @@ for (const [locale, long, touch] of [
 			baseURL,
 		}, info) => {
 			const calls = await fixture(page, baseURL, long)
-			await open(page, locale, touch)
+			await open(page, locale)
 			const rows = await geometry(page)
 			await info.attach('row and cell geometry', {
 				body: JSON.stringify(rows),
@@ -273,7 +269,7 @@ test.describe('touch stroke at the clue boundary', () => {
 		baseURL,
 	}) => {
 		const calls = await fixture(page, baseURL, false)
-		await open(page, 'en-US', true)
+		await open(page, 'en-US')
 		const first = await bounds(cell(page, 2, 0))
 		const last = await bounds(cell(page, 2, 2))
 		const y = first.y + first.height / 2

@@ -33,6 +33,7 @@ import {
 	validateGetPuzzleInput,
 	validateSubmitGuessInput,
 } from './puzzle-domain'
+import { readTodayProgress } from './today-progress'
 import { ensureGuestSession, getConnectTransport } from './transport'
 
 export type PuzzleServiceClient = Client<typeof PuzzleService>
@@ -95,7 +96,10 @@ export async function getDaily(
 }
 
 export async function getTodayProgress(gameSlugs: readonly string[]) {
-	return createPuzzleServiceClient().getTodayProgress({ gameSlugs: [...gameSlugs] })
+	const client = createPuzzleServiceClient()
+	return readTodayProgress((timeoutMs) =>
+		client.getTodayProgress({ gameSlugs: [...gameSlugs] }, { timeoutMs }),
+	)
 }
 
 export async function submitGuess(

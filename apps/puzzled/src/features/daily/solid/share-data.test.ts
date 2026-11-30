@@ -38,10 +38,9 @@ async function landing(locale: 'en-US' | 'zh-HK', search = '?utm_source=share') 
 }
 
 describe('share landing play CTA', () => {
-	test("today's share of a known game links to the started board with a start intent", async () => {
+	test("today's share of a known game links to the started board", async () => {
 		shared = { gameSlug: 'nonogram', puzzleDate: today, status: 'won', difficulty: 'hard' }
 		const page = await landing('en-US')
-		expect(page.startSlug).toBe('nonogram')
 		expect(page.playHref).toBe(
 			`/games/nonogram?ref=${ID}&utm_source=share&difficulty=hard&start=1#play`,
 		)
@@ -51,7 +50,6 @@ describe('share landing play CTA', () => {
 	test('a game without levels starts without one; locale and attribution are kept', async () => {
 		shared = { gameSlug: 'tango', puzzleDate: today, status: 'lost' }
 		const page = await landing('zh-HK', '?utm_source=newsletter')
-		expect(page.startSlug).toBe('duo')
 		expect(page.playHref).toBe(`/zh-HK/games/duo?ref=${ID}&utm_source=newsletter&start=1#play`)
 	})
 
@@ -60,7 +58,7 @@ describe('share landing play CTA', () => {
 		expect((await landing('en-US')).playHref).toContain('&difficulty=medium&start=1#play')
 	})
 
-	test('stale, unsupported or unreadable shares keep the plain link and record no intent', async () => {
+	test('stale, unsupported or unreadable shares keep the plain link', async () => {
 		for (const value of [
 			{ gameSlug: 'nonogram', puzzleDate: '2026-11-01', status: 'won' },
 			{ gameSlug: 'not-a-game', puzzleDate: today, status: 'won' },
@@ -68,7 +66,6 @@ describe('share landing play CTA', () => {
 		]) {
 			shared = value
 			const page = await landing('en-US')
-			expect(page.startSlug).toBeNull()
 			expect(page.playHref).not.toContain('start=')
 			expect(page.playHref).not.toContain('#play')
 		}
@@ -87,7 +84,6 @@ test('16:00 UTC changes the invite to today without relabelling the original res
 	const result = await readShareLanding('zh-HK', ID, '?utm_source=friend', request, after)
 	if (result.kind !== 'page') throw new Error('expected page')
 	const { page } = result
-	expect(page.startSlug).toBeNull()
 	expect(page.memory).toBeNull()
 	expect(page.useTodayLabel).toBe(true)
 	expect(page.card?.gameSlug).toBe('nonogram')

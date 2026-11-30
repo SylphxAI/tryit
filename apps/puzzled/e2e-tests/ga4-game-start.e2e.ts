@@ -22,7 +22,7 @@ const expectCommand = (page: Page, command: string, name: string) =>
 	expect.poll(() => commands(page)).toContainEqual([command, name, expect.anything()])
 
 async function enterExplicitPlay(page: Page) {
-	await page.locator('[data-start-intent="sudoku"]:visible').click()
+	await page.locator('.game-hero a[href*="start=1"]:visible').click()
 	await expect(page).toHaveURL(/start=1/)
 	await expect(page.locator('[data-play-canvas] .play-board')).toBeVisible()
 }
@@ -188,18 +188,12 @@ test('preview, pending and failed play do not count', async ({ page }) => {
 		await promise
 		await route.fulfill({ status: 503, json: { code: 'unavailable', message: 'fixture failure' } })
 	})
-	await page.goto(explicit)
-	const play = page
-		.locator('[data-game-stage="start"]')
-		.getByRole('button', { name: 'Play', exact: true })
-	await expect(play).toBeVisible()
-	await expectCommand(page, 'config', id)
-	expect(await starts(page)).toEqual([])
+	const requested = page.waitForRequest(rpc('StartDaily'))
 	try {
-		const requested = page.waitForRequest(rpc('StartDaily'))
-		await play.click()
+		await page.goto(explicit)
 		await requested
-		await expect(play).toBeDisabled()
+		await expectCommand(page, 'config', id)
+		await expect(page.locator('#play').getByRole('status')).toContainText(/loading/i)
 		expect(await starts(page)).toEqual([])
 	} finally {
 		resolve()

@@ -49,7 +49,6 @@ test.describe('Solid shared results', () => {
 			'href',
 			`/games/sudoku?ref=${fixtureShareId}&utm_source=friend&difficulty=medium&start=1#play`,
 		)
-		await expect(play).toHaveAttribute('data-start-intent', 'sudoku')
 		await expect
 			.poll(() =>
 				page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), CHALLENGE_KEY),
@@ -67,10 +66,9 @@ test.describe('Solid shared results', () => {
 		await expect(page.getByRole('region', { name: 'Their result' })).toHaveCount(0)
 		const play = page.getByRole('link', { name: "Play today's Sudoku" })
 		await expect(play).toHaveAttribute('href', '/games/sudoku?ref=unknown&utm_source=share')
-		await expect(play).not.toHaveAttribute('data-start-intent', /.*/)
 	})
 
-	test("one tap on today's share starts that board once; landing, hover and pasted links never do", async ({
+	test("one tap on today's share starts that board once; landing and hover never do", async ({
 		page,
 		context,
 	}) => {
@@ -97,26 +95,12 @@ test.describe('Solid shared results', () => {
 			route.fulfill({ json: { issued: false } }),
 		)
 		const started = `/zh-HK/games/sudoku?ref=${fixtureShareId}&utm_source=share&difficulty=medium&start=1#play`
-		// A pasted copy of the started link carries no press: it shows the start card and waits.
-		await page.goto(started)
-		await expect(page.locator('html')).toHaveAttribute('lang', 'zh-HK')
-		await page.waitForLoadState('networkidle')
-		expect(starts).toHaveLength(0)
-		await page.goto(`/zh-HK/r/${fixtureShareId}?utm_source=share`)
-		const play = page.locator('a[data-start-intent="sudoku"]')
+		await page.goto('/zh-HK/r/' + fixtureShareId + '?utm_source=share')
+		const play = page.locator('a[href="' + started + '"]')
 		await expect(play).toHaveAttribute('href', started)
 		await play.hover()
 		await page.waitForLoadState('networkidle')
 		expect(starts).toHaveLength(0)
-		// A modified click opens a new tab that records no press and starts nothing.
-		const [tab] = await Promise.all([
-			context.waitForEvent('page'),
-			play.click({ modifiers: ['ControlOrMeta'] }),
-		])
-		await tab.waitForLoadState('networkidle')
-		expect(new URL(tab.url()).pathname).toBe('/zh-HK/games/sudoku')
-		expect(starts).toHaveLength(0)
-		await tab.close()
 		await play.click()
 		await expect(page).toHaveURL((url) => `${url.pathname}${url.search}${url.hash}` === started)
 		await expect.poll(() => starts.length).toBe(1)

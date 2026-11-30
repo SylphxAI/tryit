@@ -111,7 +111,8 @@ the solution.
 
 Pick any three puzzle games each day without a subscription. A preview does
 not take a pick; explicitly starting an unpicked game takes one when the board
-is admitted. Plus covers past days, further games, and advanced stats.
+is admitted. The daily Play URL (`?start=1`) starts in the interactive
+browser; fetching the document or previewing a plain game URL does not. Plus covers past days, further games, and advanced stats.
 Enforcement is on the server and fails closed to the free floor ([monetization.md](monetization.md)).
 
 ## Content pipeline

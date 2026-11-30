@@ -45,7 +45,6 @@ async function start(page: Page, baseURL?: string, locale = 'en-US') {
 	await page.goto(`/${locale}/games/sudoku?difficulty=easy&start=1#play`)
 	const decline = page.getByRole('button', { name: /^(Decline|拒絕)$/ })
 	if (await decline.isVisible()) await decline.click()
-	await page.locator('[data-game-stage="start"]').getByRole('button').click()
 	const board = page.locator('[role="group"]').filter({ has: page.locator('button[data-given]') })
 	await expect(board).toBeVisible()
 	await expect(board.locator('button')).toHaveCount(81)
@@ -82,7 +81,9 @@ test.describe('browser Signal regional consent', () => {
 				},
 			})
 		})
+		const consentReady = Promise.withResolvers<void>()
 		await page.route('**/api/consent-context', async (route) => {
+			await consentReady.promise
 			const response = await route.fetch()
 			await route.fulfill({
 				response,
@@ -95,10 +96,17 @@ test.describe('browser Signal regional consent', () => {
 		})
 		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'US' })
 		await routeSudoku(page)
-		await page.goto('/en-US/games/sudoku?difficulty=easy&start=1&ref=fixture#play')
+		try {
+			await page.goto('/en-US/games/sudoku?difficulty=easy&start=1&ref=fixture#play')
+			await expect(page.locator('[data-game-stage="board"]')).toBeVisible()
+			expect(eventNames).toEqual([])
+		} finally {
+			consentReady.resolve()
+		}
 		await expect.poll(() => eventNames).toContain('landing_view')
-		await page.locator('[data-game-stage="start"]').getByRole('button').click()
-		await expect.poll(() => eventNames).toContain('core_action')
+		await expect
+			.poll(() => eventNames.filter((name) => name === 'core_action'))
+			.toEqual(['core_action'])
 		const signupCookie = async () =>
 			(await page.context().cookies()).find(({ name }) => name === 'puzzled_signup_attr')?.value
 		expect(await signupCookie()).toBeUndefined()
@@ -671,10 +679,6 @@ for (const viewport of [
 				await page.goto(`/en-US/games/${slug}?${difficulty}start=1#play`)
 				const decline = page.getByRole('button', { name: 'Decline', exact: true })
 				await decline.click()
-				await page
-					.locator('[data-game-stage="start"]')
-					.getByRole('button', { name: 'Play' })
-					.click()
 				const stage = page.locator('[data-game-stage="board"]')
 				const board = stage.locator(fixture.board)
 				await expect(board).toBeVisible()

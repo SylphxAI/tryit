@@ -201,12 +201,19 @@ export function ResultActions(props: {
 				</ResultDetails>
 			</div>
 			{status('rail')}
+			<Show when={model().mode === 'daily' && model().status === 'lost'}>
+				<p class="text-sm text-muted-foreground">{t('daily.comeBackTomorrow')}</p>
+			</Show>
 			<Show when={prompt() === 'save-streak'}>
 				<div class="result-guest-capture" data-result-guest-capture>
 					<div class="result-guest-body">
 						<p class="result-guest-copy">
-							{t('onboarding.keepStreak', { days: retention().days })}{' '}
-							<span class="result-guest-note">{t('onboarding.saveStreakNote')}</span>
+							{model().status === 'won'
+								? t('onboarding.keepStreak', { days: retention().days })
+								: t('onboarding.signupPromptDesc')}{' '}
+							<Show when={model().status === 'won'}>
+								<span class="result-guest-note">{t('onboarding.saveStreakNote')}</span>
+							</Show>
 						</p>
 						<a
 							class="result-guest-link"

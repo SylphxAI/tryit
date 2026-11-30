@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, type Page } from '@playwright/test'
-import { START_INTENT_TTL_MS } from '../src/features/daily/lib/start-intent'
 import { gamePath } from '../src/lib/game-slug'
 import { productDayKey } from '../src/lib/product-day'
-import { CAGE_SUDOKU_CUE_SEEN_KEY, START_INTENT_KEY } from '../src/lib/storage-keys'
+import { CAGE_SUDOKU_CUE_SEEN_KEY } from '../src/lib/storage-keys'
 import { googleTagTest as test } from './google-tag-support'
 
 const wordGames = [
@@ -706,7 +705,7 @@ for (const [width, height] of [
 				await expect(page.locator(stage)).toBeVisible()
 				const hero = page.locator('.game-hero')
 				const notice = hero.locator('[data-english-word-puzzle]')
-				const play = hero.locator('a[data-start-intent="word-guess"]')
+				const play = hero.locator('a[href$="?start=1#play"]')
 				const consent = page.locator('[data-consent-banner]')
 				await expect(notice).toHaveText(label)
 				await expect(page.locator('[data-english-word-puzzle]')).toHaveCount(1)
@@ -741,7 +740,7 @@ test('direct landing has no language notice for English Five or localized Quad',
 }) => {
 	for (const path of ['/games/word-guess', '/zh-HK/games/quad-words']) {
 		await page.goto(path)
-		await expect(page.locator('.game-hero [data-start-intent]')).toBeVisible()
+		await expect(page.locator('.game-hero a[href$="?start=1#play"]')).toBeVisible()
 		await expect(page.locator('.game-hero [data-english-word-puzzle]')).toHaveCount(0)
 	}
 	// The landing-only negative must not remove Quad's existing in-play notice.
@@ -799,12 +798,6 @@ for (const admitted of [true, false]) {
 			expect(starts).toEqual([
 				expect.objectContaining({ gameSlug: slug, puzzleDate: data.puzzleDate }),
 			])
-			if (admitted) {
-				// The next passive visit to the same URL must not spend another pick.
-				await page.reload()
-				await expect(page.locator('[data-game-stage="start"] button')).toBeEnabled()
-				expect(starts).toHaveLength(1)
-			}
 		},
 	)
 }
@@ -831,7 +824,7 @@ for (const recover of [true, false]) {
 			const starts: unknown[] = []
 			await page.route('**/v1/guest/session', (route) => {
 				bootstraps++
-				if (bootstraps === 1 || !recover) return route.abort('failed')
+				if (bootstraps === 1 || (!recover && bootstraps === 2)) return route.abort('failed')
 				return route.fulfill({
 					json: { issued: true },
 					headers: { 'Set-Cookie': '__Host-puzzled_guest=retry-fixture; HttpOnly; Secure; Path=/' },
@@ -861,12 +854,8 @@ for (const recover of [true, false]) {
 				}
 				return route.fulfill({ json: { daily } })
 			})
-			await page.goto(`${gamePath(slug)}?start=1#play`)
-			const play = page.locator('[data-game-stage="start"]').getByRole('button', { name: 'Play' })
-			await expect(play).toBeEnabled()
 			expect(await context.cookies()).toEqual([])
-			expect(bootstraps).toBe(0)
-			await play.click()
+			await page.goto(`${gamePath(slug)}?start=1#play`)
 			const unavailable = page.getByRole('heading', { name: 'Puzzle not available' })
 			const board = page.locator(`${stage} .play-board`)
 			if (recover) {
@@ -880,9 +869,10 @@ for (const recover of [true, false]) {
 				await expect(board).toHaveCount(0)
 				expect(starts).toEqual([])
 				await page.getByRole('button', { name: 'Try again' }).click()
-				await expect(play).toBeEnabled()
+				await expect(board).toBeVisible()
+				expect(starts).toHaveLength(1)
 			}
-			expect(bootstraps).toBe(2)
+			expect(bootstraps).toBe(recover ? 2 : 3)
 		},
 	)
 }
@@ -893,9 +883,7 @@ test.describe('Home Play at 390px', () => {
 	const card = '[data-game-stage="start"] button'
 	const cookie = '__Host-puzzled_guest=cold-home-fixture'
 	const cookieHeader = `${cookie}; HttpOnly; Secure; Path=/`
-	const intent = (page: Page) =>
-		page.evaluate((key) => sessionStorage.getItem(key), START_INTENT_KEY)
-	async function fixture(page: Page, resume = false) {
+	async function fixture(page: Page) {
 		const puzzleDate = productDayKey()
 		const starts: unknown[] = []
 		const guest = Promise.withResolvers<void>()
@@ -909,7 +897,7 @@ test.describe('Home Play at 390px', () => {
 			if (route.request().url().endsWith('/GetDaily')) {
 				const startable = { ...input, puzzleDate, canPlay: true, requiresStart: true }
 				return route.fulfill({
-					json: resume ? playable(input.gameSlug, input.difficulty) : startable,
+					json: starts.length ? playable(input.gameSlug, input.difficulty) : startable,
 				})
 			}
 			starts.push(input)
@@ -940,7 +928,7 @@ test.describe('Home Play at 390px', () => {
 				try {
 					await play.tap()
 					await expect(page).toHaveURL(dest.href)
-					await expect(page.locator(card)).toBeDisabled()
+					await expect(page.locator(card)).toHaveCount(0)
 					await cookieRequest
 					expect(daily.starts).toEqual([])
 				} finally {
@@ -950,109 +938,13 @@ test.describe('Home Play at 390px', () => {
 				const difficulty = dest.searchParams.get('difficulty') ?? undefined
 				expect(daily.starts).toEqual([{ gameSlug: slug, difficulty, puzzleDate: daily.puzzleDate }])
 				await page.reload()
-				await expect(page.locator(card)).toBeEnabled()
+				await expect(page.locator(stage)).toBeVisible()
 				expect(daily.starts).toHaveLength(1)
 			})
 		}
 	}
-	for (const mode of ['Ctrl', 'middle', '_blank'] as const) {
-		test(`${mode} carries no Play intent`, async ({ page, context }) => {
-			const { starts, release } = await fixture(page)
-			release()
-			const play = await cold(page)
-			const from = page.url()
-			const href = new URL((await play.getAttribute('href'))!, from).href
-			expect(href).toMatch(/[?&]start=1#play$/)
-			if (mode === '_blank') await play.evaluate((a) => a.setAttribute('target', '_blank'))
-			const tabs: string[] = []
-			context.on('page', (tab) => tabs.push(tab.url()))
-			// The capture listens on document, so window hears the same press after it. Cancel
-			// the new tab there: creating and loading it is the browser's job, not the app's.
-			const seen = await page.evaluateHandle(() => {
-				const events: unknown[] = []
-				for (const type of ['click', 'auxclick']) {
-					addEventListener(type, (e) => {
-						const { isTrusted, defaultPrevented, button, ctrlKey } = e as MouseEvent
-						const target = (e.target as Element).closest('a')?.target
-						events.push({ type, isTrusted, defaultPrevented, button, ctrlKey, target })
-						e.preventDefault()
-					})
-				}
-				return events
-			})
-			await play.click({
-				button: mode === 'middle' ? 'middle' : 'left',
-				modifiers: mode === 'Ctrl' ? ['Control'] : [],
-			})
-			// One trusted, uncancelled press reached the capture; only its button, key or target differ.
-			expect(await seen.jsonValue()).toEqual([
-				{
-					type: mode === 'middle' ? 'auxclick' : 'click',
-					isTrusted: true,
-					defaultPrevented: false,
-					button: mode === 'middle' ? 1 : 0,
-					ctrlKey: mode === 'Ctrl',
-					target: mode === '_blank' ? '_blank' : '',
-				},
-			])
-			expect(page.url()).toBe(from)
-			expect(await intent(page)).toBeNull()
-			// The destination as the new tab would load it: referred by Home, with no recorded press.
-			await page.goto(href, { referer: from })
-			await expect(page.locator(card)).toBeEnabled()
-			expect(starts).toEqual([])
-			expect(tabs).toEqual([])
-		})
-	}
-	for (const mode of ['expired', 'storage blocked', 'reload/paste/share', 'resume']) {
-		test(`cold Home: ${mode} never claims a pick`, async ({ page, context }) => {
-			const { starts, release } = await fixture(page, mode === 'resume')
-			release()
-			if (mode === 'storage blocked') {
-				await page.addInitScript(() => {
-					const blocked = () => {
-						throw new DOMException('Blocked', 'SecurityError')
-					}
-					Object.defineProperty(window, 'sessionStorage', { get: blocked })
-				})
-			}
-			await cold(page)
-			const sudoku = page.locator('[data-home-game="sudoku"], [data-home-featured="sudoku"]')
-			const href = new URL((await sudoku.getAttribute('href'))!, page.url()).href
-			if (mode === 'expired') {
-				const at = Date.now() - START_INTENT_TTL_MS - 1
-				const record = { slug: 'sudoku', href, from: page.url(), at }
-				await page.evaluate(
-					({ key, record }) => sessionStorage.setItem(key, JSON.stringify(record)),
-					{ key: START_INTENT_KEY, record },
-				)
-				await page.goto(href, { referer: record.from })
-			} else if (mode === 'reload/paste/share') {
-				await page.route(assets, (route) => route.abort())
-				await sudoku.tap()
-				await expect(page).toHaveURL(href)
-				const raw = await intent(page)
-				expect(raw).not.toBeNull()
-				await page.unroute(assets)
-				await page.reload()
-				await expect(page.locator(card)).toBeEnabled()
-				await page.goto('/games')
-				const setIntent = ({ key, value }: { key: string; value: string }) =>
-					sessionStorage.setItem(key, value)
-				await page.evaluate(setIntent, { key: START_INTENT_KEY, value: raw! })
-				await page.goto(href)
-				const shared = await context.newPage()
-				await shared.goto(href.replace('#', '&utm_source=share#'))
-				await expect(shared.locator(card)).toBeEnabled()
-			} else await sudoku.tap()
-			await expect(page).toHaveURL(/\/games\/sudoku\?difficulty=medium&start=1#play$/)
-			if (mode === 'resume') await expect(page.locator(stage)).toBeVisible()
-			else await expect(page.locator(card)).toBeEnabled()
-			if (mode !== 'storage blocked') expect(await intent(page)).toBeNull()
-			expect(starts).toEqual([])
-		})
-	}
 })
+
 function holdResponse(page: Page, url: string | RegExp, json?: unknown) {
 	const release = Promise.withResolvers<void>()
 	const requested = Promise.withResolvers<void>()
@@ -1123,15 +1015,9 @@ for (const [width, height] of [
 				const initial = await geometry()
 				snapshot.release()
 				if (start) {
-					const playButton = play.getByRole('button', { name: 'Play', exact: true })
-					await expect(playButton).toBeEnabled()
-					expect(await geometry(), 'entry gate').toEqual(initial)
-					await playButton.click()
 					await start.requested
-					await expect(playButton).toBeDisabled()
+					await expect(loading).toBeVisible()
 					expect(await geometry(), 'pending start').toEqual(initial)
-					// Release the board after the recent-input exclusion window, so
-					// its mount cannot be hidden by the click in Chromium's CLS data.
 					const deadline = await page.evaluate(() => performance.now() + 500)
 					await page.waitForFunction((end) => performance.now() > end, deadline)
 					start.release()
@@ -1468,5 +1354,124 @@ for (const { width, height, difficulty } of [
 			await expect(choices).toHaveCount(0)
 			expect(starts).toEqual([{ gameSlug: slug, difficulty, puzzleDate }])
 		})
+	})
+}
+
+for (const width of [1440, 390]) {
+	test.describe('Cold Five at ' + width + 'px', () => {
+		test.use({
+			viewport: { width, height: width === 390 ? 844 : 900 },
+			isMobile: width === 390,
+			hasTouch: width === 390,
+		})
+		for (const source of ['link', 'home'] as const) {
+			test(
+				'opens Five from ' + source + ' with one guest cookie and one start',
+				async ({ page, context }) => {
+					const slug = 'word-guess'
+					const daily = playable(slug)
+					const cookie = '__Host-puzzled_guest=five-deeplink-fixture'
+					let starts = 0
+					let bootstraps = 0
+					let progressReads = 0
+					let failProgress = 0
+					await page.route('**/v1/guest/session', (route) => {
+						bootstraps++
+						return route.fulfill({
+							json: { issued: true },
+							headers: { 'Set-Cookie': cookie + '; HttpOnly; Secure; Path=/' },
+						})
+					})
+					await page.route('**/GetDaily', async (route) => {
+						if (starts) expect(await route.request().headerValue('cookie')).toContain(cookie)
+						return route.fulfill({
+							json: starts
+								? daily
+								: {
+										gameSlug: slug,
+										puzzleDate: daily.puzzleDate,
+										canPlay: true,
+										requiresStart: true,
+									},
+						})
+					})
+					await page.route('**/StartDaily', async (route) => {
+						expect(await route.request().headerValue('cookie')).toContain(cookie)
+						expect(route.request().postDataJSON()).toEqual({
+							gameSlug: slug,
+							puzzleDate: daily.puzzleDate,
+						})
+						starts++
+						return route.fulfill({ json: { daily } })
+					})
+					await page.route('**/GetTodayProgress', async (route) => {
+						expect(await route.request().headerValue('cookie')).toContain(cookie)
+						progressReads++
+						if (failProgress > 0) {
+							failProgress--
+							return route.fulfill({
+								status: 503,
+								json: { code: 'unavailable', message: 'fixture' },
+							})
+						}
+						return route.fulfill({
+							json: { dayKey: daily.puzzleDate, freePicks: { gameSlugs: [slug] } },
+						})
+					})
+					expect(await context.cookies()).toEqual([])
+					if (source === 'home') {
+						await page.goto('/')
+						const cta = page.getByRole('link', { name: /^Play today.s Five/ }).first()
+						await expect(cta).toBeVisible()
+						await cta.click()
+					} else await page.goto('/games/word-guess?start=1#play')
+					const board = page.getByRole('table', { name: 'Five', exact: true })
+					const picks = page.locator('[data-pick-count="1"]')
+					const warning = page.getByText(/^We could not load your saved progress/)
+					await expect(board).toBeVisible()
+					await expect(picks).toHaveText('1 of 3 free picks used today')
+					await expect(page.locator('[data-game-stage="start"]')).toHaveCount(0)
+					expect({ bootstraps, starts, progressReads }).toEqual({
+						bootstraps: 1,
+						starts: 1,
+						progressReads: 1,
+					})
+					if (source === 'home') return
+
+					await page.getByRole('button', { name: 'C', exact: true }).click()
+					await expect(board.getByRole('row').first()).toContainText('C')
+					await expect
+						.poll(() =>
+							page.evaluate(() =>
+								Object.keys(sessionStorage).some((key) => key.startsWith('puzzled:play-draft:v2:')),
+							),
+						)
+						.toBe(true)
+					failProgress = 1
+					await page.reload()
+					await expect(board.getByRole('row').first()).toContainText('C')
+					await expect(picks).toBeVisible()
+					await expect(warning).toHaveCount(0)
+					expect(progressReads).toBe(3)
+
+					failProgress = 2
+					await page.reload()
+					await expect(warning).toHaveCount(1)
+					await expect(picks).toHaveCount(0)
+					await expect(board.getByRole('row').first()).toContainText('C')
+					expect(progressReads).toBe(5)
+					const retry = page.getByRole('button', { name: 'Retry progress', exact: true })
+					await expect(retry).toHaveAccessibleDescription(/^We could not load your saved progress/)
+					await retry.click()
+					await expect(picks).toBeVisible()
+					await expect(warning).toHaveCount(0)
+					expect({ bootstraps, starts, progressReads }).toEqual({
+						bootstraps: 1,
+						starts: 1,
+						progressReads: 6,
+					})
+				},
+			)
+		}
 	})
 }

@@ -9,8 +9,8 @@ export type WordGroupsTile = 'group0' | 'group1' | 'group2' | 'group3'
 
 /** Five's share squares use the same colours on screen and in the PNG. */
 export const FIVE_RESULT_TILE_COLORS: Readonly<Record<'hit' | 'near' | 'miss', string>> = {
-	hit: '#8b55c5',
-	near: '#ed9a42',
+	hit: '#4a9a5c',
+	near: '#d4a21f',
 	miss: '#403d4c',
 }
 

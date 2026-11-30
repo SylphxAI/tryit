@@ -128,8 +128,10 @@ for (const mobile of [true, false]) {
 			const dismiss = offer.getByRole('button', { name: 'Dismiss', exact: true })
 			await expect(offer).toBeVisible()
 			await expect(offer.getByRole('paragraph')).toHaveText(
-				'Create a free account to keep your streak of 1 day and today’s result. Takes about 20 seconds.',
+				'Create a free account to save your progress',
 			)
+			await expect(card.getByText('A new puzzle unlocks with the next daily set')).toBeVisible()
+			await expect(card.getByText(/keep your streak/i)).toHaveCount(0)
 			await expect(card.locator('[data-install-nudge], [data-result-milestone]')).toHaveCount(0)
 			const actions = card.getByRole('button').or(card.getByRole('link'))
 			for (const action of [
@@ -298,7 +300,9 @@ for (const scenario of ['recover', 'fail-closed', 'signed-in', 'exit'] as const)
 			allowRetry.resolve()
 			if (scenario === 'recover') {
 				await expect(save).toHaveCount(1)
-				await expect(save.getByRole('paragraph')).toContainText('keep your streak of 1 day')
+				await expect(save.getByRole('paragraph')).toContainText(
+					'Create a free account to save your progress',
+				)
 			} else if (scenario === 'fail-closed') {
 				await expect.poll(() => requests[1]).toBe(503)
 				await expect(save).toHaveCount(0)

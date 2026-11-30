@@ -1,6 +1,6 @@
 /** @jsxImportSource solid-js */
 import { ArrowLeft, CircleHelp, SlidersHorizontal, X } from 'lucide-solid'
-import { For, Show } from 'solid-js'
+import { createUniqueId, For, Show } from 'solid-js'
 import type { GamePageData } from '@/features/catalog/solid/game-data'
 import { slugToCamelCase } from '@/lib/game-slug'
 import { createTranslator } from '@/lib/i18n/translate'
@@ -17,11 +17,15 @@ export function BoardIntro(props: {
 	data: GamePageData
 	date?: string
 	picks?: number
+	progressFailed: boolean
+	progressPending: boolean
+	retryProgress: () => void
 	locked: boolean
 	changeDifficulty: boolean
 	englishWordNoticeInHero: boolean
 }) {
 	const t = createTranslator(props.data.locale)
+	const progressStatusId = createUniqueId()
 	let rules: HTMLDialogElement | undefined
 	const wordNotice = () =>
 		!props.englishWordNoticeInHero && needsEnglishWordNotice(props.data.locale, props.data.slug)
@@ -49,6 +53,21 @@ export function BoardIntro(props: {
 					<Show when={props.picks !== undefined}>
 						<span aria-hidden="true">·</span>
 						<DailyPickCount locale={props.data.locale} count={props.picks ?? 0} />
+					</Show>
+					<Show when={props.progressFailed}>
+						<span aria-hidden="true">·</span>
+						<span id={progressStatusId} class="sr-only" role="status">
+							{t('home.hero.progressUnverified')}
+						</span>
+						<button
+							type="button"
+							class="underline"
+							aria-describedby={progressStatusId}
+							disabled={props.progressPending}
+							onClick={props.retryProgress}
+						>
+							{t('home.hero.retryProgress')}
+						</button>
 					</Show>
 				</div>
 				<Show when={props.changeDifficulty && !props.locked}>

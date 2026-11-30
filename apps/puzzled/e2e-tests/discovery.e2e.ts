@@ -40,25 +40,30 @@ for (const { path, locale, language, currency } of [
 					priceCurrency: currency.toUpperCase(),
 					url: app.url,
 				},
-				...catalogue.plans
-					.filter((plan) => plan.interval === 'month' || plan.interval === 'year')
-					.map((plan) => {
-						const price = (plan.unit_amounts[currency] / 100).toFixed(2)
-						return {
-							'@type': 'Offer',
-							name: (plan.name as Record<string, string>)[locale] ?? plan.name['en-US'],
+				...catalogue.plans.map((plan) => {
+					const price = (plan.unit_amounts[currency] / 100).toFixed(2)
+					return {
+						'@type': 'Offer',
+						name:
+							plan.interval === ''
+								? '3-day pass'
+								: ((plan.name as Record<string, string>)[locale] ?? plan.name['en-US']),
+						price,
+						priceCurrency: currency.toUpperCase(),
+						url:
+							new URL(path === '/' ? '/pricing' : `${path}/pricing`, app.url).href +
+							(plan.interval === '' ? '?plan=individual_once#plus' : ''),
+						priceSpecification: {
+							'@type': 'UnitPriceSpecification',
 							price,
 							priceCurrency: currency.toUpperCase(),
-							url: new URL(path === '/' ? '/pricing' : `${path}/pricing`, app.url).href,
-							priceSpecification: {
-								'@type': 'UnitPriceSpecification',
-								price,
-								priceCurrency: currency.toUpperCase(),
-								billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y',
-								valueAddedTaxIncluded: plan.tax_behavior === 'inclusive',
-							},
-						}
-					}),
+							...(plan.interval === ''
+								? {}
+								: { billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y' }),
+							valueAddedTaxIncluded: plan.tax_behavior === 'inclusive',
+						},
+					}
+				}),
 			])
 			const organization = schemas.find((schema) => schema['@type'] === 'Organization')
 			expect(organization).toMatchObject({
@@ -164,7 +169,7 @@ test('all locale homepages serve an indexable Tryit Plus image in initial HTML',
 		expect(product.offers.length).toBeGreaterThan(0)
 		for (const offer of product.offers) {
 			expect(offer['@type']).toBe('Offer')
-			expect(offer.url).toBe(pricing.href)
+			expect(new URL(offer.url).pathname).toBe(pricing.pathname)
 			expect(offer.priceCurrency).toMatch(/^[A-Z]{3}$/)
 			expect(Number(offer.price)).toBeGreaterThan(0)
 		}

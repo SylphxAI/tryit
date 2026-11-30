@@ -147,12 +147,6 @@ async function mount(
 				? 'easy'
 				: null
 	await page.goto(`${gamePath(gameSlug)}?${level ? `difficulty=${level}&` : ''}start=1#play`)
-	const start = page.locator('[data-game-stage="start"]').getByRole('button', { name: 'Play' })
-	await expect(start).toBeVisible()
-	expect([guests, starts, submits.length]).toEqual([0, 0, 0])
-	if (signal === 'allowed')
-		await expect.poll(() => signalEvents.map((e) => e.event_name)).toEqual(['landing_view'])
-	await start.click()
 	const board = page.locator(boardStage)
 	await expect(board).toBeVisible()
 	expect([guests, starts]).toEqual([1, 1])

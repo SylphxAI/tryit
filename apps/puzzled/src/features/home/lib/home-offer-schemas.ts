@@ -2,6 +2,8 @@ import { parseCookie } from 'cookie-es'
 import { getAllGameMetadata } from '@/games/registry'
 import { COUNTRY_HEADER, CURRENCY_COOKIE, chooseCurrency } from '@/lib/billing/currency'
 import { currencyFractionDigits, minorUnitsToMajor } from '@/lib/billing/plus'
+import type { Locale } from '@/lib/i18n/config'
+import { createTranslator } from '@/lib/i18n/translate'
 import { canonicalUrl } from '@/lib/seo/urls'
 import catalogue from '../../../../../../config/commercial/catalogue.json'
 
@@ -10,7 +12,7 @@ const available = Object.keys(catalogue.plans[0].unit_amounts).filter((code) =>
 	catalogue.plans.every((plan) => Object.hasOwn(plan.unit_amounts, code)),
 )
 
-export function homeOfferSchemas(locale: string, baseUrl: string, headers = new Headers()) {
+export function homeOfferSchemas(locale: Locale, baseUrl: string, headers = new Headers()) {
 	const pricingUrl = canonicalUrl(baseUrl, locale, '/pricing')
 	const gameCount = getAllGameMetadata().length
 	const currency = chooseCurrency({
@@ -43,29 +45,34 @@ export function homeOfferSchemas(locale: string, baseUrl: string, headers = new 
 				priceCurrency: currency.toUpperCase(),
 				url: baseUrl,
 			},
-			...catalogue.plans
-				.filter((plan) => plan.interval === 'month' || plan.interval === 'year')
-				.flatMap((plan) => {
-					const amount = (plan.unit_amounts as Record<string, number>)[currency]
-					if (amount === undefined) return []
-					const price = minorUnitsToMajor(amount, currency).toFixed(fractionDigits)
-					return [
-						{
-							'@type': 'Offer',
-							name: nameFor(plan.name),
+			...catalogue.plans.flatMap((plan) => {
+				const amount = (plan.unit_amounts as Record<string, number>)[currency]
+				if (amount === undefined) return []
+				const price = minorUnitsToMajor(amount, currency).toFixed(fractionDigits)
+				const once = plan.interval === ''
+				const term = once
+					? catalogue.products.find(({ id }) => id === plan.product)?.licence?.term
+					: undefined
+				if (once && term?.unit !== 'days') return []
+				return [
+					{
+						'@type': 'Offer',
+						name: term
+							? createTranslator(locale)('plus.pricing.weekendPass', { days: term.count })
+							: nameFor(plan.name),
+						price,
+						priceCurrency: currency.toUpperCase(),
+						url: once ? pricingUrl + '?plan=' + plan.plan_id + '#plus' : pricingUrl,
+						priceSpecification: {
+							'@type': 'UnitPriceSpecification',
 							price,
 							priceCurrency: currency.toUpperCase(),
-							url: pricingUrl,
-							priceSpecification: {
-								'@type': 'UnitPriceSpecification',
-								price,
-								priceCurrency: currency.toUpperCase(),
-								billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y',
-								valueAddedTaxIncluded: plan.tax_behavior === 'inclusive',
-							},
+							...(once ? {} : { billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y' }),
+							valueAddedTaxIncluded: plan.tax_behavior === 'inclusive',
 						},
-					]
-				}),
+					},
+				]
+			}),
 		],
 	}
 	return [

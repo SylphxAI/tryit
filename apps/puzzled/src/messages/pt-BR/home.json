@@ -14,6 +14,7 @@
 		"playersToday": "{count, plural, =1 {# jogador concluiu hoje} other {# jogadores concluíram hoje}}",
 		"progressRingLabel": "{done} de {total} desafios concluídos hoje",
 		"progressUnverified": "Não conseguimos carregar seu progresso salvo agora. Você ainda pode jogar — conferimos sua conclusão quando você enviar.",
+		"retryProgress": "Recarregar progresso",
 		"ogEyebrow": "19 desafios diários",
 		"ogBadge": "3 de 19 grátis todo dia"
 	},

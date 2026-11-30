@@ -14,6 +14,7 @@
 		"playersToday": "今日は{count, number}人がクリア",
 		"progressRingLabel": "今日は{total}問中{done}問をクリア",
 		"progressUnverified": "保存した進捗を読み込めませんでした。そのまま遊べます。クリアの確認は送信時に行います。",
+		"retryProgress": "進捗を再読み込み",
 		"ogEyebrow": "毎日19種のパズル",
 		"ogBadge": "19種中3つ毎日無料"
 	},

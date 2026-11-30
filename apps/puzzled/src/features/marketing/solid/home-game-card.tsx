@@ -19,7 +19,6 @@ export function HomeGameCard(props: {
 				data-home-game={props.game.slug}
 				data-home-status={props.status}
 				href={props.href}
-				data-start-intent={props.status === 'solved' ? undefined : props.game.slug}
 			>
 				<div class={`${styles.face} editorial-surface`}>
 					<div

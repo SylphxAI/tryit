@@ -215,7 +215,6 @@ test('generic pricing, archive and unrelated callbacks keep the fresh-guest free
 	const slug = gameSlugFromPage(new URL(page.url()).pathname.slice('/games/'.length))
 	const play = page.getByRole('link', { name: "Play today's puzzle", exact: true })
 	await expect(play).toBeVisible()
-	await expect(play).toHaveAttribute('data-start-intent', slug)
 	await expect(play).toHaveAttribute(
 		'href',
 		`${featured}?${gameSupportsDifficulty(slug) ? 'difficulty=medium&' : ''}start=1#play`,
@@ -225,7 +224,6 @@ test('generic pricing, archive and unrelated callbacks keep the fresh-guest free
 
 async function start(page: Page, path: string) {
 	await page.goto(path)
-	await page.locator('[data-game-stage="start"] button').click()
 	await expect(page.locator('[data-game-stage="board"] .play-board')).toBeVisible()
 }
 

@@ -26,7 +26,6 @@ async function play(page: Page, slug: string, data: unknown, locale = 'en-US', d
 	)
 	const decline = page.getByRole('button', { name: /^(Decline|拒絕)$/ })
 	if (await decline.isVisible()) await decline.click()
-	await page.locator('[data-game-stage="start"]').getByRole('button').click()
 	await expect(page.locator('[data-game-stage="board"]')).toBeVisible()
 }
 
@@ -146,7 +145,6 @@ for (const phone of [true, false]) {
 			await page.goto('/en-US/games/number-path?start=1#play')
 			const decline = page.getByRole('button', { name: 'Decline', exact: true })
 			if (await decline.isVisible()) await decline.click()
-			await page.locator('[data-game-stage="start"]').getByRole('button').click()
 			const board = page.locator('[data-number-path-board]')
 			const status = board.locator('.play-tools').getByRole('status')
 			const progress = board.locator('output')

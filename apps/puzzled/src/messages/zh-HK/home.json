@@ -14,6 +14,7 @@
 		"playersToday": "今日已有 {count, number} 位玩家完成",
 		"progressRingLabel": "今日已完成 {done} / {total} 題",
 		"progressUnverified": "暫時讀取唔到你嘅進度。你仍然可以玩，提交時我哋會核對你嘅完成紀錄。",
+		"retryProgress": "重新載入進度",
 		"ogEyebrow": "每日 19 款謎題",
 		"ogBadge": "每日任揀 3 款免費"
 	},
