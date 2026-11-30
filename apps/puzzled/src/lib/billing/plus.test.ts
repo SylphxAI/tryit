@@ -48,15 +48,15 @@ describe('Tryit Plus presentation', () => {
 					id: 'individual_monthly',
 					interval: 'month',
 					prices: [
-						{ currency: 'usd', unitAmountMinor: BigInt(499) },
-						{ currency: 'gbp', unitAmountMinor: BigInt(399) },
+						{ currency: 'usd', unitAmountMinor: BigInt(500), taxBehavior: 'exclusive' },
+						{ currency: 'gbp', unitAmountMinor: BigInt(500), taxBehavior: 'inclusive' },
 					],
 				},
 				{
 					id: 'family_yearly',
 					family: true,
 					interval: 'year',
-					prices: [{ currency: 'usd', unitAmountMinor: BigInt(6499) }],
+					prices: [{ currency: 'usd', unitAmountMinor: BigInt(9000), taxBehavior: 'exclusive' }],
 				},
 			],
 		}).plans
@@ -71,11 +71,12 @@ describe('Tryit Plus presentation', () => {
 			family: false,
 			interval: 'month',
 			currency: 'gbp',
-			amountMinor: 399,
+			amountMinor: 500,
+			taxBehavior: 'inclusive',
 			trialDays: 0,
 			accessDays: 0,
 		})
-		expect(cards[1].currency).toBe('usd')
+		expect(cards[1]).toMatchObject({ currency: 'usd', taxBehavior: 'exclusive' })
 		expect(formatPrice(399, 'gbp', 'en-GB')).toBe('£3.99')
 		expect(currencyFractionDigits('jpy')).toBe(0)
 		expect(currencyFractionDigits('krw')).toBe(0)

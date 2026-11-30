@@ -109,7 +109,10 @@ export function createPuzzleFixtureServer(port = 8787, options: { openPlans?: bo
 			if (url.pathname === '/puzzled.v1.BillingService/ListPlans' && request.method === 'POST') {
 				// readUnlockPrices runs on the server; opt in only the test's guest context.
 				if (cookies.includes('__Host-puzzled_guest=first-finish-fixture')) {
-					const prices = [{ currency: 'eur', unitAmountMinor: '299' }]
+					const prices =
+						OPEN_PLANS.plans
+							.find(({ id }) => id === 'individual_once')
+							?.prices.filter(({ currency }) => currency === 'eur') ?? []
 					const plans = [{ id: 'individual_once', accessDays: 3, prices }]
 					return Response.json({ salesOpen: true, plans })
 				}
