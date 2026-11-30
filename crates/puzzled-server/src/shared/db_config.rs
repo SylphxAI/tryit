@@ -22,7 +22,7 @@ pub fn api_writer_pool_options() -> PgPoolOptions {
 }
 
 /// Extend the existing pool, preserving its sizing, startup and acquisition budget.
-/// Validate newly opened connections; readiness checks writability separately.
+/// Validate writability when opening new connections.
 /// With transaction pooling, a checkout probe would run in its own transaction
 /// and cannot validate the backend assigned to the caller's transaction. Fencing
 /// and writer routing belong to Postgres and the pooler. Do not replay writes.
@@ -35,11 +35,11 @@ pub fn writer_pool_options(options: PgPoolOptions) -> PgPoolOptions {
 }
 
 async fn probe_writer(connection: &mut PgConnection, budget: Duration) -> Result<(), sqlx::Error> {
-    require_writer(is_writer(connection), budget).await
-}
-
-pub(crate) async fn is_writer(connection: &mut PgConnection) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(WRITER_PROBE).fetch_one(connection).await
+    require_writer(
+        sqlx::query_scalar(WRITER_PROBE).fetch_one(connection),
+        budget,
+    )
+    .await
 }
 
 async fn require_writer(

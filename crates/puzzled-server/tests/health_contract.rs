@@ -1,9 +1,14 @@
-//! S0 parity: spawn `puzzled-server` and verify health probes.
+//! Public HTTP probe contracts without a database and during shutdown.
 
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::Duration;
+
+use axum::body::{to_bytes, Body};
+use axum::http::{Request, StatusCode};
+use puzzled_server::{request_shutdown, router, AppState};
+use tower::ServiceExt;
 
 fn pick_ephemeral_port() -> u16 {
     let listener = match TcpListener::bind("127.0.0.1:0") {
@@ -81,7 +86,7 @@ fn public_probes_return_only_uncacheable_status() {
     let _api = spawn_api(port);
     for (path, status, body) in [
         ("/healthz", 200, r#"{"status":"ok"}"#),
-        ("/readyz", 503, r#"{"status":"not_ready"}"#),
+        ("/readyz", 200, r#"{"status":"ok"}"#),
     ] {
         let response = wait_for_ok(port, path);
         assert_headers(&response, status);
@@ -102,4 +107,25 @@ fn public_probes_return_only_uncacheable_status() {
             .unwrap_or_else(|err| panic!("HEAD body: {err}"))
             .is_empty());
     }
+}
+
+#[tokio::test]
+async fn readyz_returns_service_unavailable_during_shutdown() {
+    let app = router(AppState::new(None));
+    // This integration binary's other probe test runs the API in a child
+    // process, so setting this process-wide flag cannot affect its result.
+    request_shutdown();
+    let request = Request::get("/readyz")
+        .body(Body::empty())
+        .unwrap_or_else(|error| panic!("build readiness request: {error}"));
+    let response = app
+        .oneshot(request)
+        .await
+        .unwrap_or_else(|error| panic!("GET /readyz: {error}"));
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    let body = to_bytes(response.into_body(), 128)
+        .await
+        .unwrap_or_else(|error| panic!("GET /readyz body: {error}"));
+    assert_eq!(&body[..], br#"{"status":"not_ready"}"#);
 }
