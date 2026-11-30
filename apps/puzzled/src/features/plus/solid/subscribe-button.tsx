@@ -26,6 +26,7 @@ type Props = {
 	callbackUrl?: string
 	/** What the buyer is agreeing to renew at, shown between the consent tick and the button. */
 	renewalNote?: string
+	taxNote?: string
 	/** Surface trigger label for begin_checkout telemetry. */
 	checkoutTrigger?: string
 	/** Compact vertical rhythm for above-the-fold unlock panels (keeps Reg 36/37 intact). */
@@ -108,6 +109,7 @@ export function SubscribeButton(props: Props) {
 					{!requiresWaiver && !props.pricingPage ? ` ${t('recurringSupplyTerms')}` : ''}
 				</p>
 			)}
+			{props.taxNote && <p class="mb-2 text-sm text-muted-foreground">{t(props.taxNote)}</p>}
 			<button
 				type="button"
 				data-checkout-trigger={checkoutTrigger()}

@@ -60,9 +60,22 @@ pub(super) fn alternatives<'a>(
     sub: &'a Subscription,
     plans: &'a [PlanPrices],
 ) -> impl Iterator<Item = &'a PlanPrices> {
-    plans
-        .iter()
-        .filter(|p| !p.is_one_time_pass() && !sub.price_keys.contains(&p.price_key))
+    let current = plans.iter().find(|p| sub.price_keys.contains(&p.price_key));
+    let available = move |p: &PlanPrices| {
+        !p.is_one_time_pass()
+            && current.is_some_and(|current| p.plan_id != current.plan_id)
+            && p.prices
+                .iter()
+                .any(|(currency, _)| currency == &sub.currency_code)
+    };
+    plans.iter().filter(move |p| {
+        available(p)
+            && plans
+                .iter()
+                .filter(|other| other.plan_id == p.plan_id && available(other))
+                .count()
+                == 1
+    })
 }
 
 pub(super) fn scheduled(sub: &Subscription, plans: &[PlanPrices]) -> Option<ScheduledPlanChange> {
@@ -141,7 +154,7 @@ async fn owned<'a>(
         .await
         .map_err(money_error)?;
     let catalog = money.catalog().await.map_err(money_error)?;
-    let plans = crate::capabilities::money::pricing::plans(&catalog);
+    let plans = crate::capabilities::money::pricing::variants(&catalog);
     let (subject, sub) = owned_recurring(&subs, &plans).ok_or_else(unavailable)?;
     Ok((money, subject.to_owned(), sub.clone(), plans))
 }

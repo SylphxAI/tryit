@@ -31,18 +31,18 @@ function fixture() {
 		name: sessionName,
 		state: 'open',
 		livemode: true,
-		amount_total: '299',
+		amount_total: '300',
 		currency_code: 'USD',
 		payment_status: 'unpaid',
 		processor_session_id: 'cs_live_example',
 		url: privateUrl,
-		line_items: [{ price: 'puzzled_starter_unlock', quantity: '1' }],
+		line_items: [{ price: 'puzzled_starter_unlock_exclusive', quantity: '1' }],
 	}
 	const catalogue: Json = {
 		name: `${home}/price_catalogs/default`,
 		meta: { generation: '2' },
 		status: {
-			processor_price_ids: { puzzled_starter_unlock: 'price_example' },
+			processor_price_ids: { puzzled_starter_unlock_exclusive: 'price_example' },
 			conditions: [{ type: 'Synced', status: 'true', observed_generation: '2' }],
 		},
 		spec: {
@@ -56,7 +56,13 @@ function fixture() {
 						term: { unit: 'days', count: 3 },
 					},
 					features: { plus: 'true', seats: '1' },
-					prices: [{ key: 'puzzled_starter_unlock', unit_amounts: { USD: '299', GBP: '299' } }],
+					prices: [
+						{
+							key: 'puzzled_starter_unlock_exclusive',
+							tax_behavior: 'exclusive',
+							unit_amounts: { USD: '300' },
+						},
+					],
 				},
 			],
 		},
@@ -78,7 +84,7 @@ function fixture() {
 	const ports: Ports = {
 		now: () => clock,
 		requestId: requestIdentity,
-		pricing: async () => '3-day pass $2.99',
+		pricing: async () => '3-day pass $3',
 		hosted: async () => hosted,
 		read: async (url, _headers, body) => {
 			calls.push({ url, body, headers: _headers })
@@ -89,7 +95,7 @@ function fixture() {
 						{
 							id: 'individual_once',
 							accessDays: 3,
-							prices: [{ currency: 'usd', unitAmountMinor: '299' }],
+							prices: [{ currency: 'usd', unitAmountMinor: '300' }],
 						},
 					],
 				}

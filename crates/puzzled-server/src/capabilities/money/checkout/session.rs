@@ -6,7 +6,7 @@ use super::super::{
     attempts, checkout_aliases,
     checkout_attribution::CheckoutAttribution,
     client::{Catalog, Money, MoneyError},
-    pricing::{plan, price_of},
+    pricing::checkout_plan,
 };
 use super::consent::{CheckoutError, Consent, GuestCheckoutSession};
 use super::payload::{guest_session_body, session_body, set_entry_surface};
@@ -26,18 +26,16 @@ pub(crate) async fn create_guest_session(
     measurement: CheckoutAttribution<'_>,
     pool: Option<&sqlx::PgPool>,
 ) -> Result<GuestCheckoutSession, CheckoutError> {
-    let found_plan = plan(catalog, plan_id).ok_or(CheckoutError::PlanNotOnSale)?;
+    let (found_plan, currency) =
+        checkout_plan(catalog, plan_id, currency).ok_or(CheckoutError::PlanNotOnSale)?;
     let validated_consent =
         Consent::for_plan(found_plan.is_one_time_pass(), consent.is_one_time_pass())?;
-    let price = price_of(catalog, &found_plan).ok_or(CheckoutError::PlanNotOnSale)?;
-    let upper = currency.trim().to_ascii_uppercase();
-    let chosen_currency = price.unit_amounts.contains_key(&upper).then_some(upper);
     let mut body = guest_session_body(
         money,
         plan_id,
         &found_plan.price_key,
         locale,
-        chosen_currency.as_deref(),
+        Some(&currency),
         attribution,
         return_to,
         validated_consent,
@@ -158,9 +156,9 @@ async fn prepare_session(
     return_to: Option<&str>,
     consent: Consent,
 ) -> Result<Value, CheckoutError> {
-    let plan = plan(catalog, plan_id).ok_or(CheckoutError::PlanNotOnSale)?;
+    let (plan, currency) =
+        checkout_plan(catalog, plan_id, currency).ok_or(CheckoutError::PlanNotOnSale)?;
     let validated_consent = Consent::for_plan(plan.is_one_time_pass(), consent.is_one_time_pass())?;
-    let price = price_of(catalog, &plan).ok_or(CheckoutError::PlanNotOnSale)?;
     let feature = if plan.family {
         FEATURE_FAMILY
     } else {
@@ -169,18 +167,13 @@ async fn prepare_session(
     if money.check(user_id, feature).await.entitled {
         return Err(CheckoutError::AlreadySubscribed);
     }
-    let currency = currency.trim().to_ascii_uppercase();
-    let currency = price
-        .unit_amounts
-        .contains_key(&currency)
-        .then_some(currency);
     Ok(session_body(
         money,
         user_id,
         plan_id,
         &plan.price_key,
         locale,
-        currency.as_deref(),
+        Some(&currency),
         attribution,
         return_to,
         validated_consent,

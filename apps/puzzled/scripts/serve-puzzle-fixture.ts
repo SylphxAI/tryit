@@ -28,28 +28,30 @@ function connectError(status: number, code: string, message: string) {
  * open store locks every game but the free one for guests, which is not the
  * state the board and home harnesses run in.
  */
-const PLAN_IDS: Record<string, string> = {
-	plus_individual_monthly: 'individual_monthly',
-	plus_individual_yearly: 'individual_yearly',
-	plus_family_monthly: 'family_monthly',
-	plus_family_yearly: 'family_yearly',
-	puzzled_starter_unlock: 'individual_once',
-}
-
 const OPEN_PLANS = {
 	salesOpen: true,
 	familyMaxMembers: 4,
-	plans: catalogue.plans.map((plan) => ({
-		id: PLAN_IDS[plan.price_key] ?? plan.price_key,
-		family: plan.grants.seats !== '1',
-		interval: plan.interval,
-		prices: Object.entries(plan.unit_amounts).map(([currency, amount]) => ({
-			currency,
-			unitAmountMinor: String(amount),
-		})),
-		trialDays: plan.trial_days,
-		...(plan.interval === '' ? { accessDays: 3 } : {}),
-	})),
+	plans: [...new Set(catalogue.plans.map((plan) => plan.plan_id))].flatMap((id) => {
+		const variants = catalogue.plans.filter((plan) => plan.plan_id === id)
+		const plan = variants[0]
+		if (!plan) return []
+		return [
+			{
+				id,
+				family: plan.grants.seats !== '1',
+				interval: plan.interval,
+				prices: variants.flatMap((variant) =>
+					Object.entries(variant.unit_amounts).map(([currency, amount]) => ({
+						currency,
+						unitAmountMinor: String(amount),
+						taxBehavior: variant.tax_behavior,
+					})),
+				),
+				trialDays: plan.trial_days,
+				...(plan.interval === '' ? { accessDays: 3 } : {}),
+			},
+		]
+	}),
 }
 
 export function createPuzzleFixtureServer(port = 8787, options: { openPlans?: boolean } = {}) {
@@ -107,7 +109,10 @@ export function createPuzzleFixtureServer(port = 8787, options: { openPlans?: bo
 			if (url.pathname === '/puzzled.v1.BillingService/ListPlans' && request.method === 'POST') {
 				// readUnlockPrices runs on the server; opt in only the test's guest context.
 				if (cookies.includes('__Host-puzzled_guest=first-finish-fixture')) {
-					const prices = [{ currency: 'eur', unitAmountMinor: '299' }]
+					const prices =
+						OPEN_PLANS.plans
+							.find(({ id }) => id === 'individual_once')
+							?.prices.filter(({ currency }) => currency === 'eur') ?? []
 					const plans = [{ id: 'individual_once', accessDays: 3, prices }]
 					return Response.json({ salesOpen: true, plans })
 				}

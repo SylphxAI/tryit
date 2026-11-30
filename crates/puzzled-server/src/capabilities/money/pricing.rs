@@ -18,6 +18,7 @@ pub struct PlanPrices {
     /// The catalogue price key checkout sells.
     pub price_key: String,
     pub product_key: String,
+    pub tax_behavior: String,
     pub interval: String,
     pub family: bool,
     pub seats: u32,
@@ -71,7 +72,7 @@ fn amounts(price: &CatalogPrice) -> Vec<(String, i64)> {
 /// year. Where two products share a kind and interval, the smaller seats
 /// limit wins.
 #[must_use]
-pub fn plans(catalog: &Catalog) -> Vec<PlanPrices> {
+pub fn variants(catalog: &Catalog) -> Vec<PlanPrices> {
     let mut found: Vec<PlanPrices> = Vec::new();
     for product in catalog
         .spec
@@ -98,6 +99,7 @@ pub fn plans(catalog: &Catalog) -> Vec<PlanPrices> {
                 plan_id: format!("{kind}_{word}"),
                 price_key: price.key.clone(),
                 product_key: product.key.clone(),
+                tax_behavior: price.tax_behavior.clone().unwrap_or_default(),
                 interval: price.recurring_interval.clone().unwrap_or_default(),
                 family,
                 seats,
@@ -110,18 +112,67 @@ pub fn plans(catalog: &Catalog) -> Vec<PlanPrices> {
     found.sort_by(|a, b| {
         (a.family, a.interval == "year", a.seats).cmp(&(b.family, b.interval == "year", b.seats))
     });
-    found.dedup_by(|later, first| later.plan_id == first.plan_id);
     found
 }
 
-/// The plan `plan_id` names, when Money sells it.
+/// One displayed offer per plan, with disjoint currency prices from the same
+/// product. An overlapping currency has no unambiguous checkout key.
 #[must_use]
-pub fn plan(catalog: &Catalog, plan_id: &str) -> Option<PlanPrices> {
-    plans(catalog).into_iter().find(|p| p.plan_id == plan_id)
+pub fn plans(catalog: &Catalog) -> Vec<PlanPrices> {
+    let variants = variants(catalog);
+    let mut offers: Vec<PlanPrices> = Vec::new();
+    for variant in &variants {
+        if offers.iter().any(|offer| offer.plan_id == variant.plan_id) {
+            continue;
+        }
+        let mut offer = variant.clone();
+        let mut currencies = std::collections::BTreeMap::new();
+        for sibling in variants.iter().filter(|sibling| {
+            sibling.plan_id == variant.plan_id && sibling.product_key == variant.product_key
+        }) {
+            for (currency, minor) in &sibling.prices {
+                currencies
+                    .entry(currency.clone())
+                    .and_modify(|amount| *amount = None)
+                    .or_insert(Some(*minor));
+            }
+        }
+        offer.prices = currencies
+            .into_iter()
+            .filter_map(|(currency, minor)| Some((currency, minor?)))
+            .collect();
+        offers.push(offer);
+    }
+    offers.retain(|offer| !offer.prices.is_empty());
+    offers
 }
 
-/// The catalogue price behind a plan.
+/// Resolve the processor key for an explicit quote currency. Never fall back
+/// to a different currency when the browser supplied one.
 #[must_use]
-pub fn price_of<'a>(catalog: &'a Catalog, plan: &PlanPrices) -> Option<&'a CatalogPrice> {
-    catalog.prices().find(|price| price.key == plan.price_key)
+pub fn checkout_plan(
+    catalog: &Catalog,
+    plan_id: &str,
+    currency: &str,
+) -> Option<(PlanPrices, String)> {
+    let offer = plans(catalog).into_iter().find(|p| p.plan_id == plan_id)?;
+    let requested = currency.trim().to_ascii_lowercase();
+    let currency = if requested.is_empty() {
+        if offer.prices.iter().any(|(code, _)| code == "usd") {
+            "usd".to_string()
+        } else {
+            offer.prices.first()?.0.clone()
+        }
+    } else {
+        requested
+    };
+    if !offer.prices.iter().any(|(code, _)| code == &currency) {
+        return None;
+    }
+    let plan = variants(catalog).into_iter().find(|variant| {
+        variant.plan_id == plan_id
+            && variant.product_key == offer.product_key
+            && variant.prices.iter().any(|(code, _)| code == &currency)
+    })?;
+    Some((plan, currency))
 }

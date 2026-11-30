@@ -48,7 +48,7 @@ test('the initial comparison HTML uses the edge currency and leaves competitor U
 				.evaluateAll((options) => options.map((o) => o.getAttribute('value'))),
 		).toEqual(currencies)
 		await expect(page.locator('#side-by-side')).toContainText(
-			'Tryit Plus: HK$49 per month or HK$319 per year.',
+			'Tryit Plus: HK$38 per month or HK$380 per year.',
 		)
 		await expect(page.locator('#side-by-side')).toContainText(
 			'Premium $39.99/year with a 7-day free trial, or $9.99/month, on the US App Store',
@@ -61,12 +61,12 @@ test('the initial comparison HTML uses the edge currency and leaves competitor U
 		expect(software.offers).toContainEqual({
 			'@type': 'Offer',
 			name: '3-Day Pass',
-			price: '29',
+			price: '28',
 			priceCurrency: 'HKD',
 		})
 		const question = page.locator('#faq details').filter({ hasText: 'How much does Tryit cost' })
 		await question.locator('summary').click()
-		await expect(question.locator('p')).toContainText('3-Day Pass: HK$29 once, no renewal.')
+		await expect(question.locator('p')).toContainText('3-Day Pass: HK$28 once, no renewal.')
 		expect(faq.mainEntity).toContainEqual(
 			expect.objectContaining({
 				acceptedAnswer: { '@type': 'Answer', text: await question.locator('p').textContent() },
@@ -85,30 +85,30 @@ test('switching currency persists across rivals, locale prefixes and pricing', a
 	await page.goto('/vs/nyt-games')
 	const select = page.getByLabel('Currency', { exact: true })
 	await expect(select).toHaveValue('gbp')
-	await expect(page.locator('#side-by-side')).toContainText('3-Day Pass: £2.99 once')
+	await expect(page.locator('#side-by-side')).toContainText('3-Day Pass: £3 once')
 	await Promise.all([
 		page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
 		select.selectOption('jpy'),
 	])
 	await expect(select).toHaveValue('jpy')
-	await expect(page.locator('#side-by-side')).toContainText('¥479 once')
-	await expect(page.locator('#side-by-side')).toContainText('¥799 per month or ¥6,399 per year')
+	await expect(page.locator('#side-by-side')).toContainText('¥480 once')
+	await expect(page.locator('#side-by-side')).toContainText('¥800 per month or ¥8,000 per year')
 	const [software] = await comparisonSchema(page)
 	// JPY amounts are already in whole yen at the billing boundary.
 	expect(software.offers).toContainEqual({
 		'@type': 'Offer',
 		name: '3-Day Pass',
-		price: '479',
+		price: '480',
 		priceCurrency: 'JPY',
 	})
 	for (const path of ['/vs/puzzmo', '/en-GB/vs/wordle']) {
 		await page.goto(path)
 		await expect(select).toHaveValue('jpy')
-		await expect(page.locator('#side-by-side')).toContainText('479 once')
+		await expect(page.locator('#side-by-side')).toContainText('480 once')
 	}
 	await page.goto('/pricing')
 	await expect(select).toHaveValue('jpy')
-	for (const price of ['¥479', '¥799', '¥6,399', '¥1,279', '¥10,389']) {
+	for (const price of ['¥480', '¥800', '¥8,000', '¥1,280', '¥12,800']) {
 		await expect(page.getByText(price, { exact: true }).first()).toBeVisible()
 	}
 })
@@ -158,15 +158,14 @@ test.describe('comparison pricing links', () => {
 				name: pass ? 'See the 3-Day Pass' : 'See Tryit Plus plans',
 				exact: true,
 			})
-			const href = `${prefix}/pricing?${pass ? `plan=individual_once&${entry}#plus` : entry}`
+			const href = `${prefix}/pricing?${pass ? `plan=individual_once&${entry}#pass` : entry}`
 			await expect(pricing).toHaveCount(2)
 			for (const link of await pricing.all()) {
 				await expect.soft(link).toHaveAttribute('href', href)
 			}
 			await pricing.first().click()
-			await expect(page.locator('#plus input[type="radio"]:checked')).toHaveValue(
-				pass ? 'once' : 'year',
-			)
+			if (pass) await expect(page.locator('#pass').getByRole('checkbox')).not.toBeChecked()
+			else await expect(page.locator('#plus input[type="radio"]:checked')).toHaveValue('year')
 			await expect(page).toHaveURL(`${origin}${href}`)
 		})
 	}

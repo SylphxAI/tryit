@@ -131,6 +131,7 @@ fn plan_changes_isolate_store_items_one_off_passes_and_other_live_subscriptions(
         cancel_at_period_end: false,
         current_period_end: None,
         trial_end: None,
+        currency_code: "usd".into(),
         price_keys: vec!["m".into()],
         scheduled_plan_change: None,
         has_pending_plan_change: false,

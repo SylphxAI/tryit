@@ -102,147 +102,69 @@ test('pricing exits paint keyboard focus but no mouse focus ring', async ({ page
 })
 
 const pricingLegalCases = [
-	{
-		locale: 'en-US',
-		currency: 'USD',
-		amounts: [2.99, 4.99, 39.99],
-		seller:
-			'Prices include VAT where it applies. Sold by Sylphx Limited, registered in England and Wales.',
-	},
-	{
-		locale: 'en-GB',
-		currency: 'GBP',
-		amounts: [2.99, 3.99, 29.99],
-		seller:
-			'Prices include VAT where it applies. Sold by Sylphx Limited, registered in England and Wales.',
-	},
-	{
-		locale: 'es',
-		currency: 'USD',
-		amounts: [2.99, 4.99, 39.99],
-		seller:
-			'Los precios incluyen el IVA cuando corresponda. Vendido por Sylphx Limited, registrada en Inglaterra y Gales.',
-	},
-	{
-		locale: 'ja',
-		currency: 'USD',
-		amounts: [2.99, 4.99, 39.99],
-		seller:
-			'表示価格には、適用される場合はVATが含まれます。販売元：Sylphx Limited（イングランド・ウェールズ登録）。',
-	},
-	{
-		locale: 'pt-BR',
-		currency: 'USD',
-		amounts: [2.99, 4.99, 39.99],
-		seller:
-			'Os preços incluem impostos (VAT) quando aplicável. Vendido pela Sylphx Limited, registrada na Inglaterra e no País de Gales.',
-	},
-	{
-		locale: 'zh-CN',
-		currency: 'USD',
-		amounts: [2.99, 4.99, 39.99],
-		seller: '价格已包含适用的增值税。由 Sylphx Limited（在英格兰及威尔士注册）销售。',
-	},
-	{
-		locale: 'zh-HK',
-		currency: 'HKD',
-		amounts: [29, 49, 319],
-		seller: '價格已包含適用的增值稅。由 Sylphx Limited（於英格蘭及威爾士註冊）出售。',
-	},
-	{
-		locale: 'zh-TW',
-		currency: 'USD',
-		amounts: [2.99, 4.99, 39.99],
-		seller: '價格已包含適用的增值稅。由 Sylphx Limited（於英格蘭及威爾斯註冊）銷售。',
-	},
+	['en-US', 'usd', '$3', '$5', '$50', '$9', '$90', 'taxExclusive'],
+	['en-GB', 'gbp', '£3', '£5', '£50', '£9', '£90', 'taxInclusive'],
+	['en-US', 'cad', 'CA$5', 'CA$8', 'CA$80', 'CA$12', 'CA$120', 'taxExclusive'],
+	['en-US', 'eur', '€3', '€5', '€50', '€9', '€90', 'taxInclusive'],
+	['en-US', 'hkd', 'HK$28', 'HK$38', 'HK$380', 'HK$68', 'HK$680', null],
+	['zh-TW', 'twd', 'NT$98', 'NT$158', 'NT$1,580', 'NT$288', 'NT$2,880', 'taxInclusive'],
+	['en-US', 'jpy', '¥480', '¥800', '¥8,000', '¥1,280', '¥12,800', 'taxInclusive'],
 ] as const
 
-for (const { locale, currency, amounts, seller } of pricingLegalCases) {
+for (const [
+	locale,
+	currency,
+	passPrice,
+	month,
+	year,
+	familyMonth,
+	familyYear,
+	tax,
+] of pricingLegalCases) {
 	for (const viewport of [MOBILE, DESKTOP]) {
-		test(`pricing renewal disclosure: ${locale} ${viewport.width}×${viewport.height}`, async ({
+		test(`Paper #1 pricing: ${locale}/${currency} ${viewport.width}×${viewport.height}`, async ({
 			page,
 			context,
 			baseURL,
 		}) => {
-			if (!baseURL || !['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname)) {
-				throw new Error('The loopback open-plan fixture URL is required')
-			}
-			const origin = new URL(baseURL).origin
+			if (!baseURL) throw new Error('A fixture URL is required')
 			await page.setViewportSize(viewport)
-			await context.addCookies([
-				{ name: CURRENCY_COOKIE, value: currency.toLowerCase(), url: baseURL },
-			])
+			const errors: string[] = []
+			page.on('pageerror', (error) => errors.push(error.message))
+			page.on('console', (message) => {
+				if (message.type() === 'error') errors.push(message.text())
+			})
+			await context.addCookies([{ name: CURRENCY_COOKIE, value: currency, url: baseURL }])
 			await page.addInitScript((key) => localStorage.setItem(key, 'denied'), CONSENT_KEY)
-			await context.route('**/*', (route) =>
-				route.request().method() === 'GET' && new URL(route.request().url()).origin === origin
-					? route.continue()
-					: route.abort(),
-			)
 			const prefix = locale === defaultLocale ? '' : `/${locale}`
-			await page.goto(`${prefix}/pricing?plan=individual_once#plus`)
-			await expect(page.locator('html')).toHaveAttribute('lang', locale)
-			const offer = page.locator('#plus')
-			const cta = offer.locator('button[data-checkout-trigger="pricing_card"]')
-			const footer = page.locator('#plans').getByText(seller, { exact: true })
-			const terms = page.locator(`#plans a[href="${prefix}/terms#subscriptions"]`)
 			const t = createTranslator(locale)
-			const copy = (key: string, values?: Record<string, string | number>) =>
-				t(`plus.pricing.${key}`, values)
-			const price = (amount: number) =>
-				new Intl.NumberFormat(locale, {
-					style: 'currency',
-					currency,
-					maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
-				}).format(amount)
-
-			await expect(offer.getByRole('radio')).toHaveCount(3)
-			await expect(offer.locator('input[value="once"]')).toBeChecked()
-			for (const [interval, amount] of [
-				['once', amounts[0]],
-				['month', amounts[1]],
-				['year', amounts[2]],
-				['once', amounts[0]],
-			] as const) {
-				const radio = offer.locator(`input[value="${interval}"]`)
-				await radio.check()
-				await expect(radio).toBeChecked()
-				const row = radio.locator('..')
-				await expect(row.getByText(price(amount), { exact: true })).toBeVisible()
-				if (locale === 'en-US' || locale === 'en-GB') {
-					const cadence = { once: 'one time', month: 'billed monthly', year: 'billed yearly' }
-					await expect(row.getByText(cadence[interval], { exact: true })).toBeVisible()
-					if (interval === 'year') {
-						const equivalent = locale === 'en-GB' ? '£2.50' : '$3.33'
-						await expect(
-							row.getByText(`${equivalent}/mo equivalent`, { exact: true }),
-						).toBeVisible()
-					}
-				}
-				const once = interval === 'once'
-				const adjacent = cta.locator('xpath=preceding-sibling::p[1]')
-				await expect(adjacent).toHaveText(
-					once
-						? copy('passTerms', { days: 3 })
-						: copy(interval === 'month' ? 'renewsMonthly' : 'renewsYearly', {
-								price: price(amount),
-							}),
-				)
-				if (once) {
-					const waiver = offer.getByRole('checkbox', {
-						name: copy('immediateSupplyConsent'),
-						exact: true,
-					})
-					await expect(waiver).toBeVisible()
-					await expect(waiver).not.toBeChecked()
-					await expect(cta).toBeDisabled()
-				} else {
-					await expect(offer.getByRole('checkbox')).toHaveCount(0)
-					await expect(cta).toBeEnabled()
-					await expect(cta).toHaveAccessibleDescription(copy('recurringSupplyTerms'))
-				}
-				await expect(footer).toBeVisible()
-				await expect(terms).toBeVisible()
+			const copy = (key: string) => t(`plus.pricing.${key}`)
+			await page.goto(`${prefix}/pricing`)
+			await expect(page.locator('html')).toHaveAttribute('lang', locale)
+			const pass = page.locator('#pass')
+			await expect(pass.getByText(passPrice, { exact: true })).toBeVisible()
+			await expect(pass.getByRole('checkbox')).not.toBeChecked()
+			await expect(pass.getByRole('button')).toBeDisabled()
+			for (const [id, monthly, yearly] of [
+				['plus', month, year],
+				['family', familyMonth, familyYear],
+			]) {
+				const card = page.locator(`#${id}`)
+				await expect(card.getByRole('radio')).toHaveCount(2)
+				await expect(
+					card.locator('input[value="month"]').locator('..').getByText(monthly, { exact: true }),
+				).toBeVisible()
+				await expect(
+					card.locator('input[value="year"]').locator('..').getByText(yearly, { exact: true }),
+				).toBeVisible()
+				await expect(card.getByText(copy('twoMonthsFree'), { exact: true })).toBeVisible()
+				await expect(card.getByRole('checkbox')).toHaveCount(0)
+				if (tax) await expect(card.getByText(copy(tax), { exact: true })).toBeVisible()
+				else await expect(card.getByText(/applicable tax|tax included/i)).toHaveCount(0)
 			}
+			await page.evaluate(() => document.fonts.ready)
+			expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+			expect(errors).toEqual([])
 		})
 	}
 }
@@ -360,13 +282,12 @@ for (const viewport of VIEWPORTS) {
 				}
 				// Selecting the one-off 3-Day Pass renders and requires the Reg 37 14-day waiver checkbox.
 				const plus = page.locator('#plus')
-				const passRadio = plus.locator('input[value="once"]')
-				if ((await passRadio.count()) > 0) {
-					await passRadio.check()
-					const waiver = plus.getByRole('checkbox')
+				const pass = page.locator('#pass')
+				if ((await pass.count()) > 0) {
+					const waiver = page.locator('#pass').getByRole('checkbox')
 					await expect(waiver).toHaveCount(1)
 					await expect(waiver).not.toBeChecked()
-					const passCta = plus.getByRole('button', { name: 'Continue to payment' })
+					const passCta = page.locator('#pass').getByRole('button', { name: 'Continue to payment' })
 					await expect(passCta).toBeDisabled()
 					await waiver.check()
 					await expect(passCta).toBeEnabled()
@@ -449,7 +370,6 @@ for (const viewport of VIEWPORTS) {
 			test.skip((await offer.getByRole('radio').count()) === 0, 'sales are closed')
 			for (const [interval, plan] of [
 				['month', 'individual_monthly'],
-				['once', 'individual_once'],
 				['year', 'individual_yearly'],
 			]) {
 				await page.goto(`/pricing?plan=${plan}#plus`)
@@ -461,7 +381,7 @@ for (const viewport of VIEWPORTS) {
 			const family = page.locator('#family')
 			await page.goto('/pricing?plan=family_monthly#family')
 			await settle(page)
-			await expect(family).toContainText('$7.99')
+			await expect(family).toContainText('$9')
 			await expect(family.locator('input[value="month"]')).toBeChecked()
 			await expect(family.getByRole('checkbox')).toHaveCount(0)
 			await expect(family.getByRole('button', { name: 'Continue to payment' })).toBeEnabled()
@@ -569,37 +489,37 @@ const CAPTURE_VIEWPORTS = [
 const CURRENCY_CAPTURES = [
 	{
 		code: 'usd',
-		starter: '$2.99',
-		plusYearly: '$39.99',
-		familyYearly: '$64.99',
+		starter: '$3',
+		plusYearly: '$50',
+		familyYearly: '$90',
 	},
 	{
 		code: 'gbp',
-		starter: '£2.99',
-		plusYearly: '£29.99',
-		familyYearly: '£47.99',
+		starter: '£3',
+		plusYearly: '£50',
+		familyYearly: '£90',
 	},
 	{
 		code: 'jpy',
-		starter: '¥479',
-		plusYearly: '¥6,399',
-		familyYearly: '¥10,389',
+		starter: '¥480',
+		plusYearly: '¥8,000',
+		familyYearly: '¥12,800',
 	},
 	{
 		code: 'idr',
-		starter: /IDR\s*59,000(?!\.00)/,
-		plusYearly: /IDR\s*729,000(?!\.00)/,
-		plusMonthlyEq: /IDR\s*60,750(?!\.00)/,
-		familyYearly: /IDR\s*1,189,000(?!\.00)/,
-		familyMonthlyEq: /IDR\s*99,083(?!\.\d)/,
+		starter: /IDR\s*58,000(?!\.00)/,
+		plusYearly: /IDR\s*980,000(?!\.00)/,
+
+		familyYearly: /IDR\s*1,480,000(?!\.00)/,
+
 		free: /IDR\s*0(?!\.00)/,
 	},
 	{
 		code: 'hkd',
-		starter: /HK\$29(?!\.00)/,
-		plusYearly: /HK\$319(?!\.00)/,
-		plusMonthlyEq: 'HK$26.58',
-		familyYearly: /HK\$519(?!\.00)/,
+		starter: /HK\$28(?!\.00)/,
+		plusYearly: /HK\$380(?!\.00)/,
+
+		familyYearly: /HK\$680(?!\.00)/,
 		free: /HK\$0(?!\.00)/,
 	},
 ] as const
@@ -638,15 +558,9 @@ for (const viewport of CAPTURE_VIEWPORTS) {
 						await select.selectOption(target.code)
 					}
 					await expect(select).toHaveValue(target.code)
-					await expect(plus).toContainText(target.starter)
+					await expect(page.locator('#pass')).toContainText(target.starter)
 					await expect(plus).toContainText(target.plusYearly)
-					if ('plusMonthlyEq' in target) {
-						await expect(plus).toContainText(target.plusMonthlyEq)
-					}
 					await expect(family).toContainText(target.familyYearly)
-					if ('familyMonthlyEq' in target) {
-						await expect(family).toContainText(target.familyMonthlyEq)
-					}
 					if ('free' in target) {
 						await expect(page.locator('#plans')).toContainText(target.free)
 					}
@@ -785,17 +699,17 @@ test.describe('Post-payment verified-email handoff and auth brand panel contrast
 
 // Independent display expectations for the five published plans on the open-store fixture.
 const CHECKOUT_PLANS = [
-	{ id: 'individual_once', offer: 'plus', interval: 'once' },
+	{ id: 'individual_once', offer: 'pass', interval: 'once' },
 	{ id: 'individual_monthly', offer: 'plus', interval: 'month' },
 	{ id: 'individual_yearly', offer: 'plus', interval: 'year' },
 	{ id: 'family_monthly', offer: 'family', interval: 'month' },
 	{ id: 'family_yearly', offer: 'family', interval: 'year' },
 ] as const
 const CHECKOUT_PRICES = {
-	eur: ['€2.99', '€4.99', '€36.99', '€7.99', '€58.99'],
-	usd: ['$2.99', '$4.99', '$39.99', '$7.99', '$64.99'],
-	jpy: ['¥479', '¥799', '¥6,399', '¥1,279', '¥10,389'],
-	twd: ['NT$99', 'NT$169', 'NT$1,319', 'NT$269', 'NT$2,149'],
+	eur: ['€3', '€5', '€50', '€9', '€90'],
+	usd: ['$3', '$5', '$50', '$9', '$90'],
+	jpy: ['¥480', '¥800', '¥8,000', '¥1,280', '¥12,800'],
+	twd: ['NT$98', 'NT$158', 'NT$1,580', 'NT$288', 'NT$2,880'],
 }
 
 for (const mobile of [false, true]) {
@@ -830,9 +744,10 @@ for (const mobile of [false, true]) {
 					await route.continue()
 				})
 
-				const plus = page.locator('#plus')
-				const waiver = plus.getByRole('checkbox')
-				const passCta = plus.getByRole('button', { name: 'Continue to payment', exact: true })
+				const waiver = page.locator('#pass').getByRole('checkbox')
+				const passCta = page
+					.locator('#pass')
+					.getByRole('button', { name: 'Continue to payment', exact: true })
 				const hydrated = page.waitForResponse('**/api/consent-context')
 				try {
 					await page.goto('/pricing?plan=individual_once', { waitUntil: 'domcontentloaded' })
@@ -851,12 +766,10 @@ for (const mobile of [false, true]) {
 				for (const [index, plan] of CHECKOUT_PLANS.entries()) {
 					const offer = page.locator(`#${plan.offer}`)
 					const radio = offer.locator(`input[type="radio"][value="${plan.interval}"]`)
-					await expect(radio.locator('..').getByText(prices[index], { exact: true })).toBeVisible()
-					await radio.check()
-					const name =
-						plan.offer === 'plus' && plan.interval !== 'once'
-							? 'Start Tryit Plus'
-							: 'Continue to payment'
+					const priceScope = plan.interval === 'once' ? offer : radio.locator('..')
+					await expect(priceScope.getByText(prices[index], { exact: true })).toBeVisible()
+					if (plan.interval !== 'once') await radio.check()
+					const name = plan.offer === 'plus' ? 'Start Tryit Plus' : 'Continue to payment'
 					const cta = offer.getByRole('button', { name, exact: true })
 					if (plan.interval !== 'once') await expect(offer.getByRole('checkbox')).toHaveCount(0)
 					await expect(cta).toBeEnabled()
@@ -873,11 +786,6 @@ for (const mobile of [false, true]) {
 					})
 				}
 
-				await plus.locator('input[value="once"]').check()
-				await expect(waiver).not.toBeChecked() // changing the offer resets the waiver
-				await expect(passCta).toBeDisabled()
-				await waiver.check()
-				await expect(passCta).toBeEnabled()
 				await waiver.uncheck()
 				await expect(passCta).toBeDisabled()
 				expect(checkoutRequests).toHaveLength(CHECKOUT_PLANS.length)
@@ -918,18 +826,18 @@ test.describe('pricing currency switch keeps the chosen purchase', () => {
 	}) => {
 		await page.setViewportSize(DESKTOP)
 		const original =
-			'/en-GB/pricing?plan=individual_once&trigger=practice_upsell&callbackUrl=%2Farchive&utm_medium=cpc#plus'
+			'/en-GB/pricing?plan=individual_once&trigger=practice_upsell&callbackUrl=%2Farchive&utm_medium=cpc#pass'
 		await page.goto(original)
 		const plus = page.locator('#plus')
 		const family = page.locator('#family')
-		await expect(plus.locator('input[value="once"]')).toBeChecked()
+		await expect(page.locator('#pass')).toBeVisible()
 		await plus.locator('input[value="month"]').check()
 		await family.locator('input[value="month"]').check()
 		const select = await switchToPounds(page)
 		await expect(plus.locator('input[value="month"]')).toBeChecked()
 		await expect(family.locator('input[value="month"]')).toBeChecked()
-		await expect(plus.getByText(/^Renews every month at £3\.99\b/)).toBeVisible()
-		await expect(family.getByText(/^Renews every month at £5\.99\b/)).toBeVisible()
+		await expect(plus.getByText(/^Renews every month at £5\b/)).toBeVisible()
+		await expect(family.getByText(/^Renews every month at £9\b/)).toBeVisible()
 		await expect(plus.getByRole('button', { name: 'Start Tryit Plus' })).toHaveAttribute(
 			'data-checkout-trigger',
 			'practice_upsell',
@@ -944,35 +852,22 @@ test.describe('pricing currency switch keeps the chosen purchase', () => {
 		await expect(select).toBeInViewport()
 	})
 
-	for (const preset of [false, true]) {
-		test(`keeps the ${preset ? 'preset' : 'manually chosen'} pass but asks for fresh consent`, async ({
-			page,
-		}) => {
-			await page.setViewportSize(MOBILE)
-			const ready = page.waitForResponse('**/api/consent-context')
-			await page.goto(
-				`/pricing?${preset ? 'plan=individual_once&' : ''}entry_surface=seo_vs-wordle#plus`,
-			)
-			await ready
-			const plus = page.locator('#plus')
-			const pass = plus.locator('input[value="once"]')
-			const waiver = plus.getByRole('checkbox')
-			const pay = plus.getByRole('button', { name: 'Continue to payment' })
-			if (!preset) await pass.check()
-			await expect(pass).toBeChecked()
-			await expect(waiver).not.toBeChecked()
-			await expect(pay).toBeDisabled()
-			await waiver.check()
-			await expect(pay).toBeEnabled()
-			await switchToPounds(page)
-			await expect(pass).toBeChecked()
-			await expect(pass.locator('..')).toContainText('£2.99')
-			await expect(waiver).not.toBeChecked()
-			await expect(pay).toBeDisabled()
-			await waiver.check()
-			await expect(pay).toBeEnabled()
-		})
-	}
+	test('the separate pass asks for fresh consent after a currency switch', async ({ page }) => {
+		await page.setViewportSize(MOBILE)
+		const ready = page.waitForResponse('**/api/consent-context')
+		await page.goto('/pricing?plan=individual_once&entry_surface=seo_vs-wordle#pass')
+		await ready
+		const pass = page.locator('#pass')
+		const waiver = pass.getByRole('checkbox')
+		const pay = pass.getByRole('button', { name: 'Continue to payment' })
+		await expect(pay).toBeDisabled()
+		await waiver.check()
+		await expect(pay).toBeEnabled()
+		await switchToPounds(page)
+		await expect(pass.getByText('£3', { exact: true })).toBeVisible()
+		await expect(waiver).not.toBeChecked()
+		await expect(pay).toBeDisabled()
+	})
 
 	test('clears a missing plan rather than silently switching to Yearly', async ({
 		page,
@@ -1014,14 +909,14 @@ test('zh-TW pricing starts in TWD despite geo and preserves the currency switche
 	await page.goto('/zh-TW/pricing')
 	await ready
 	const select = page.getByLabel('幣別', { exact: true })
-	const pass = page.locator('#plus input[value="once"]').locator('..')
+	const pass = page.locator('#pass')
 	await expect(select).toHaveValue('twd')
-	await expect(pass.getByText('NT$99', { exact: true })).toBeVisible()
+	await expect(pass.getByText('NT$98', { exact: true })).toBeVisible()
 	const reloaded = page.waitForEvent('domcontentloaded')
 	await select.selectOption('jpy')
 	await reloaded
 	await expect(select).toHaveValue('jpy')
-	await expect(pass).toContainText('¥479')
+	await expect(pass).toContainText('¥480')
 	expect(
 		(await context.cookies()).find((cookie) => cookie.name === 'puzzled_currency')?.value,
 	).toBe('jpy')
@@ -1159,9 +1054,7 @@ for (const viewport of [
 		const plus = page.locator('#plus')
 		await expect(plus.getByText('Completely ad-free', { exact: true })).toBeVisible()
 		await expect(plus.getByText('Syncs across phone & desktop', { exact: true })).toBeVisible()
-		await expect(page.locator('#family')).toContainText(
-			'£1 per person per month with all 4 seats filled',
-		)
+		await expect(page.locator('#family')).toContainText('£90')
 		const scripts = await page.locator('script[type="application/ld+json"]').allTextContents()
 		const schemas = scripts.map((script) => JSON.parse(script))
 		const canonical = await page.locator('link[rel="canonical"]').getAttribute('href')
@@ -1173,7 +1066,7 @@ for (const viewport of [
 			url: canonical,
 			image,
 			offers: [
-				...['3.99', '29.99', '5.99', '47.99', '2.99'].map((price) =>
+				...['5.00', '50.00', '9.00', '90.00', '3.00'].map((price) =>
 					expect.objectContaining({ price, priceCurrency: 'GBP' }),
 				),
 			],

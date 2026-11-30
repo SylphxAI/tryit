@@ -25,7 +25,7 @@ message Plan {
   bool family = 2;
   // month | year; empty for a one-time purchase.
   string interval = 3;
-  // Prices per currency, tax included.
+  // Prices per currency with the Money price tax basis.
   repeated PlanPrice prices = 4;
   // Free trial days before the first charge; 0 when the plan has no trial.
   int32 trial_days = 5;
@@ -38,6 +38,8 @@ message PlanPrice {
   // ISO 4217 lower case (usd, gbp).
   string currency = 1;
   int64 unit_amount_minor = 2;
+  // Money/processor price basis (inclusive or exclusive). Empty when unknown.
+  string tax_behavior = 3;
 }
 
 message ListPlansRequest {}

@@ -164,7 +164,7 @@ for (const { prefix, lang, backToToday } of [
 				},
 			)
 			const callback = `${prefix}/games/crowns`
-			const pricingUrl = `${prefix}/pricing?plan=individual_once&trigger=game_unlock&callbackUrl=${encodeURIComponent(callback)}#plus`
+			const pricingUrl = `${prefix}/pricing?plan=individual_once&trigger=game_unlock&callbackUrl=${encodeURIComponent(callback)}#pass`
 			await page.goto(callback)
 			const lock = page.locator('[data-unlock-panel="picks"]')
 			await expect(lock.locator(`a[href^="${prefix}/games/number-path?start=1"]`)).toBeVisible()
@@ -330,7 +330,7 @@ for (const viewport of [
 					await dialog.evaluate((el) => getComputedStyle(el, '::backdrop').backgroundColor),
 				).toBe('rgba(20, 18, 15, 0.96)')
 				const firstPass = dialog.locator('[data-pass-offer="first_finish"]')
-				const passPrice = colorScheme === 'dark' ? '€2.99' : '$2.99'
+				const passPrice = colorScheme === 'dark' ? '€3' : '$3'
 				await expect(firstPass.getByText(`${passPrice} once · no renewal`)).toBeVisible()
 				await firstPass.getByRole('button', { name: 'Keep playing free' }).click()
 				await expect(firstPass).toHaveCount(0)
@@ -347,7 +347,7 @@ for (const viewport of [
 				await expect(pass.getByText(`${passPrice} once · no renewal`)).toBeVisible()
 				await expect(pass.getByRole('link', { name: 'See the 3-day pass' })).toHaveAttribute(
 					'href',
-					'/pricing?plan=individual_once&trigger=game_unlock&callbackUrl=%2Fgames%2Fcrowns#plus',
+					'/pricing?plan=individual_once&trigger=game_unlock&callbackUrl=%2Fgames%2Fcrowns#pass',
 				)
 				const exit = pass.locator('[data-pass-offer-exit]')
 				await expect(exit).toHaveText('Come back tomorrow')
@@ -393,22 +393,22 @@ for (const viewport of [
 					{ interval: 'month', cadence: 'billed monthly' },
 				]
 				for (const [index, { interval, cadence }] of offers.entries()) {
-					const row = plus.locator(`input[value="${interval}"]`).locator('..')
+					const row =
+						interval === 'once'
+							? pricing.locator('#pass')
+							: plus.locator(`input[value="${interval}"]`).locator('..')
 					const amount = prices[index].replace(/per (year|month)$/, '').trim()
 					await expect(row.getByText(amount, { exact: true })).toBeVisible()
-					await expect(row.getByText(cadence, { exact: true })).toBeVisible()
+					if (interval !== 'once')
+						await expect(row.getByText(cadence, { exact: true })).toBeVisible()
 				}
 				const hero = lock.locator('[data-unlock-plan="individual_yearly"]')
 				const yearly = plus.getByRole('radio', { name: /^Yearly/ })
 				await expect(yearly).toBeChecked()
 				const row = yearly.locator('..')
-				const saving = hero.getByText(/^Save \d+%$/)
+				const saving = hero.getByText('2 months free', { exact: true })
 				await expect(saving).toBeVisible()
 				await expect(row.getByText(await saving.innerText(), { exact: true })).toBeVisible()
-				const equivalent = hero.getByText(/^[^\s]+ a month$/)
-				await expect(equivalent).toBeVisible()
-				const monthlyAmount = (await equivalent.innerText()).replace(/ a month$/, '')
-				await expect(row.getByText(`${monthlyAmount}/mo equivalent`, { exact: true })).toBeVisible()
 				await pricing.close()
 				await expect(lock.getByRole('link', { name: /^Resume:/ })).toHaveCount(2)
 				const hard = lock.getByRole('link', { name: 'Resume: Cage Sudoku' })

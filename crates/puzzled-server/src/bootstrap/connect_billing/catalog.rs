@@ -21,6 +21,7 @@ pub(super) async fn list_plans(
         return Response::ok(response);
     };
     let sold = pricing::plans(&catalog);
+    let variants = pricing::variants(&catalog);
     // The family size is the catalogue's `seats` limit, not a number
     // written here.
     response.family_max_members = sold
@@ -32,7 +33,7 @@ pub(super) async fn list_plans(
     response.plans = sold
         .into_iter()
         .map(|plan| Plan {
-            id: plan.plan_id,
+            id: plan.plan_id.clone(),
             family: plan.family,
             interval: plan.interval,
             trial_days: i32::try_from(plan.trial_days).unwrap_or(0),
@@ -40,10 +41,22 @@ pub(super) async fn list_plans(
             prices: plan
                 .prices
                 .into_iter()
-                .map(|(currency, unit_amount_minor)| PlanPrice {
-                    currency,
-                    unit_amount_minor,
-                    ..Default::default()
+                .map(|(currency, unit_amount_minor)| {
+                    let tax_behavior = variants
+                        .iter()
+                        .find(|variant| {
+                            variant.plan_id == plan.plan_id
+                                && variant.product_key == plan.product_key
+                                && variant.prices.iter().any(|(code, _)| code == &currency)
+                        })
+                        .map(|variant| variant.tax_behavior.clone())
+                        .unwrap_or_default();
+                    PlanPrice {
+                        currency,
+                        unit_amount_minor,
+                        tax_behavior,
+                        ..Default::default()
+                    }
                 })
                 .collect(),
             ..Default::default()

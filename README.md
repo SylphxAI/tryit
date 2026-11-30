@@ -3,7 +3,7 @@
 # Tryit: nineteen daily puzzles, any three free every day. [tryit.fun](https://tryit.fun/?utm_source=github&utm_medium=readme)
 
 [![website](https://mark.sylphx.com/badge/play-tryit.fun-f97316?style=flat-square&labelColor=1a1712)](https://tryit.fun/?utm_source=github&utm_medium=readme)
-[![Tryit Plus](https://mark.sylphx.com/badge/Tryit%20Plus-%244.99%2Fmo-f97316?style=flat-square&labelColor=1a1712)](https://tryit.fun/pricing?utm_source=github&utm_medium=readme)
+[![Tryit Plus](https://mark.sylphx.com/badge/Tryit%20Plus-%245%2Fmo-f97316?style=flat-square&labelColor=1a1712)](https://tryit.fun/pricing?utm_source=github&utm_medium=readme)
 [![stars](https://mark.sylphx.com/github/stars/SylphxAI/tryit?style=flat-square&labelColor=1a1712&color=f97316)](https://github.com/SylphxAI/tryit/stargazers)
 [![license](https://mark.sylphx.com/badge/license-MIT-f97316?style=flat-square&labelColor=1a1712)](LICENSE)
 

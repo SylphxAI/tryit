@@ -1,15 +1,19 @@
-import {
-	formatMonthlyEquivalentPrice,
-	type PlanCard,
-	yearlySavingPercent,
-} from '@/lib/billing/plus'
+import type { PlanCard } from '@/lib/billing/plus'
 
-export function pricingYearlySaving(monthly?: PlanCard, yearly?: PlanCard) {
-	// A plan may fall back to USD when the resolved currency has no price for it.
-	if (!monthly || !yearly || monthly.currency !== yearly.currency) return null
-	return yearlySavingPercent(monthly.amountMinor, yearly.amountMinor)
+/** Only promise two months free when Money currently publishes that exact offer. */
+export function hasTwoMonthsFree(monthly?: PlanCard, yearly?: PlanCard): boolean {
+	return Boolean(
+		monthly &&
+			yearly &&
+			monthly.amountMinor > 0 &&
+			monthly.currency === yearly.currency &&
+			yearly.amountMinor === monthly.amountMinor * 10,
+	)
 }
 
-export function formatFamilyMonthlyPerPerson(yearly: PlanCard, familyMax: number, locale: string) {
-	return formatMonthlyEquivalentPrice(yearly.amountMinor / familyMax, yearly.currency, locale)
+/** Show only the basis of the selected Money price. HK has no VAT/GST label. */
+export function priceTaxNote(card: PlanCard) {
+	if (card.currency === 'hkd') return undefined
+	if (card.taxBehavior === 'exclusive') return 'taxExclusive'
+	if (card.taxBehavior === 'inclusive') return 'taxInclusive'
 }

@@ -82,6 +82,7 @@ fn entitlement_live_is_unchanged_by_the_erasure_rule() {
         cancel_at_period_end: false,
         current_period_end: None,
         trial_end: None,
+        currency_code: "usd".into(),
         price_keys: vec![],
         source: "stripe".into(),
         scheduled_plan_change: None,

@@ -63,7 +63,7 @@ const fixture = create(ListPlansResponseSchema, {
 			prices: [price('usd', 9600), price('jpy', 10389)],
 		},
 		{ id: 'individual_once', accessDays: 3, prices: [price('usd', 299), price('jpy', 479)] },
-		{ id: 'individual_yearly', interval: 'year', prices: [price('usd', 3999), price('jpy', 7200)] },
+		{ id: 'individual_yearly', interval: 'year', prices: [price('usd', 5000), price('jpy', 7200)] },
 	],
 })
 
@@ -72,8 +72,8 @@ function price(currency: string, amount: number) {
 }
 
 test.each([
-	['usd', 33],
-	['jpy', 25],
+	['usd', true],
+	['jpy', false],
 ] as const)(
 	'fourth-game lock orders the same %s cards yearly, pass, monthly',
 	(currency, saving) => {
@@ -87,7 +87,7 @@ test.each([
 			'individual_monthly',
 		])
 		expect(unlock.map((card) => card.currency)).toEqual([currency, currency, currency])
-		expect(unlock.map((card) => card.savingPercent)).toEqual([saving, null, null])
+		expect(unlock.map((card) => card.twoMonthsFree)).toEqual([saving, false, false])
 	},
 )
 
@@ -96,7 +96,7 @@ test('never compares annual and monthly amounts across a currency fallback', () 
 	const mixed = cards.map((card) =>
 		card.id === 'individual_monthly' ? { ...card, amountMinor: 500, currency: 'usd' } : card,
 	)
-	expect(individualUnlockPlans(mixed)[0]?.savingPercent).toBeNull()
+	expect(individualUnlockPlans(mixed)[0]?.twoMonthsFree).toBe(false)
 	expect(
 		individualUnlockPlans(cards.filter((card) => card.interval !== 'year')).map((c) => c.id),
 	).toEqual(['individual_once', 'individual_monthly'])

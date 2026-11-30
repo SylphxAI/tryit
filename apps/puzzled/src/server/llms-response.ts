@@ -66,7 +66,7 @@ Tryit Plus (${usd.month}/mo or ${usd.year}/yr USD; ${gbp.month}/mo or ${gbp.year
 Tryit Family extends those benefits to up to ${FAMILY_SEATS} accounts (${usd.familyMonth}/mo or ${usd.familyYear}/yr USD; ${gbp.familyMonth}/mo or ${gbp.familyYear}/yr GBP).
 A one-time 3-Day Pass (${usd.pass} USD / ${gbp.pass} GBP) opens every game and the archive for 3 days, with no renewal.
 Listed prices are for the US and UK; see the pricing page for other currencies.
-Prices include VAT where it applies.
+US and Canadian prices are plus applicable tax. UK, EU, Australian, New Zealand and Japanese consumer prices include tax. Hong Kong has no VAT or GST.
 
 ## Play
 - [Home](${SITE}/): Today's lineup; pick any ${DAILY_FREE_PICKS} games to play free.

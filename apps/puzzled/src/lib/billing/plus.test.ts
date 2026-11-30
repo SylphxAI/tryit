@@ -8,7 +8,6 @@ import {
 	checkoutConfirmed,
 	currencyForLocale,
 	currencyFractionDigits,
-	formatMonthlyEquivalentPrice,
 	formatPrice,
 	formatTrialEnd,
 	isOneTimePassPlan,
@@ -20,7 +19,6 @@ import {
 	subscriptionView,
 	trialBannerEndMs,
 	trialEndDate,
-	yearlySavingPercent,
 } from './plus'
 
 describe('Tryit Plus presentation', () => {
@@ -50,15 +48,15 @@ describe('Tryit Plus presentation', () => {
 					id: 'individual_monthly',
 					interval: 'month',
 					prices: [
-						{ currency: 'usd', unitAmountMinor: BigInt(499) },
-						{ currency: 'gbp', unitAmountMinor: BigInt(399) },
+						{ currency: 'usd', unitAmountMinor: BigInt(500), taxBehavior: 'exclusive' },
+						{ currency: 'gbp', unitAmountMinor: BigInt(500), taxBehavior: 'inclusive' },
 					],
 				},
 				{
 					id: 'family_yearly',
 					family: true,
 					interval: 'year',
-					prices: [{ currency: 'usd', unitAmountMinor: BigInt(6499) }],
+					prices: [{ currency: 'usd', unitAmountMinor: BigInt(9000), taxBehavior: 'exclusive' }],
 				},
 			],
 		}).plans
@@ -73,11 +71,12 @@ describe('Tryit Plus presentation', () => {
 			family: false,
 			interval: 'month',
 			currency: 'gbp',
-			amountMinor: 399,
+			amountMinor: 500,
+			taxBehavior: 'inclusive',
 			trialDays: 0,
 			accessDays: 0,
 		})
-		expect(cards[1].currency).toBe('usd')
+		expect(cards[1]).toMatchObject({ currency: 'usd', taxBehavior: 'exclusive' })
 		expect(formatPrice(399, 'gbp', 'en-GB')).toBe('£3.99')
 		expect(currencyFractionDigits('jpy')).toBe(0)
 		expect(currencyFractionDigits('krw')).toBe(0)
@@ -98,19 +97,11 @@ describe('Tryit Plus presentation', () => {
 		expect(formatPrice(2658, 'hkd', 'en-US')).toBe('HK$26.58')
 		expect(formatPrice(9900, 'twd', 'en-US')).toBe('NT$99')
 		expect(formatPrice(299, 'usd', 'en-US')).toBe('$2.99')
-		expect(formatMonthlyEquivalentPrice(72900000, 'idr', 'en-US')).toBe('IDR\u00a060,750')
-		expect(formatMonthlyEquivalentPrice(118900000, 'idr', 'en-US')).toBe('IDR\u00a099,083')
-		expect(formatMonthlyEquivalentPrice(131900, 'twd', 'en-US')).toBe('NT$110')
-		expect(formatMonthlyEquivalentPrice(31900, 'hkd', 'en-US')).toBe('HK$26.58')
-		expect(formatMonthlyEquivalentPrice(2999, 'gbp', 'en-GB')).toBe('£2.50')
-		expect(yearlySavingPercent(499, 3999)).toBe(33)
-		expect(yearlySavingPercent(499, 6000)).toBe(null)
 	})
 
 	test('Taiwan prices distinguish NT$ from US$ and keep localized number formatting', () => {
 		expect(formatPrice(9900, 'twd', 'zh-TW')).toBe('NT$99')
 		expect(formatPrice(-131900, 'twd', 'zh-TW')).toBe('-NT$1,319')
-		expect(formatMonthlyEquivalentPrice(131900, 'twd', 'zh-TW')).toBe('NT$110')
 		expect(formatPrice(299, 'usd', 'zh-TW')).toBe('US$2.99')
 	})
 

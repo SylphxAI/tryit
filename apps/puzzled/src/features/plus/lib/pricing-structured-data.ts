@@ -42,7 +42,7 @@ export function pricingProductJsonLd(
 			price: minorUnitsToMajor(card.amountMinor, card.currency).toFixed(2),
 			priceCurrency: card.currency.toUpperCase(),
 			availability: 'https://schema.org/InStock',
-			url: `${url}?${new URLSearchParams({ plan: card.id })}#${card.family ? 'family' : 'plus'}`,
+			url: `${url}?${new URLSearchParams({ plan: card.id })}#${card.interval === 'once' ? 'pass' : card.family ? 'family' : 'plus'}`,
 		})),
 	}
 }

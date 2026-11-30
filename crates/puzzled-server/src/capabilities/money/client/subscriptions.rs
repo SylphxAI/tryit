@@ -18,6 +18,7 @@ pub struct Subscription {
     pub scheduled_plan_change: Option<sylphx::money::ScheduledPlanChange>,
     pub has_pending_plan_change: bool,
     pub source: String,
+    pub currency_code: String,
 }
 
 impl Subscription {
@@ -121,6 +122,11 @@ impl Money {
                         .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_string(),
+                    currency_code: sub
+                        .get("currency_code")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_ascii_lowercase(),
                     price_keys: sub
                         .get("items")
                         .and_then(Value::as_array)

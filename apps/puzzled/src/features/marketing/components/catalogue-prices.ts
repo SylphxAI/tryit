@@ -15,25 +15,28 @@ export type ListedPriceKey =
 
 export type ListedCurrency = 'usd' | 'gbp'
 
-/** Catalogue amount in minor units (cents, pence), VAT included. */
+/** Catalogue amount in minor units (cents, pence). */
 export function listPriceMinor(key: ListedPriceKey, currency: ListedCurrency = 'usd'): number {
-	const plan = catalogue.plans.find((entry) => entry.price_key === key)
+	const productPlan = catalogue.plans.find((entry) => entry.price_key === key)?.plan_id
+	const plan = catalogue.plans.find(
+		(entry) => entry.plan_id === productPlan && Object.hasOwn(entry.unit_amounts, currency),
+	)
 	const amount = plan?.unit_amounts[currency]
 	if (amount === undefined) throw new Error(`catalogue has no ${currency} price for ${key}`)
 	return amount
 }
 
-/** Minor units as written in English copy, e.g. `$4.99` or `£3.99`. */
+/** Minor units as written in English copy, e.g. `$5` or `£5`. */
 export function formatListPrice(amountMinor: number, currency: ListedCurrency = 'usd'): string {
 	return formatPrice(amountMinor, currency, 'en-US')
 }
 
-/** VAT-inclusive list price as written in English copy, e.g. `$4.99` or `£3.99`. */
+/** List price as written in English copy, e.g. `$5` or `£5`. */
 export function listPrice(key: ListedPriceKey, currency: ListedCurrency = 'usd'): string {
 	return formatListPrice(listPriceMinor(key, currency), currency)
 }
 
-/** The same price as a schema.org `Offer.price` string, e.g. `4.99`. */
+/** The same price as a schema.org `Offer.price` string, e.g. `5.00`. */
 export function offerPrice(key: ListedPriceKey, currency: ListedCurrency = 'usd'): string {
 	return minorUnitsToMajor(listPriceMinor(key, currency), currency).toFixed(2)
 }

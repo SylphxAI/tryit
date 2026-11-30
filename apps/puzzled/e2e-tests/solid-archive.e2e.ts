@@ -169,7 +169,7 @@ for (const scenario of [
 		const callback = `${game}?date=${date}`
 		const trigger = 'game_unlock_archive'
 		const pricing = `${prefix}/pricing?callbackUrl=${encodeURIComponent(callback)}&trigger=${trigger}`
-		const passPricing = `${prefix}/pricing?plan=individual_once&callbackUrl=${encodeURIComponent(callback)}&trigger=${trigger}#plus`
+		const passPricing = `${prefix}/pricing?plan=individual_once&callbackUrl=${encodeURIComponent(callback)}&trigger=${trigger}#pass`
 		await page.setViewportSize(
 			scenario === 'locked' ? { width: 375, height: 812 } : { width: 1440, height: 900 },
 		)
@@ -276,8 +276,8 @@ for (const scenario of [
 		}
 
 		if (scenario === 'locked') {
-			await expect(lock.locator('[data-unlock-plan="individual_yearly"]')).toContainText('£29.99')
-			await expect(lock.locator('[data-unlock-plan="individual_once"]')).toContainText('£2.99')
+			await expect(lock.locator('[data-unlock-plan="individual_yearly"]')).toContainText('£50')
+			await expect(lock.locator('[data-unlock-plan="individual_once"]')).toContainText('£3')
 			await expect(lock.locator('[data-unlock-plan="individual_once"]')).toContainText('one time')
 			await expect(pass).toHaveAttribute('href', passPricing)
 			await pass.focus()
@@ -299,13 +299,13 @@ for (const scenario of [
 			})
 			await pass.press('Enter')
 			await expect(page).toHaveURL(origin + passPricing)
-			await expect(page.locator('#plus input[type="radio"]:checked')).toHaveValue('once')
-			await expect(page.locator('#plus [data-checkout-trigger]')).toHaveAttribute(
+			await expect(page.locator('#pass')).toBeVisible()
+			await expect(page.locator('#pass [data-checkout-trigger]')).toHaveAttribute(
 				'data-checkout-trigger',
 				trigger,
 			)
-			await expect(page.locator('#plus input[type="checkbox"]')).not.toBeChecked()
-			await expect(page.locator('#plus [data-checkout-trigger]')).toBeDisabled()
+			await expect(page.locator('#pass input[type="checkbox"]')).not.toBeChecked()
+			await expect(page.locator('#pass [data-checkout-trigger]')).toBeDisabled()
 			await page.goBack()
 			await plus.click()
 			await expect(page).toHaveURL(origin + pricing)
@@ -316,7 +316,7 @@ for (const scenario of [
 			await page.goBack()
 		} else {
 			if (scenario === 'missing-pass') {
-				await expect(lock.locator('[data-unlock-plan="individual_yearly"]')).toContainText('$39.99')
+				await expect(lock.locator('[data-unlock-plan="individual_yearly"]')).toContainText('$50')
 			} else {
 				await expect(lock.getByText('Tryit Plus plans are temporarily unavailable')).toBeVisible()
 			}

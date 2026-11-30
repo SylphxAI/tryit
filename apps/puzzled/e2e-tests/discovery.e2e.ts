@@ -40,30 +40,32 @@ for (const { path, locale, language, currency } of [
 					priceCurrency: currency.toUpperCase(),
 					url: app.url,
 				},
-				...catalogue.plans.map((plan) => {
-					const price = (plan.unit_amounts[currency] / 100).toFixed(2)
-					return {
-						'@type': 'Offer',
-						name:
-							plan.interval === ''
-								? '3-day pass'
-								: ((plan.name as Record<string, string>)[locale] ?? plan.name['en-US']),
-						price,
-						priceCurrency: currency.toUpperCase(),
-						url:
-							new URL(path === '/' ? '/pricing' : `${path}/pricing`, app.url).href +
-							(plan.interval === '' ? '?plan=individual_once#plus' : ''),
-						priceSpecification: {
-							'@type': 'UnitPriceSpecification',
+				...catalogue.plans
+					.filter((plan) => plan.unit_amounts[currency] !== undefined)
+					.map((plan) => {
+						const price = ((plan.unit_amounts[currency] ?? 0) / 100).toFixed(2)
+						return {
+							'@type': 'Offer',
+							name:
+								plan.interval === ''
+									? '3-day pass'
+									: ((plan.name as Record<string, string>)[locale] ?? plan.name['en-US']),
 							price,
 							priceCurrency: currency.toUpperCase(),
-							...(plan.interval === ''
-								? {}
-								: { billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y' }),
-							valueAddedTaxIncluded: plan.tax_behavior === 'inclusive',
-						},
-					}
-				}),
+							url:
+								new URL(path === '/' ? '/pricing' : `${path}/pricing`, app.url).href +
+								(plan.interval === '' ? '?plan=individual_once#pass' : ''),
+							priceSpecification: {
+								'@type': 'UnitPriceSpecification',
+								price,
+								priceCurrency: currency.toUpperCase(),
+								...(plan.interval === ''
+									? {}
+									: { billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y' }),
+								valueAddedTaxIncluded: plan.tax_behavior === 'inclusive',
+							},
+						}
+					}),
 			])
 			const organization = schemas.find((schema) => schema['@type'] === 'Organization')
 			expect(organization).toMatchObject({

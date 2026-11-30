@@ -9,7 +9,7 @@ import {
 } from '@/lib/billing/currency'
 import { type PlanCard, planCards } from '@/lib/billing/plus'
 import { withPresentationDeadline } from '@/lib/presentation-document'
-import { pricingYearlySaving } from './pricing-display'
+import { hasTwoMonthsFree } from './pricing-display'
 
 const transientCodes = new Set([
 	Code.Unknown,
@@ -67,7 +67,7 @@ export function individualUnlockPlans(cards: readonly PlanCard[]) {
 		.filter((card) => card !== undefined)
 		.map((card) => ({
 			...card,
-			savingPercent: card.interval === 'year' ? pricingYearlySaving(monthly, yearly) : null,
+			twoMonthsFree: card.interval === 'year' && hasTwoMonthsFree(monthly, yearly),
 		}))
 }
 

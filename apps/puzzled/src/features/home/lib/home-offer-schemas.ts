@@ -8,9 +8,7 @@ import { canonicalUrl } from '@/lib/seo/urls'
 import catalogue from '../../../../../../config/commercial/catalogue.json'
 
 /** Discovery prices come from the declaration applied to Money, never a second price list. */
-const available = Object.keys(catalogue.plans[0].unit_amounts).filter((code) =>
-	catalogue.plans.every((plan) => Object.hasOwn(plan.unit_amounts, code)),
-)
+const available = catalogue.currency_display.supported
 
 export function homeOfferSchemas(locale: Locale, baseUrl: string, headers = new Headers()) {
 	const pricingUrl = canonicalUrl(baseUrl, locale, '/pricing')
@@ -46,7 +44,7 @@ export function homeOfferSchemas(locale: Locale, baseUrl: string, headers = new 
 				url: baseUrl,
 			},
 			...catalogue.plans.flatMap((plan) => {
-				const amount = (plan.unit_amounts as Record<string, number>)[currency]
+				const amount = (plan.unit_amounts as Partial<Record<string, number>>)[currency]
 				if (amount === undefined) return []
 				const price = minorUnitsToMajor(amount, currency).toFixed(fractionDigits)
 				const once = plan.interval === ''
@@ -62,13 +60,15 @@ export function homeOfferSchemas(locale: Locale, baseUrl: string, headers = new 
 							: nameFor(plan.name),
 						price,
 						priceCurrency: currency.toUpperCase(),
-						url: once ? pricingUrl + '?plan=' + plan.plan_id + '#plus' : pricingUrl,
+						url: once ? pricingUrl + '?plan=' + plan.plan_id + '#pass' : pricingUrl,
 						priceSpecification: {
 							'@type': 'UnitPriceSpecification',
 							price,
 							priceCurrency: currency.toUpperCase(),
 							...(once ? {} : { billingDuration: plan.interval === 'month' ? 'P1M' : 'P1Y' }),
-							valueAddedTaxIncluded: plan.tax_behavior === 'inclusive',
+							...(currency === 'hkd'
+								? {}
+								: { valueAddedTaxIncluded: plan.tax_behavior === 'inclusive' }),
 						},
 					},
 				]

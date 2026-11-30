@@ -15,9 +15,20 @@ describe('catalogue list prices', () => {
 		for (const key of KEYS) {
 			const plan = catalogue.plans.find((entry) => entry.price_key === key)
 			expect(plan).toBeDefined()
-			expect(offerPrice(key)).toBe(((plan?.unit_amounts.usd ?? 0) / 100).toFixed(2))
-			expect(listPrice(key)).toBe(`$${offerPrice(key)}`)
-			expect(listPrice(key, 'gbp')).toBe(`£${offerPrice(key, 'gbp')}`)
+			for (const [currency, symbol] of [
+				['usd', '$'],
+				['gbp', '£'],
+			] as const) {
+				const quote = catalogue.plans.find(
+					(entry) => entry.plan_id === plan?.plan_id && Object.hasOwn(entry.unit_amounts, currency),
+				)
+				const minor = quote?.unit_amounts[currency]
+				expect(minor).toBeDefined()
+				expect(quote?.tax_behavior).toBe(currency === 'usd' ? 'exclusive' : 'inclusive')
+				const major = Number(minor) / 100
+				expect(offerPrice(key, currency)).toBe(major.toFixed(2))
+				expect(listPrice(key, currency)).toBe(`${symbol}${major}`)
+			}
 		}
 	})
 

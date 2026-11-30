@@ -1,6 +1,9 @@
 {
 	"name": "Tryit Plus",
 	"pricing": {
+		"twoMonthsFree": "免费 2 个月",
+		"taxExclusive": "另加适用税费。",
+		"taxInclusive": "已含税。",
 		"unavailableTitle": "Tryit Plus 方案暂时无法显示",
 		"unavailableBody": "未能加载方案和价格，请稍后再试。",
 		"currencyPlanUnavailable": "之前选择的方案不支持此币种。请选择方案后继续。",
@@ -19,7 +22,7 @@
 		"individualBody": "供一位玩家使用。",
 		"family": "Tryit Plus 家庭方案",
 		"familyBody": "最多 {count} 人使用，各自保留统计和连续记录。",
-		"familyMonthlyPerPerson": "{count} 个名额全部用满时，每人每月约 {price}",
+
 		"monthly": "按月",
 		"yearly": "按年",
 		"weekendPass": "{days} 天通行证",
@@ -28,7 +31,7 @@
 		"perMonth": "每月",
 		"currencyLabel": "货币",
 		"perYear": "每年",
-		"saving": "节省 {percent}%",
+
 		"includesAllGames": "全部 {count} 款每日游戏",
 		"includesPractice": "{practiceCount} 款游戏可不限次数练习",
 		"includesArchive": "过去 {days} 天的题目",
@@ -42,7 +45,7 @@
 		"subscribing": "正在打开付款页面……",
 		"currentPlan": "你已订阅 Tryit Plus",
 		"manage": "管理订阅",
-		"sellerNote": "价格已包含适用的增值税。由 Sylphx Limited（在英格兰及威尔士注册）销售。",
+
 		"checkoutCancelled": "已取消付款，你没有被扣费。",
 		"alreadySubscribed": "你已订阅 Tryit Plus。",
 		"immediateSupplyConsent": "我要立即使用，并明白我会失去 14 天取消权。",
@@ -50,10 +53,10 @@
 		"consentRequired": "请勾选方框以继续。",
 		"offerLead": "畅玩全部 {count} 款游戏，重玩过去 {days} 天的谜题，追踪自己在每款游戏中的进步。",
 		"planChoice": "选择方案",
-		"monthlyEquivalent": "每月 {price}",
+
 		"billedMonthly": "每月扣款",
 		"billedYearly": "每年扣款",
-		"annualMonthlyEquivalent": "折合每月约 {price}",
+
 		"continueToPayment": "继续付款",
 		"startPlus": "开始使用 Tryit Plus",
 		"renewsYearly": "每年以 {price} 自动续期，直到你取消。可随时在“设置”中取消。",

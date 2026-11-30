@@ -27,7 +27,7 @@ export const route = {
 export default function Pricing() {
 	const params = useParams()
 	const location = useLocation()
-	const viewed = new Set<'plus' | 'family'>()
+	const viewed = new Set<'plus' | 'family' | 'pass'>()
 	const data = createAsync(() => getPricing(params.locale ?? defaultLocale, location.search), {
 		deferStream: true,
 	})

@@ -25,7 +25,7 @@ export function ArchivePage(props: { data: ArchivePageData }) {
 	const pricingHref = localizedPath(locale, `/pricing?${new URLSearchParams(pricingQuery)}`)
 	const passHref = localizedPath(
 		locale,
-		`/pricing?${new URLSearchParams({ ...pricingQuery, plan: 'individual_once' })}#plus`,
+		`/pricing?${new URLSearchParams({ ...pricingQuery, plan: 'individual_once' })}#pass`,
 	)
 
 	return (

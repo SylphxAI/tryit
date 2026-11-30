@@ -114,7 +114,7 @@ async fn one_time_pass_requires_reg37_waiver_while_recurring_uses_reg36() {
 }
 
 #[tokio::test]
-async fn checkout_drops_a_currency_money_does_not_price() {
+async fn checkout_refuses_a_currency_money_does_not_price() {
     let (money, fake) =
         fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
     let catalog = parsed(catalog_fixture(&[]));
@@ -133,10 +133,8 @@ async fn checkout_drops_a_currency_money_does_not_price() {
         None,
     )
     .await
-    .unwrap();
-    let body = fake.lock().unwrap().sessions[0].clone();
-    assert!(body.get("currency_code").is_none());
-    assert!(body.get("locale").is_none());
+    .unwrap_err();
+    assert!(fake.lock().unwrap().sessions.is_empty());
 }
 
 #[test]

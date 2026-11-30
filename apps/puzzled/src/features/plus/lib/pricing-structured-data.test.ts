@@ -3,7 +3,6 @@ import type { PlanCard } from '@/lib/billing/plus'
 import { locales } from '@/lib/i18n/config'
 import { createTranslator } from '@/lib/i18n/translate'
 import { pageMetadata } from '@/lib/seo/page-metadata'
-import { formatFamilyMonthlyPerPerson } from './pricing-display'
 import { pricingBuyerFaq, pricingProductJsonLd } from './pricing-structured-data'
 
 const meta = pageMetadata({
@@ -42,7 +41,7 @@ test('Product links to the page and advertises exactly the live open plans', () 
 		url,
 		image: 'https://tryit.fun/og?title=Tryit+Plus',
 		offers: [
-			['3-day pass', '1.99', 'individual_once#plus'],
+			['3-day pass', '1.99', 'individual_once#pass'],
 			['Tryit Plus, monthly', '4.99', 'individual_monthly#plus'],
 			['Tryit Plus, yearly', '39.00', 'individual_yearly#plus'],
 			['Tryit Family, monthly', '7.99', 'family_monthly#family'],
@@ -65,14 +64,6 @@ test('Offer prices use the card’s own currency; yen already arrive in whole un
 	const product = pricingProductJsonLd(t, meta, 'open', [yen])
 	expect(product?.offers).toHaveLength(1)
 	expect(product?.offers[0]).toMatchObject({ price: '10389.00', priceCurrency: 'JPY' })
-})
-
-test('Family Yearly divides the total by 12 months and the seat count before rounding', () => {
-	expect(formatFamilyMonthlyPerPerson(familyYear, 4, 'en-GB')).toBe('£1.50')
-	expect(formatFamilyMonthlyPerPerson(familyYear, 3, 'en-GB')).toBe('£2')
-	expect(
-		formatFamilyMonthlyPerPerson({ ...familyYear, amountMinor: 10389, currency: 'jpy' }, 4, 'ja'),
-	).toBe('￥216')
 })
 
 test.each(locales)('four buyer questions and answers resolve from live terms in %s', (locale) => {
