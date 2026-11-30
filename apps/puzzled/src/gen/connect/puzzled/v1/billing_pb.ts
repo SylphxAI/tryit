@@ -8,10 +8,10 @@
 // option features.json_format = ALLOW;
 /* eslint-disable */
 
+import type { Message } from '@bufbuild/protobuf'
 import type { GenEnum, GenFile, GenMessage, GenService } from '@bufbuild/protobuf/codegenv2'
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from '@bufbuild/protobuf/codegenv2'
 import { file_google_protobuf_cpp_features } from '@bufbuild/protobuf/wkt'
-import type { Message } from '@bufbuild/protobuf'
 
 /**
  * Describes the file puzzled/v1/billing.proto.
