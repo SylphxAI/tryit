@@ -1456,7 +1456,7 @@ for (const width of [1440, 390]) {
 
 					failProgress = 2
 					await page.reload()
-					await expect(warning).toBeVisible()
+					await expect(warning).toHaveCount(1)
 					await expect(picks).toHaveCount(0)
 					await expect(board.getByRole('row').first()).toContainText('C')
 					expect(progressReads).toBe(5)

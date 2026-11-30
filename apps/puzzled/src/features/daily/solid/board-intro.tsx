@@ -53,6 +53,21 @@ export function BoardIntro(props: {
 						<span aria-hidden="true">·</span>
 						<DailyPickCount locale={props.data.locale} count={props.picks ?? 0} />
 					</Show>
+					<Show when={props.progressFailed}>
+						<span aria-hidden="true">·</span>
+						<span class="sr-only" role="status">
+							{t('home.hero.progressUnverified')}
+						</span>
+						<button
+							type="button"
+							class="underline"
+							title={t('home.hero.progressUnverified')}
+							disabled={props.progressPending}
+							onClick={props.retryProgress}
+						>
+							{t('common.retry')}
+						</button>
+					</Show>
 				</div>
 				<Show when={props.changeDifficulty && !props.locked}>
 					<a class="chrome-control play-difficulty" href={`${props.data.canonicalPath}#play`}>
@@ -70,19 +85,6 @@ export function BoardIntro(props: {
 					<span>{t('common.help')}</span>
 				</button>
 			</div>
-			<Show when={props.progressFailed}>
-				<div class="text-sm text-muted-foreground" role="status">
-					{t('home.hero.progressUnverified')}{' '}
-					<button
-						type="button"
-						class="chrome-control min-h-11 underline"
-						disabled={props.progressPending}
-						onClick={props.retryProgress}
-					>
-						{t('common.retry')}
-					</button>
-				</div>
-			</Show>
 			<Show when={!props.locked && props.data.slug !== 'killer-sudoku'}>
 				<div class="play-cue">
 					<p class="text-muted-foreground" data-first-action>
