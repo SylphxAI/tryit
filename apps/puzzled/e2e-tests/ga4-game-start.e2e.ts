@@ -22,9 +22,7 @@ const expectCommand = (page: Page, command: string, name: string) =>
 	expect.poll(() => commands(page)).toContainEqual([command, name, expect.anything()])
 
 async function enterExplicitPlay(page: Page) {
-	await page
-		.locator('[data-home-game="sudoku"]:visible, [data-home-featured="sudoku"]:visible')
-		.click()
+	await page.locator('.game-hero a[href*="start=1"]:visible').click()
 	await expect(page).toHaveURL(/start=1/)
 	await expect(page.locator('[data-play-canvas] .play-board')).toBeVisible()
 }
