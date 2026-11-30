@@ -13,12 +13,10 @@ export function usePricingOfferVisibility() {
 		if (!viewed || viewed.has(card) || typeof IntersectionObserver !== 'function') return
 		let unsubscribe = () => {}
 		onCleanup(() => unsubscribe())
-		const report = () => {
-			if (viewed.has(card) || !cookieConsent().analytics) return
-			viewed.add(card)
-			trackGa4PricingOffer('plus_view', plan)
-		}
 		observeVisible(row, () => {
+			if (viewed.has(card)) return
+			viewed.add(card)
+			const report = () => trackGa4PricingOffer('plus_view', plan)
 			const initial = cookieConsent()
 			if (initial.ready) return report()
 			if (initial.gpc || (!initial.explicit && !initial.unanswered)) return
