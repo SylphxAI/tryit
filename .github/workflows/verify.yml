@@ -56,7 +56,7 @@ jobs:
           filter: blob:none
 
       - id: range
-        uses: SylphxAI/.github/.github/actions/ci-range@821eafc6aa821e29d8292273c6548566495970c4
+        uses: SylphxAI/.github/.github/actions/ci-range@main
         with:
           only: ${{ inputs.lanes }}
           global-patterns: ''
@@ -130,7 +130,7 @@ jobs:
           mv web-build.tar web-build.tar.sha256 web-build-handoff/
 
       - name: run-store put web-build
-        uses: SylphxAI/.github/.github/actions/run-store@90d88da2d60dcd6a3884899c273dd3a7f975be17
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: put
           name: web-build
@@ -190,7 +190,7 @@ jobs:
       - name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
-      - uses: SylphxAI/.github/.github/actions/rust-sccache@9c708c83b4c77914e69b0326780d3870ebd193f8 # SylphxAI/.github #607
+      - uses: SylphxAI/.github/.github/actions/rust-sccache@main
 
       - name: Install protoc
         run: |
@@ -270,7 +270,7 @@ jobs:
           exit 1
 
       - name: run-store get web-build
-        uses: SylphxAI/.github/.github/actions/run-store@90d88da2d60dcd6a3884899c273dd3a7f975be17
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: get
           name: web-build
@@ -425,7 +425,7 @@ jobs:
           fi
 
       - name: run-store get web-build
-        uses: SylphxAI/.github/.github/actions/run-store@90d88da2d60dcd6a3884899c273dd3a7f975be17
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: get
           name: web-build
@@ -502,7 +502,7 @@ jobs:
 
       - name: Store the Playwright report
         if: always() && steps.playwright-report.outputs.path != ''
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: put
           name: a11y-playwright-report
@@ -594,7 +594,7 @@ jobs:
 
       - &get-performance-build
         name: run-store get web-build
-        uses: SylphxAI/.github/.github/actions/run-store@90d88da2d60dcd6a3884899c273dd3a7f975be17
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: get
           name: web-build
@@ -660,7 +660,7 @@ jobs:
 
       - name: Store the Lighthouse report
         if: always() && hashFiles('apps/puzzled/.lighthouseci/**') != ''
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: put
           name: lighthouse-report
@@ -742,7 +742,7 @@ jobs:
       # when it reaches the assertion.
       - name: Store the web vitals report
         if: always() && hashFiles('apps/puzzled/test-results/web-vitals/**') != ''
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: put
           name: web-vitals-report
@@ -807,7 +807,7 @@ jobs:
         run: *install-playwright-browsers
 
       - name: run-store get web-build
-        uses: SylphxAI/.github/.github/actions/run-store@90d88da2d60dcd6a3884899c273dd3a7f975be17
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: get
           name: web-build
@@ -937,7 +937,7 @@ jobs:
 
       - name: Store the Playwright report
         if: always() && steps.playwright-report.outputs.path != ''
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: put
           name: craft-playwright-report
@@ -953,7 +953,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - if: ${{ !cancelled() }}
-        uses: SylphxAI/.github/.github/actions/needs-pass@f27e4105e2da7d681ecebe946634bdda7ba553ba # main
+        uses: SylphxAI/.github/.github/actions/needs-pass@main
         with:
           needs: ${{ toJSON(needs) }}
           required: |

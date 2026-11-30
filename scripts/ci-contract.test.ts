@@ -24,8 +24,8 @@ type Job = {
 type Workflow = { on?: Record<string, unknown> | string[] | string; jobs: Record<string, Job> }
 const workflow = (name: string) => Bun.YAML.parse(read(`.github/workflows/${name}.yml`)) as Workflow
 const reusable = new Set([
-	'SylphxAI/.github/.github/workflows/red-main.yml@25ee18a1893955a28481d1c0035464c610775a26',
-	'SylphxAI/.github/.github/workflows/rust-check.yml@9c708c83b4c77914e69b0326780d3870ebd193f8',
+	'SylphxAI/.github/.github/workflows/red-main.yml@main',
+	'SylphxAI/.github/.github/workflows/rust-check.yml@main',
 	'./.github/workflows/verify.yml',
 ])
 const browserJobs = new Set(['a11y', 'lighthouse', 'vitals', 'craft', 'capture'])
@@ -397,7 +397,7 @@ describe('causal CI selection and verdicts', () => {
 		}
 	})
 
-	test('caller and standalone range selection share immutable semantics and overlapping lane inputs', () => {
+	test('caller and standalone range selection use the same shared action and overlapping lane inputs', () => {
 		const range = (job: Job) => job.steps?.find((step) => step.id === 'range')
 		const caller = range(ci['fast-gate'])
 		const standalone = range(verify.plan)
@@ -412,7 +412,7 @@ describe('causal CI selection and verdicts', () => {
 					}),
 			)
 		expect(caller?.uses).toBe(
-			'SylphxAI/.github/.github/actions/ci-range@821eafc6aa821e29d8292273c6548566495970c4',
+			'SylphxAI/.github/.github/actions/ci-range@main',
 		)
 		expect(standalone?.uses).toBe(caller?.uses)
 		expect(caller?.with?.['global-patterns']).toBe('')

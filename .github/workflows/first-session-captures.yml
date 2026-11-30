@@ -47,7 +47,7 @@ jobs:
           CAPTURE_NYT: ${{ github.event_name == 'pull_request' || inputs.capture_nyt }}
       - name: Store first-session captures
         if: always() && hashFiles('artifacts/first-session/**') != ''
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d
+        uses: SylphxAI/.github/.github/actions/run-store@main
         with:
           mode: put
           name: first-session-${{ github.run_id }}

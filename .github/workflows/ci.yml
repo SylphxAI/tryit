@@ -41,7 +41,7 @@ jobs:
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
     timeout-minutes: 5
     steps:
-      - uses: SylphxAI/.github/.github/actions/main-red-gate@05ac6474b96425bcb4965addd025a93e061b66c4 # main 05ac647 (SylphxAI/.github, current handler)
+      - uses: SylphxAI/.github/.github/actions/main-red-gate@main
         with:
           mode: observe
 
@@ -70,7 +70,7 @@ jobs:
           python3 -B -m unittest discover -s .github/scripts -p 'test_product_standard.py'
 
       - id: range
-        uses: SylphxAI/.github/.github/actions/ci-range@821eafc6aa821e29d8292273c6548566495970c4
+        uses: SylphxAI/.github/.github/actions/ci-range@main
         with:
           global-patterns: ''
           lanes: |
@@ -81,9 +81,9 @@ jobs:
             migrations: apps/puzzled/atlas/* apps/puzzled/atlas.hcl crates/puzzled-server/src/*_tests.rs crates/puzzled-server/src/capabilities/preferences/* scripts/check-migration-order* .github/workflows/ci.yml
 
       - name: Non-v7 ids on added lines
-        uses: SylphxAI/.github/.github/actions/identifiers@e4a5ea41cbcc87cd93914f89f0d7c3981c868bf9
+        uses: SylphxAI/.github/.github/actions/identifiers@main
 
-      - uses: SylphxAI/.github/.github/actions/chat-senders@5cfd55a41435cca8e4b7caf6506faf04ca08d200
+      - uses: SylphxAI/.github/.github/actions/chat-senders@main
         with:
           mode: fail
 
@@ -157,7 +157,7 @@ jobs:
           exit 1
 
       - name: Workflow parse
-        uses: SylphxAI/.github/.github/actions/workflow-lint@d123f464e4e76ec1fcb960e9a3d158dadbf2fdf0 # main
+        uses: SylphxAI/.github/.github/actions/workflow-lint@main
         with:
           contract-mode: enforce
 
@@ -247,7 +247,7 @@ jobs:
       - name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
-      - uses: SylphxAI/.github/.github/actions/rust-sccache@9c708c83b4c77914e69b0326780d3870ebd193f8 # SylphxAI/.github #607
+      - uses: SylphxAI/.github/.github/actions/rust-sccache@main
 
       # One workspace of two crates; the server depends on core, so both run.
       # Database-backed tests skip here (no PUZZLED_TEST_DATABASE_URL); the
@@ -375,7 +375,7 @@ jobs:
       - name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
-      - uses: SylphxAI/.github/.github/actions/rust-sccache@9c708c83b4c77914e69b0326780d3870ebd193f8 # SylphxAI/.github #607
+      - uses: SylphxAI/.github/.github/actions/rust-sccache@main
 
       # The tests that apply apps/puzzled/atlas/migrations to a throwaway
       # database (billing flow and cutover, Money access, result shares, account
@@ -440,7 +440,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - if: ${{ !cancelled() }}
-        uses: SylphxAI/.github/.github/actions/needs-pass@f27e4105e2da7d681ecebe946634bdda7ba553ba # main
+        uses: SylphxAI/.github/.github/actions/needs-pass@main
         with:
           needs: ${{ toJSON(needs) }}
           required: |
