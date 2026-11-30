@@ -84,7 +84,6 @@
 		}
 	},
 	"trial": {
-		"earnedWeek": "¿Acabas de llegar a Tryit? Inicia sesión y termina un puzle diario en tres días distintos para ganar 7 días de Plus. Sin tarjeta ni renovación automática.",
 		"endsOn": "Tu semana gratis de Tryit Plus termina el {date}. No se cobra nada y todo lo que hayas completado se queda en tus estadísticas.",
 		"endingSoon": "Tu prueba gratuita de Tryit Plus termina el {date}. Gracias por probarlo. Puedes cancelar cuando quieras antes de esa fecha."
 	},

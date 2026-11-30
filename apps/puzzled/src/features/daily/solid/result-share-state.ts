@@ -90,24 +90,27 @@ export function createResultShare(
 	async function shareChallenge(surface: ShareSurface, action: 'copy_challenge' | 'native_share') {
 		if (!beginShare()) return
 		try {
-			const card = model()
-			// Start copy/share in the original click. A slow ID must not hold up the gesture.
-			void recordShareTap(card, action)?.then((id) => {
-				if (id && !disposed) setShareId(id)
-			})
-			// Only the validated squares enter the caption, never free-form board text.
-			const rows = props.shareText?.trim().split('\n')
-			const squares =
-				rows &&
-				card.pattern?.map((row, i) => [...rows[i].trim()].slice(0, row.length).join('')).join('\n')
-			const caption = [squares, resultCardTextAlternative(card, strings)]
+			let card = model()
+			const tap = recordShareTap(card, action)
+			if (tap && action === 'copy_challenge') {
+				// Keep the first tap usable even if the prefetch hasn't returned yet.
+				// With an ID already available, don't wait before using the clipboard.
+				if (!shareId()) {
+					const id = await tap
+					if (disposed) return
+					if (id) setShareId(id)
+					card = model()
+				}
+			}
+			const caption = [props.shareText, resultCardTextAlternative(card, strings)]
 				.filter(Boolean)
 				.join('\n\n')
+			// Native share needs the original click's user activation. Use the
+			// prefetched ID if ready, or the playable link already on the card.
 			const outcome = await shareResultText(caption, {
 				preferClipboard: action === 'copy_challenge',
 			})
 			if (outcome === 'copied') setFeedback({ surface, message: 'gameResult.challengeCopied' })
-			if (outcome === 'shared') setFeedback({ surface, message: 'share.card.opened' })
 			if (outcome === 'unavailable') {
 				setFeedback({ surface, message: 'share.card.unavailable', caption })
 			}

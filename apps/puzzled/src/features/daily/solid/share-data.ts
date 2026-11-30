@@ -105,8 +105,8 @@ export async function readShareLanding(
 			card: shared
 				? sharedResultCard(shared, {
 						origin,
-						gameName: gameName(shared.gameSlug),
-						theme: getGameMetadata(shared.gameSlug)?.display.theme ?? 'slate',
+						gameName: playName,
+						theme: getGameMetadata(target.gameSlug)?.display.theme ?? 'slate',
 						locale,
 					})
 				: null,
@@ -117,7 +117,6 @@ export async function readShareLanding(
 					: null,
 			sameAsShared: target.sameAsShared,
 			playName,
-			useTodayLabel: !target.sameAsShared && (Boolean(shared) || !fallbackGame),
 			startSlug,
 			playHref: localizedPath(
 				locale,

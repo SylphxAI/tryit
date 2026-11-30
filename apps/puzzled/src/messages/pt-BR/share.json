@@ -27,8 +27,7 @@
 		"altOnDay": " em {day}",
 		"altTemplate": "Tryit - {game}{day}. {result}",
 		"altDetailsTemplate": " {details}.",
-		"opened": "Menu de compartilhamento aberto.",
-		"altLinkTemplate": "\n\nQue tal jogar também? {link}",
+		"altLinkTemplate": " Jogue: {link}",
 		"detailSeparator": ", ",
 		"saved": "Imagem do cartão salva.",
 		"caption": "Texto do resultado"

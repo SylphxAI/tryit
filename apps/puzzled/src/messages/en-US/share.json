@@ -27,8 +27,7 @@
 		"altOnDay": " on {day}",
 		"altTemplate": "Tryit - {game}{day}. {result}",
 		"altDetailsTemplate": " {details}.",
-		"opened": "Share opened.",
-		"altLinkTemplate": "\n\nGive it a try: {link}",
+		"altLinkTemplate": " Play: {link}",
 		"detailSeparator": ", ",
 		"saved": "Card image saved.",
 		"caption": "Result caption"

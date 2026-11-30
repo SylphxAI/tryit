@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { getTodaysFreeGame } from '@/lib/free-rotation'
-import { gamePath } from '@/lib/game-slug'
 import { productDayKey } from '@/lib/product-day'
 import { readShareLanding } from './share-data'
 
@@ -73,27 +71,4 @@ describe('share landing play CTA', () => {
 			expect(page.playHref).not.toContain('#play')
 		}
 	})
-})
-
-test('16:00 UTC changes the invite to today without relabelling the original result', async () => {
-	const before = new Date('2026-11-27T15:59:59Z')
-	const after = new Date('2026-11-27T16:00:00Z')
-	shared = {
-		gameSlug: 'nonogram',
-		puzzleDate: productDayKey(before),
-		status: 'won',
-		difficulty: 'hard',
-	}
-	const result = await readShareLanding('zh-HK', ID, '?utm_source=friend', request, after)
-	if (result.kind !== 'page') throw new Error('expected page')
-	const { page } = result
-	expect(page.startSlug).toBeNull()
-	expect(page.memory).toBeNull()
-	expect(page.useTodayLabel).toBe(true)
-	expect(page.card?.gameSlug).toBe('nonogram')
-	expect(page.card?.gameName).not.toBe(page.playName)
-	expect(page.playHref).toBe(
-		`/zh-HK${gamePath(getTodaysFreeGame(after))}?ref=${ID}&utm_source=friend`,
-	)
-	expect(page.playHref).not.toMatch(/mode=archive|date=/)
 })

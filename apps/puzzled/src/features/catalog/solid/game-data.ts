@@ -1,5 +1,5 @@
 import { readMessage, relatedCatalogSlugs } from '@/features/catalog/lib/catalog'
-import { gameMetaDescription, gameMetaGenre, gameMetaTitle } from '@/features/catalog/lib/game-meta'
+import { gameMetaDescription, gameMetaTitle } from '@/features/catalog/lib/game-meta'
 import {
 	howToStructuredData,
 	parseGameFaq,
@@ -58,16 +58,15 @@ export function buildGamePage(locale: Locale, slug: string, origin: string, now:
 	const rulesTitle = tc('gamePage.howToPlayTitle', { game: name })
 	// Share cards must remain fetchable outside a local browser.
 	const imageOrigin = isLoopbackHostname(new URL(origin).hostname) ? PRODUCTION_SITE_ORIGIN : origin
-	const genre = gameMetaGenre(tc, locale, game.slug, metadata.category)
 	const meta = pageMetadata({
 		locale,
 		path,
 		baseUrl: origin,
-		title: gameMetaTitle(tc, name, genre),
+		title: gameMetaTitle(tc, name, metadata.category),
 		description: gameMetaDescription(
 			tc,
 			name,
-			genre,
+			metadata.category,
 			description,
 			locale.startsWith('zh') ? '。' : '.',
 		),

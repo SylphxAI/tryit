@@ -68,12 +68,7 @@ export function DailyUnlock(props: {
 	const [prices] = createResource(
 		ready,
 		() =>
-			readUnlockPrices(locale).catch(() => ({
-				cards: [],
-				currency: currencyForLocale(locale),
-				familyMax: 0,
-				showFreeWeek: false,
-			})),
+			readUnlockPrices(locale).catch(() => ({ cards: [], currency: currencyForLocale(locale) })),
 		{ initialValue: null },
 	)
 	let reported = false
@@ -107,22 +102,16 @@ export function DailyUnlock(props: {
 		locale,
 		`/pricing?${new URLSearchParams({ callbackUrl, trigger })}`,
 	)
-	const familyMax = () => prices.latest?.familyMax ?? 0
 	const passHref = localizedPath(
 		locale,
 		`/pricing?${new URLSearchParams({ plan: 'individual_once', callbackUrl, trigger })}#plus`,
 	)
 	const pass = () => (archive ? passOfferFor(prices.latest?.cards ?? null, locale) : null)
 	const actions = () => (
-		<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<a class={playButton} href={pricingHref}>
 				{t('plus.unlock.cta')}
 			</a>
-			<Show when={!archive && familyMax() > 0}>
-				<a class="chrome-control min-h-12 underline" href={`${pricingHref}#family`}>
-					{t('plus.pricing.familyLink', { count: familyMax() })}
-				</a>
-			</Show>
 			<a class="chrome-control min-h-12 underline" href={catalog}>
 				{t('plus.unlock.backToToday')}
 			</a>
@@ -181,11 +170,8 @@ export function DailyUnlock(props: {
 					})}
 				</p>
 			</Show>
-			<Show when={!archive && remaining() !== 0 && prices.latest?.showFreeWeek}>
-				<p class="rounded-xl bg-muted p-3 text-sm text-foreground">{t('plus.trial.earnedWeek')}</p>
-			</Show>
-			<Show when={archive || remaining() !== 0}>{actions()}</Show>
-			<Show when={archive || remaining() !== 0 ? prices.latest : null}>
+			{archive && actions()}
+			<Show when={prices.latest}>
 				{(value) => (
 					<UnlockPlanList
 						cards={
@@ -212,6 +198,7 @@ export function DailyUnlock(props: {
 					callbackUrl={callbackUrl}
 				/>
 			</Show>
+			{!archive && actions()}
 		</div>
 	)
 }

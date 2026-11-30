@@ -4,38 +4,16 @@ import {
 	type CatalogCategoryFilter,
 	readMessage,
 } from '@/features/catalog/lib/catalog'
-import {
-	USE_CASE_SLUGS,
-	type UseCaseSlug,
-	useCasePath,
-} from '@/features/marketing/components/use-case-slugs'
 import { getAllGameMetadata } from '@/games/registry'
 import { getTodaysFreeGame } from '@/lib/free-rotation'
 import { gamePath } from '@/lib/game-slug'
-import { defaultLocale, type Locale, localeGroups } from '@/lib/i18n/config'
+import type { Locale } from '@/lib/i18n/config'
 import { createTranslator } from '@/lib/i18n/translate'
 import { ogImagePath, pageMetadata } from '@/lib/seo/page-metadata'
 import { localizedPath } from '@/lib/seo/urls'
 import { siteShellData } from '@/shared/solid/site-shell-data'
 
 const FAQ_KEYS = ['start', 'rotation', 'account', 'share'] as const
-
-// These guides are published only in English; their links always use the
-// canonical edition, including from the UK catalog.
-const GUIDE_LABELS: Record<UseCaseSlug, string> = {
-	'daily-word-and-logic-puzzles-online': 'Daily word and logic puzzles online',
-	'family-brain-games-no-ads': 'Ad-free brain games for families',
-	'quick-brain-break-no-sign-up': 'Quick brain breaks with no sign-up',
-}
-
-function buildGuideLinks(locale: Locale) {
-	if (!localeGroups.english.includes(locale)) return undefined
-	return {
-		title: 'Puzzle guides',
-		language: defaultLocale,
-		links: USE_CASE_SLUGS.map((slug) => ({ href: useCasePath(slug), label: GUIDE_LABELS[slug] })),
-	}
-}
 
 export function buildCatalogPage(locale: Locale, origin: string, now: Date) {
 	const t = createTranslator(locale)
@@ -71,7 +49,6 @@ export function buildCatalogPage(locale: Locale, origin: string, now: Date) {
 		entries,
 		filters,
 		faqs,
-		guides: buildGuideLinks(locale),
 		path,
 		shell,
 		meta: pageMetadata({

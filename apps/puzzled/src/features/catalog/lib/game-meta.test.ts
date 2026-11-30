@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { type GameSlug, getAllGameMetadata } from '@/games/registry'
+import { getAllGameMetadata } from '@/games/registry'
 import { slugToCamelCase } from '@/lib/game-slug'
 import type { Locale } from '@/lib/i18n/config'
 import { resolveLocale } from '../../../../scripts/i18n-resolved-catalogue'
-import { gameMetaDescription, gameMetaGenre, gameMetaTitle, withTerminalStop } from './game-meta'
+import { gameMetaDescription, gameMetaTitle, withTerminalStop } from './game-meta'
 
 type Json = Record<string, unknown>
 
@@ -28,9 +28,8 @@ describe('game page search metadata', () => {
 		const seen = new Set<string>()
 		for (const meta of getAllGameMetadata()) {
 			const copy = gameCopy('en-US', meta.slug)
-			const genre = gameMetaGenre(t, 'en-US', meta.slug as GameSlug, meta.category)
-			const title = gameMetaTitle(t, copy.name, genre)
-			const description = gameMetaDescription(t, copy.name, genre, copy.description, '.')
+			const title = gameMetaTitle(t, copy.name, meta.category)
+			const description = gameMetaDescription(t, copy.name, meta.category, copy.description, '.')
 			expect(title).toContain('daily')
 			expect(title.toLowerCase()).not.toContain('free')
 			expect(`${title} | Tryit`.length).toBeLessThanOrEqual(60)
@@ -45,8 +44,7 @@ describe('game page search metadata', () => {
 		for (const locale of ['zh-HK', 'zh-TW', 'zh-CN'] as const) {
 			const t = reader(locale)
 			for (const meta of getAllGameMetadata()) {
-				const genre = gameMetaGenre(t, locale, meta.slug as GameSlug, meta.category)
-				const title = gameMetaTitle(t, gameCopy(locale, meta.slug).name, genre)
+				const title = gameMetaTitle(t, gameCopy(locale, meta.slug).name, meta.category)
 				expect(title).not.toContain('免費')
 				expect(title).not.toContain('免费')
 			}
@@ -68,10 +66,9 @@ describe('game page search metadata', () => {
 			for (const meta of getAllGameMetadata()) {
 				const copy = gameCopy(locale, meta.slug)
 				const stop = locale.startsWith('zh') ? '。' : '.'
-				const genre = gameMetaGenre(t, locale, meta.slug as GameSlug, meta.category)
 				const text = [
-					gameMetaTitle(t, copy.name, genre),
-					gameMetaDescription(t, copy.name, genre, copy.description, stop),
+					gameMetaTitle(t, copy.name, meta.category),
+					gameMetaDescription(t, copy.name, meta.category, copy.description, stop),
 				].join(' ')
 				expect(text).not.toMatch(/[{}]/)
 			}

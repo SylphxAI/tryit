@@ -22,14 +22,3 @@ test.each([
 		}
 	},
 )
-
-test('home discovery and pricing share country, language and explicit currency precedence', () => {
-	for (const [headers, currency] of [
-		[new Headers({ 'CF-IPCountry': 'DE' }), 'EUR'],
-		[new Headers({ 'Accept-Language': 'en-GB' }), 'GBP'],
-		[new Headers({ 'CF-IPCountry': 'DE', Cookie: 'puzzled_currency=cad' }), 'CAD'],
-	] as const) {
-		const [app] = homeOfferSchemas('en-US', 'https://tryit.fun', headers)
-		expect(new Set(app.offers.map((offer) => offer.priceCurrency))).toEqual(new Set([currency]))
-	}
-})

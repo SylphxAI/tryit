@@ -84,7 +84,6 @@
 		}
 	},
 	"trial": {
-		"earnedWeek": "Chegou agora ao Tryit? Entre e termine um quebra-cabeça diário em três dias diferentes para ganhar 7 dias de Plus. Sem cartão nem renovação automática.",
 		"endsOn": "Sua semana grátis do Tryit Plus termina em {date}. Nada será cobrado, e tudo o que você concluiu continua nas suas estatísticas.",
 		"endingSoon": "Seu teste grátis do Tryit Plus termina em {date}. Agradecemos por experimentar. Você pode cancelar quando quiser antes dessa data."
 	},

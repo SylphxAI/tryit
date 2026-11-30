@@ -117,17 +117,19 @@ export function resolveKnownGameSlug(raw: string | null | undefined): string | n
 }
 
 /**
- * A current share invites the same game for side-by-side comparison. A stale
- * result invites today's featured game, never an archived board.
+ * Which module the landing invites the visitor to play: always the sender's
+ * canonical game slug when valid (falling back to today's free module only for
+ * unknown slugs). `sameAsShared` is true when it is also today's puzzle so the
+ * landing enables side-by-side result comparison.
  */
 export function landingPlayTarget(
 	shared: Pick<SharedResult, 'gameSlug' | 'dayKey'>,
 	today: { dayKey: string; freeGameSlug: string },
 ): { gameSlug: string; sameAsShared: boolean } {
 	const known = resolveKnownGameSlug(shared.gameSlug)
-	return known && shared.dayKey === today.dayKey
-		? { gameSlug: known, sameAsShared: true }
-		: { gameSlug: today.freeGameSlug, sameAsShared: false }
+	const gameSlug = known ?? today.freeGameSlug
+	const sameAsShared = shared.dayKey === today.dayKey && known === gameSlug
+	return { gameSlug, sameAsShared }
 }
 
 /**

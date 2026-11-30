@@ -2,7 +2,7 @@
 	"name": "Arithmo",
 	"tagline": "8 characters • Math puzzle",
 	"highlight": "Equation puzzle",
-	"description": "Use tile clues to guess the hidden equation in 6 tries.",
+	"description": "Guess the equation in 6 tries",
 	"howToPlay": "How to Play",
 	"rules": {
 		"title": "How to Play",
