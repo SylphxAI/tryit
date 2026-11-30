@@ -90,19 +90,19 @@ function PricingBody({ data }: { data: PricingData }) {
 	const familyYear = yearly(true)
 	const familyMonth = monthly(true)
 	const initial = (family: boolean, fallback: PlanCard | undefined) => {
-		if (!currencySwitch)
+		const carried = family ? currencySwitch?.family : currencySwitch?.plus
+		if (carried == null)
 			return (
 				cards.find(
 					(card) => card.family === family && card.interval !== 'once' && card.id === plan,
 				) ?? fallback
 			)
-		if (currencySwitch.currency !== currency) return undefined
-		const id = family ? currencySwitch.family : currencySwitch.plus
+		if (currencySwitch?.currency !== currency) return undefined
 		return cards.find(
 			(card) =>
 				card.family === family &&
 				card.interval !== 'once' &&
-				card.id === id &&
+				card.id === carried &&
 				card.currency === currencySwitch.currency,
 		)
 	}

@@ -101,3 +101,14 @@ test('never compares annual and monthly amounts across a currency fallback', () 
 		individualUnlockPlans(cards.filter((card) => card.interval !== 'year')).map((c) => c.id),
 	).toEqual(['individual_once', 'individual_monthly'])
 })
+
+test('a published URL quote overrides both geo and a saved preference without changing the cookie', () => {
+	const headers = new Headers({ cookie: 'puzzled_currency=jpy', 'CF-IPCountry': 'JP' })
+	const selected = selectPricingPlans(fixture, headers, 'en-US', 'USD')
+	expect(selected.currency).toBe('usd')
+	expect(selected.cards.every((card) => card.currency === 'usd')).toBe(true)
+	expect(headers.get('cookie')).toBe('puzzled_currency=jpy')
+	for (const missing of ['cad', 'USD<script>']) {
+		expect(selectPricingPlans(fixture, headers, 'en-US', missing).currency).toBe('jpy')
+	}
+})

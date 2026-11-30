@@ -33,16 +33,31 @@ export function pricingProductJsonLd(
 		brand: { '@type': 'Brand', name: 'Tryit' },
 		url,
 		image: meta.openGraph.images[0]?.url,
-		offers: cards.map((card) => ({
-			'@type': 'Offer',
-			name:
-				card.interval === 'once'
-					? t('plus.pricing.weekendPass', { days: card.accessDays })
-					: t(`plus.subscription.plan.${card.id}`),
-			price: minorUnitsToMajor(card.amountMinor, card.currency).toFixed(2),
-			priceCurrency: card.currency.toUpperCase(),
-			availability: 'https://schema.org/InStock',
-			url: `${url}?${new URLSearchParams({ plan: card.id })}#${card.interval === 'once' ? 'pass' : card.family ? 'family' : 'plus'}`,
-		})),
+		offers: cards.map((card) => {
+			const price = minorUnitsToMajor(card.amountMinor, card.currency).toFixed(2)
+			const priceCurrency = card.currency.toUpperCase()
+			const parameters = new URLSearchParams({ plan: card.id, quoteCurrency: card.currency })
+			const section = card.interval === 'once' ? 'pass' : card.family ? 'family' : 'plus'
+			return {
+				'@type': 'Offer',
+				name:
+					card.interval === 'once'
+						? t('plus.pricing.weekendPass', { days: card.accessDays })
+						: t(`plus.subscription.plan.${card.id}`),
+				price,
+				priceCurrency,
+				availability: 'https://schema.org/InStock',
+				url: `${url}?${parameters}#${section}`,
+				priceSpecification: {
+					'@type': 'UnitPriceSpecification',
+					price,
+					priceCurrency,
+					...(card.currency !== 'hkd' &&
+					(card.taxBehavior === 'inclusive' || card.taxBehavior === 'exclusive')
+						? { valueAddedTaxIncluded: card.taxBehavior === 'inclusive' }
+						: {}),
+				},
+			}
+		}),
 	}
 }

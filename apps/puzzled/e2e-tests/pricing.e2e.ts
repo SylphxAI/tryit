@@ -106,7 +106,7 @@ const pricingLegalCases = [
 	['en-GB', 'gbp', '£3', '£5', '£50', '£9', '£90', 'taxInclusive'],
 	['en-US', 'cad', 'CA$5', 'CA$8', 'CA$80', 'CA$12', 'CA$120', 'taxExclusive'],
 	['en-US', 'eur', '€3', '€5', '€50', '€9', '€90', 'taxInclusive'],
-	['en-US', 'hkd', 'HK$28', 'HK$38', 'HK$380', 'HK$68', 'HK$680', null],
+	['en-US', 'hkd', 'HK$28', 'HK$38', 'HK$380', 'HK$68', 'HK$680', 'taxNone'],
 	['zh-TW', 'twd', 'NT$98', 'NT$158', 'NT$1,580', 'NT$288', 'NT$2,880', 'taxInclusive'],
 	['en-US', 'jpy', '¥480', '¥800', '¥8,000', '¥1,280', '¥12,800', 'taxInclusive'],
 ] as const
@@ -122,27 +122,51 @@ for (const [
 	tax,
 ] of pricingLegalCases) {
 	for (const viewport of [MOBILE, DESKTOP]) {
-		test(`Paper #1 pricing: ${locale}/${currency} ${viewport.width}×${viewport.height}`, async ({
+		test(`Direct regional quote: ${locale}/${currency} ${viewport.width}×${viewport.height}`, async ({
 			page,
-			context,
-			baseURL,
 		}) => {
-			if (!baseURL) throw new Error('A fixture URL is required')
 			await page.setViewportSize(viewport)
 			const errors: string[] = []
 			page.on('pageerror', (error) => errors.push(error.message))
 			page.on('console', (message) => {
 				if (message.type() === 'error') errors.push(message.text())
 			})
-			await context.addCookies([{ name: CURRENCY_COOKIE, value: currency, url: baseURL }])
+			await page.setExtraHTTPHeaders({ 'CF-IPCountry': currency === 'eur' ? 'US' : 'DE' })
 			await page.addInitScript((key) => localStorage.setItem(key, 'denied'), CONSENT_KEY)
 			const prefix = locale === defaultLocale ? '' : `/${locale}`
 			const t = createTranslator(locale)
 			const copy = (key: string) => t(`plus.pricing.${key}`)
-			await page.goto(`${prefix}/pricing`)
+			await page.goto(`${prefix}/pricing?quoteCurrency=${currency}`)
+			const select = page.getByRole('combobox', { name: copy('currencyLabel'), exact: true })
+			await expect(select).toHaveValue(currency)
+			expect(
+				await select
+					.locator('option')
+					.evaluateAll((options) =>
+						options.map((option) => (option as HTMLOptionElement).value).sort(),
+					),
+			).toEqual([
+				'aud',
+				'cad',
+				'eur',
+				'gbp',
+				'hkd',
+				'idr',
+				'jpy',
+				'krw',
+				'myr',
+				'nzd',
+				'php',
+				'sgd',
+				'thb',
+				'twd',
+				'usd',
+				'vnd',
+			])
 			await expect(page.locator('html')).toHaveAttribute('lang', locale)
 			const pass = page.locator('#pass')
 			await expect(pass.getByText(passPrice, { exact: true })).toBeVisible()
+			await expect(pass.getByText(copy(tax), { exact: true })).toBeVisible()
 			await expect(pass.getByRole('checkbox')).not.toBeChecked()
 			await expect(pass.getByRole('button')).toBeDisabled()
 			for (const [id, monthly, yearly] of [
@@ -159,8 +183,19 @@ for (const [
 				).toBeVisible()
 				await expect(card.getByText(copy('twoMonthsFree'), { exact: true })).toBeVisible()
 				await expect(card.getByRole('checkbox')).toHaveCount(0)
-				if (tax) await expect(card.getByText(copy(tax), { exact: true })).toBeVisible()
-				else await expect(card.getByText(/applicable tax|tax included/i)).toHaveCount(0)
+				await expect(card.getByText(copy(tax), { exact: true })).toBeVisible()
+			}
+			const schemas = await page.locator('script[type="application/ld+json"]').allTextContents()
+			const product = schemas
+				.map((script) => JSON.parse(script))
+				.find((schema) => schema['@type'] === 'Product')
+			expect(product.offers).toHaveLength(5)
+			for (const offer of product.offers) {
+				expect(new URL(offer.url).searchParams.get('quoteCurrency')).toBe(currency)
+				expect(offer.priceCurrency).toBe(currency.toUpperCase())
+				expect(offer.priceSpecification.valueAddedTaxIncluded).toBe(
+					tax === 'taxNone' ? undefined : tax === 'taxInclusive',
+				)
 			}
 			await page.evaluate(() => document.fonts.ready)
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
@@ -706,6 +741,9 @@ const CHECKOUT_PLANS = [
 	{ id: 'family_yearly', offer: 'family', interval: 'year' },
 ] as const
 const CHECKOUT_PRICES = {
+	cad: ['CA$5', 'CA$8', 'CA$80', 'CA$12', 'CA$120'],
+	gbp: ['£3', '£5', '£50', '£9', '£90'],
+	hkd: ['HK$28', 'HK$38', 'HK$380', 'HK$68', 'HK$680'],
 	eur: ['€3', '€5', '€50', '€9', '€90'],
 	usd: ['$3', '$5', '$50', '$9', '$90'],
 	jpy: ['¥480', '¥800', '¥8,000', '¥1,280', '¥12,800'],
@@ -723,11 +761,7 @@ for (const mobile of [false, true]) {
 		for (const [currency, prices] of Object.entries(CHECKOUT_PRICES)) {
 			test(`all five plans send the selected ${currency.toUpperCase()} and only the pass requires a waiver`, async ({
 				page,
-				context,
-				baseURL,
 			}) => {
-				if (!baseURL) throw new Error('Pricing requires a browser base URL')
-				await context.addCookies([{ name: 'puzzled_currency', value: currency, url: baseURL }])
 				await page.addInitScript((key) => localStorage.setItem(key, 'denied'), CONSENT_KEY)
 				await page.route('**/v1/guest/session', (route) =>
 					route.fulfill({ json: { issued: true } }),
@@ -750,7 +784,9 @@ for (const mobile of [false, true]) {
 					.getByRole('button', { name: 'Continue to payment', exact: true })
 				const hydrated = page.waitForResponse('**/api/consent-context')
 				try {
-					await page.goto('/pricing?plan=individual_once', { waitUntil: 'domcontentloaded' })
+					await page.goto(`/pricing?plan=individual_once&quoteCurrency=${currency}`, {
+						waitUntil: 'domcontentloaded',
+					})
 					await expect(page.getByLabel('Currency', { exact: true })).toHaveValue(currency)
 					await expect(waiver).not.toBeChecked()
 					await expect(passCta).toBeDisabled()

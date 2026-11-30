@@ -1,6 +1,7 @@
 {
 	"pricing": {
 		"taxExclusive": "另加適用稅費。",
+		"taxNone": "不加收增值稅或商品及服務稅。",
 		"unavailableTitle": "Tryit Plus 方案暫時無法顯示",
 		"unavailableBody": "無法載入方案和價格，請稍後再試。",
 		"currencyPlanUnavailable": "先前選擇的方案不支援此幣別。請選擇方案後繼續。",

@@ -24,16 +24,14 @@ use self::catalog::CatalogSlot;
 use self::entitlements::GrantCache;
 use self::transport::REQUEST_TIMEOUT;
 
-pub use self::catalog::{
-    Catalog, CatalogLicence, CatalogLicenceTerm, CatalogPrice, CatalogProduct, CatalogSpec,
-    CATALOG_CACHE_TTL,
-};
+pub use self::catalog::CATALOG_CACHE_TTL;
 pub use self::checkout::{ClaimedCheckout, CreatedCheckout};
 pub use self::entitlements::{Grant, DENIED_CACHE_TTL, FAILED_CACHE_TTL, GRANT_CACHE_TTL};
 pub use self::error::MoneyError;
 pub use self::subscriptions::Subscription;
 pub use self::transport::resolve_env_url;
 pub(super) use self::transport::sdk;
+pub use sylphx::money::Catalog;
 
 const DEFAULT_API_URL: &str = "https://api.sylphx.com";
 

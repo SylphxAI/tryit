@@ -1,0 +1,190 @@
+{
+	"name": "orgs/o/projects/p/envs/e/price_catalogs/default",
+	"spec": {
+		"products": [
+			{
+				"key": "puzzled_plus",
+				"displayName": "Tryit Plus",
+				"features": {
+					"plus": "true",
+					"seats": "1"
+				},
+				"prices": [
+					{
+						"key": "plus_individual_monthly",
+						"recurringInterval": "month",
+						"taxBehavior": "inclusive",
+						"unitAmounts": {
+							"HKD": "3800",
+							"TWD": "15800",
+							"GBP": "500",
+							"EUR": "500",
+							"JPY": "800",
+							"KRW": "6800",
+							"MYR": "2000",
+							"SGD": "1000",
+							"AUD": "800",
+							"NZD": "1000",
+							"THB": "17800",
+							"PHP": "31800",
+							"IDR": "9800000",
+							"VND": "128000"
+						}
+					},
+					{
+						"key": "plus_individual_monthly_exclusive",
+						"recurringInterval": "month",
+						"taxBehavior": "exclusive",
+						"unitAmounts": { "USD": "500", "CAD": "800" }
+					},
+					{
+						"key": "plus_individual_yearly",
+						"recurringInterval": "year",
+						"taxBehavior": "inclusive",
+						"unitAmounts": {
+							"HKD": "38000",
+							"TWD": "158000",
+							"GBP": "5000",
+							"EUR": "5000",
+							"JPY": "8000",
+							"KRW": "68000",
+							"MYR": "20000",
+							"SGD": "10000",
+							"AUD": "8000",
+							"NZD": "10000",
+							"THB": "178000",
+							"PHP": "318000",
+							"IDR": "98000000",
+							"VND": "1280000"
+						}
+					},
+					{
+						"key": "plus_individual_yearly_exclusive",
+						"recurringInterval": "year",
+						"taxBehavior": "exclusive",
+						"unitAmounts": { "USD": "5000", "CAD": "8000" }
+					}
+				]
+			},
+			{
+				"key": "puzzled_plus_family",
+				"displayName": "Tryit Family",
+				"features": {
+					"family": "true",
+					"plus": "true",
+					"seats": "4"
+				},
+				"prices": [
+					{
+						"key": "plus_family_monthly",
+						"recurringInterval": "month",
+						"taxBehavior": "inclusive",
+						"unitAmounts": {
+							"HKD": "6800",
+							"TWD": "28800",
+							"GBP": "900",
+							"EUR": "900",
+							"JPY": "1280",
+							"KRW": "10800",
+							"MYR": "3000",
+							"SGD": "1800",
+							"AUD": "1200",
+							"NZD": "1500",
+							"THB": "27800",
+							"PHP": "51800",
+							"IDR": "14800000",
+							"VND": "208000"
+						}
+					},
+					{
+						"key": "plus_family_monthly_exclusive",
+						"recurringInterval": "month",
+						"taxBehavior": "exclusive",
+						"unitAmounts": { "USD": "900", "CAD": "1200" }
+					},
+					{
+						"key": "plus_family_yearly",
+						"recurringInterval": "year",
+						"taxBehavior": "inclusive",
+						"unitAmounts": {
+							"HKD": "68000",
+							"TWD": "288000",
+							"GBP": "9000",
+							"EUR": "9000",
+							"JPY": "12800",
+							"KRW": "108000",
+							"MYR": "30000",
+							"SGD": "18000",
+							"AUD": "12000",
+							"NZD": "15000",
+							"THB": "278000",
+							"PHP": "518000",
+							"IDR": "148000000",
+							"VND": "2080000"
+						}
+					},
+					{
+						"key": "plus_family_yearly_exclusive",
+						"recurringInterval": "year",
+						"taxBehavior": "exclusive",
+						"unitAmounts": { "USD": "9000", "CAD": "12000" }
+					}
+				]
+			},
+			{
+				"key": "puzzled_starter",
+				"displayName": "Tryit Starter — 3-Day Plus & Archive Pass",
+				"features": {
+					"plus": "true",
+					"seats": "1"
+				},
+				"licence": {
+					"scheme": "sylphx-offline-ed25519-v1",
+					"plan": "plus",
+					"tokenProduct": "puzzled",
+					"key": "puzzled_plus",
+					"term": {
+						"unit": "days",
+						"count": 3
+					}
+				},
+				"prices": [
+					{
+						"key": "puzzled_starter_unlock",
+						"taxBehavior": "inclusive",
+						"unitAmounts": {
+							"HKD": "2800",
+							"TWD": "9800",
+							"GBP": "300",
+							"EUR": "300",
+							"JPY": "480",
+							"KRW": "4800",
+							"MYR": "1000",
+							"SGD": "800",
+							"AUD": "500",
+							"NZD": "600",
+							"THB": "10800",
+							"PHP": "19800",
+							"IDR": "5800000",
+							"VND": "78000"
+						}
+					},
+					{
+						"key": "puzzled_starter_unlock_exclusive",
+						"taxBehavior": "exclusive",
+						"unitAmounts": { "USD": "300", "CAD": "500" }
+					}
+				]
+			}
+		]
+	},
+	"status": {
+		"observedGeneration": "6",
+		"conditions": [
+			{
+				"type": "Synced",
+				"status": "True"
+			}
+		]
+	}
+}
