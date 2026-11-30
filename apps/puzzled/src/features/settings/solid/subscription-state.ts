@@ -1,3 +1,4 @@
+import { ConnectError } from '@connectrpc/connect'
 import { createEffect, createSignal, onCleanup, onMount } from 'solid-js'
 import { cookieConsent, onConsentChange } from '@/features/analytics/lib/consent'
 import { reportCheckoutReturn, reportCheckoutTrial } from '@/features/plus/lib/checkout-return'
@@ -112,6 +113,7 @@ export function createSubscriptionState(
 
 	async function run(
 		action: (client: typeof import('@/lib/connect/billing-client')) => Promise<string | void>,
+		options?: { readbackOnFailure?: boolean },
 	) {
 		if (busy()) return
 		setBusy(true)
@@ -132,7 +134,13 @@ export function createSubscriptionState(
 				errors && typeof errors === 'object'
 					? Object.keys(errors).find((code) => failure.includes(code))
 					: undefined
-			setMessage({ text: key ? family(`errors.${key}`) : t('error'), error: true })
+			if (options?.readbackOnFailure) await refresh().catch(() => undefined)
+			const quoteChanged =
+				error instanceof ConnectError && error.rawMessage === 'plan_quote_changed'
+			setMessage({
+				text: quoteChanged ? t('planQuoteChanged') : key ? family(`errors.${key}`) : t('error'),
+				error: true,
+			})
 		} finally {
 			if (mounted) setBusy(false)
 		}

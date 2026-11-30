@@ -5,7 +5,7 @@ use super::transport::segment;
 use super::{Money, MoneyError};
 
 /// A customer subscription as Money mirrors it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Subscription {
     pub id: String,
     pub status: String,
@@ -15,6 +15,9 @@ pub struct Subscription {
     pub trial_end: Option<DateTime<Utc>>,
     /// The catalogue price keys it sells.
     pub price_keys: Vec<String>,
+    pub scheduled_plan_change: Option<sylphx::money::ScheduledPlanChange>,
+    pub has_pending_plan_change: bool,
+    pub source: String,
 }
 
 impl Subscription {
@@ -30,16 +33,20 @@ impl Subscription {
         self.live() && !self.cancel_at_period_end
     }
 
+    pub fn ended(&self) -> bool {
+        matches!(
+            self.status.as_str(),
+            "canceled" | "incomplete_expired" | "expired"
+        )
+    }
+
     /// Erasure guard: may this subscription still bill? Fail closed: every
     /// status except the ones known to be over counts, so a status Money adds
     /// later blocks erasure. Not an entitlement or display rule; those use
     /// [`live`](Self::live) and [`renews`](Self::renews).
     #[must_use]
     pub fn renews_for_erasure(&self) -> bool {
-        !matches!(
-            self.status.as_str(),
-            "canceled" | "incomplete_expired" | "expired"
-        ) && !self.cancel_at_period_end
+        !self.ended() && !self.cancel_at_period_end
     }
 }
 
@@ -103,6 +110,17 @@ impl Money {
                         .unwrap_or(false),
                     current_period_end: timestamp(sub, "current_period_end_time"),
                     trial_end: timestamp(sub, "trial_end_time"),
+                    scheduled_plan_change: sub
+                        .get("scheduled_plan_change")
+                        .and_then(|value| serde_json::from_value(value.clone()).ok()),
+                    has_pending_plan_change: sub
+                        .get("pending_plan_change")
+                        .is_some_and(Value::is_object),
+                    source: sub
+                        .get("source")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string(),
                     price_keys: sub
                         .get("items")
                         .and_then(Value::as_array)

@@ -5,10 +5,12 @@ import { isOneTimePassPlan } from '@/lib/billing/plus'
 import { localizedPath } from '@/lib/seo/urls'
 import { primary, secondary } from './subscription-buttons'
 import type { SubscriptionActions, SubscriptionCopy, SubscriptionView } from './subscription-state'
+import { SubscriptionSwitch } from './subscription-switch'
 
 type Props = {
 	current: Accessor<SubscriptionView>
 	locale: string
+	back: string
 	t: SubscriptionCopy
 	trial: (key: string, values: Record<string, string>) => string
 	date: (ms: number | null) => string
@@ -22,7 +24,11 @@ export function SubscriptionPlan(props: Props) {
 	return (
 		<ConsoleCard title={t('title')} bodyClassName="space-y-4 text-sm">
 			<Switch>
-				<Match when={!current().salesOpen}>
+				<Match
+					when={
+						!current().salesOpen && (current().source === 'none' || current().source === 'trial')
+					}
+				>
 					<p>{t('closed')}</p>
 				</Match>
 				<Match when={current().source === 'none' || current().source === 'trial'}>
@@ -51,6 +57,14 @@ export function SubscriptionPlan(props: Props) {
 							{ date: date(current().periodEndMs) },
 						)}
 					</p>
+					<SubscriptionSwitch
+						current={current}
+						locale={locale}
+						back={props.back}
+						t={t}
+						date={date}
+						actions={props.actions}
+					/>
 					<Show
 						when={confirming() === 'cancel' && !isOneTimePassPlan(current().planId)}
 						fallback={

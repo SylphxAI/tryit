@@ -9,14 +9,18 @@ import { bindCheckoutSignal, checkoutSignalHeaders } from '@/features/analytics/
 import {
 	BillingService,
 	CancelSubscriptionRequestSchema,
+	ChangePlanRequestSchema,
 	ClaimCheckoutRequestSchema,
 	CreateCheckoutRequestSchema,
 	CreatePortalRequestSchema,
 	JoinFamilyRequestSchema,
 	LeaveFamilyRequestSchema,
+	type PlanChangeTiming,
+	PreviewPlanChangeRequestSchema,
 	RemoveFamilyMemberRequestSchema,
 	ResetFamilyInviteRequestSchema,
 	ResumeSubscriptionRequestSchema,
+	UndoPlanChangeRequestSchema,
 } from '@/gen/connect/puzzled/v1/billing_pb'
 import { getConnectTransport } from './transport'
 
@@ -80,4 +84,23 @@ export async function removeFamilyMember(memberHandle: string) {
 
 export async function resetFamilyInvite() {
 	return (await client().resetFamilyInvite(create(ResetFamilyInviteRequestSchema, {}))).inviteCode
+}
+
+export async function previewPlan(planId: string, timing: PlanChangeTiming) {
+	return client().previewPlanChange(create(PreviewPlanChangeRequestSchema, { planId, timing }))
+}
+
+export async function changePlan(
+	planId: string,
+	requestId: string,
+	timing: PlanChangeTiming,
+	quoteToken: string,
+) {
+	return client().changePlan(
+		create(ChangePlanRequestSchema, { planId, requestId, timing, quoteToken }),
+	)
+}
+
+export async function undoPlan(requestId: string) {
+	await client().undoPlanChange(create(UndoPlanChangeRequestSchema, { requestId }))
 }

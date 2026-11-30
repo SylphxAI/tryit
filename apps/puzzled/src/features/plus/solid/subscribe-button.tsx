@@ -159,6 +159,10 @@ export function SubscribeButton(props: Props) {
 					} catch (err) {
 						logger.error('plus.checkout-failed', { planId: props.planId, error: err })
 						const message = err instanceof Error ? err.message : ''
+						if (message.includes('already_subscribed') && props.signedIn && !requiresWaiver) {
+							window.location.assign(localizedPath(props.locale, '/settings/subscription'))
+							return
+						}
 						setError(
 							message.includes('already_subscribed')
 								? t('alreadySubscribed')

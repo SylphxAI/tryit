@@ -25,7 +25,7 @@ async fn the_environment_comes_from_the_keys_whoami_and_is_kept() {
         )
         .route(
             "/v1/orgs/acme/projects/puz/envs/env_x1/entitlement_grants:check",
-            post(|| async { Json(json!({"entitled": true})) }),
+            post(|| async { Json(json!({"decision": "entitled", "entitled": true})) }),
         );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -63,7 +63,10 @@ fn money_reads_only_its_own_key() {
 async fn money_calls_carry_the_money_key() {
     async fn echo(headers: axum::http::HeaderMap) -> Json<Value> {
         let auth = headers.get("authorization").and_then(|v| v.to_str().ok());
-        Json(json!({"entitled": auth == Some("Bearer sk_money"), "entitlement_grant": "g1"}))
+        let entitled = auth == Some("Bearer sk_money");
+        Json(
+            json!({"decision": if entitled { "entitled" } else { "not_entitled" }, "entitled": entitled, "entitlement_grant": "g1"}),
+        )
     }
     let app = Router::new().route(
         "/v1/orgs/o/projects/p/envs/e/entitlement_grants:check",

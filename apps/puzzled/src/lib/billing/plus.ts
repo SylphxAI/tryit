@@ -189,6 +189,10 @@ export type SubscriptionView = {
 	/** Own subscription's paid trial end (Money's trial_end_time), when it has one. */
 	subscriptionTrialEndMs: number | null
 	cancelAtPeriodEnd: boolean
+	changeablePlanIds: string[]
+	immediateUpgradePlanIds: string[]
+	pendingPlanChange: { paymentState: string; recoveryUrl: string } | null
+	scheduledPlanChange: { planId: string; effectiveAtMs: number } | null
 	family: {
 		role: 'owner' | 'member'
 		inviteCode: string | null
@@ -211,6 +215,15 @@ export function subscriptionView(res: GetSubscriptionResponse): SubscriptionView
 		periodEndMs: Number(res.currentPeriodEndMs) || null,
 		subscriptionTrialEndMs: Number(res.subscriptionTrialEndMs) || null,
 		cancelAtPeriodEnd: res.cancelAtPeriodEnd,
+		changeablePlanIds: res.changeablePlanIds,
+		immediateUpgradePlanIds: res.immediateUpgradePlanIds,
+		pendingPlanChange: res.pendingPlanChange ?? null,
+		scheduledPlanChange: res.scheduledPlanChange
+			? {
+					planId: res.scheduledPlanChange.planId,
+					effectiveAtMs: Number(res.scheduledPlanChange.effectiveAtMs),
+				}
+			: null,
 		family: res.family
 			? {
 					role: res.family.role === 'owner' ? 'owner' : 'member',

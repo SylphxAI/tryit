@@ -74,6 +74,8 @@ message GetSubscriptionRequest {
   bool refresh = 1;
   // Exact Money or processor checkout session id from the post-payment return.
   string checkout_session_id = 2;
+  // Only the signed-in subscriber may read private payment recovery details.
+  bool include_plan_change_details = 3;
 }
 
 // A paid receipt for the exact returned checkout, independent of access.
@@ -107,7 +109,67 @@ message GetSubscriptionResponse {
   // (Money's trial_end_time). Set only when Money reports one.
   int64 subscription_trial_end_ms = 11 [features.field_presence = EXPLICIT];
   SettledCheckout settled_checkout = 12;
+  // Server-admitted alternatives for an owned subscription; excludes one-off products.
+  repeated string changeable_plan_ids = 13;
+  ScheduledPlanChange scheduled_plan_change = 14;
+  repeated string immediate_upgrade_plan_ids = 15;
+  PendingPlanChange pending_plan_change = 16;
 }
+
+message ScheduledPlanChange {
+  string plan_id = 1;
+  int64 effective_at_ms = 2;
+}
+
+message PendingPlanChange {
+  // pending | action_required | failed, reported by Money.
+  string payment_state = 1;
+  // Private hosted invoice, only when Money verifies a recovery action.
+  string recovery_url = 2;
+}
+
+enum PlanChangeTiming {
+  PLAN_CHANGE_TIMING_UNSPECIFIED = 0;
+  PLAN_CHANGE_TIMING_IMMEDIATE = 1;
+  PLAN_CHANGE_TIMING_PERIOD_END = 2;
+}
+
+message PreviewPlanChangeRequest {
+  string plan_id = 1;
+  PlanChangeTiming timing = 2;
+}
+
+message PreviewPlanChangeResponse {
+  string currency = 1;
+  int64 credit_minor = 2;
+  int64 charge_minor = 3;
+  int64 amount_due_now_minor = 4;
+  int64 effective_at_ms = 5;
+  int64 next_renewal_at_ms = 6;
+  // Short-lived, opaque Money precondition for an immediate upgrade.
+  string quote_token = 7;
+}
+
+message ChangePlanRequest {
+  string plan_id = 1;
+  PlanChangeTiming timing = 2;
+  // UUID; retain the same value when retrying an uncertain response.
+  string request_id = 3;
+  string quote_token = 4;
+}
+
+message ChangePlanResponse {
+  // False for an immediate change when Money still reports the current plan.
+  bool applied = 1;
+  PendingPlanChange pending_plan_change = 2;
+}
+
+message UndoPlanChangeRequest {
+  // UUID; retain the same value when retrying an uncertain response.
+  string request_id = 1;
+}
+
+message UndoPlanChangeResponse {}
 
 message CreateCheckoutRequest {
   string plan_id = 1;
@@ -219,6 +281,9 @@ message ResetFamilyInviteResponse {
 service BillingService {
   rpc ListPlans(ListPlansRequest) returns (ListPlansResponse);
   rpc GetSubscription(GetSubscriptionRequest) returns (GetSubscriptionResponse);
+  rpc PreviewPlanChange(PreviewPlanChangeRequest) returns (PreviewPlanChangeResponse);
+  rpc ChangePlan(ChangePlanRequest) returns (ChangePlanResponse);
+  rpc UndoPlanChange(UndoPlanChangeRequest) returns (UndoPlanChangeResponse);
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
   // The same normal checkout action with mandatory durable request identity.
   // An older server without this method refuses before creating a session.

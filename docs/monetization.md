@@ -177,6 +177,12 @@ end of Times Puzzles in pounds. We do not undercut on cost.
   checkout sessions, reads `catalogs/default` for prices, and asks
   `entitlement_grants:check` for Plus access. It holds no Stripe keys,
   processor webhooks, billing subscriptions or payment ledger.
+- In Settings > Subscription, subscribers can schedule a plan change for renewal
+  or upgrade from Individual to Family immediately on the same billing interval.
+  An immediate upgrade shows Money’s amount due now and requires a fresh quote
+  before confirmation. If payment needs verification, the current plan stays
+  active and only the subscriber sees the hosted payment link. Money confirms
+  the new plan after payment; downgrades are scheduled for renewal.
 - Checkout return reads Money's subscription status; a browser redirect
   cannot assert a paid entitlement. Cancellation at period end is a
   request to Money; Money owns invoice, refund and tax

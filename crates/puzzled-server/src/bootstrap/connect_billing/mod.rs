@@ -20,14 +20,16 @@ use crate::capabilities::identity_access::adapters::{
 };
 use crate::capabilities::money::Money;
 use crate::proto::puzzled::v1::{
-    BillingService, CancelSubscriptionRequest, CancelSubscriptionResponse, ClaimCheckoutRequest,
-    ClaimCheckoutResponse, CreateCheckoutAttemptRequest, CreateCheckoutAttemptResponse,
-    CreateCheckoutRequest, CreateCheckoutResponse, CreatePortalRequest, CreatePortalResponse,
-    GetCheckoutRequest, GetCheckoutResponse, GetSubscriptionRequest, GetSubscriptionResponse,
-    JoinFamilyRequest, JoinFamilyResponse, LeaveFamilyRequest, LeaveFamilyResponse,
-    ListPlansRequest, ListPlansResponse, RemoveFamilyMemberRequest, RemoveFamilyMemberResponse,
-    ResetFamilyInviteRequest, ResetFamilyInviteResponse, ResumeSubscriptionRequest,
-    ResumeSubscriptionResponse,
+    BillingService, CancelSubscriptionRequest, CancelSubscriptionResponse, ChangePlanRequest,
+    ChangePlanResponse, ClaimCheckoutRequest, ClaimCheckoutResponse, CreateCheckoutAttemptRequest,
+    CreateCheckoutAttemptResponse, CreateCheckoutRequest, CreateCheckoutResponse,
+    CreatePortalRequest, CreatePortalResponse, GetCheckoutRequest, GetCheckoutResponse,
+    GetSubscriptionRequest, GetSubscriptionResponse, JoinFamilyRequest, JoinFamilyResponse,
+    LeaveFamilyRequest, LeaveFamilyResponse, ListPlansRequest, ListPlansResponse,
+    PreviewPlanChangeRequest, PreviewPlanChangeResponse, RemoveFamilyMemberRequest,
+    RemoveFamilyMemberResponse, ResetFamilyInviteRequest, ResetFamilyInviteResponse,
+    ResumeSubscriptionRequest, ResumeSubscriptionResponse, UndoPlanChangeRequest,
+    UndoPlanChangeResponse,
 };
 
 mod catalog;
@@ -35,6 +37,7 @@ mod checkout;
 mod checkout_attempt;
 mod checkout_claim;
 mod family;
+mod plan_change;
 mod subscription;
 
 #[cfg(test)]
@@ -119,6 +122,30 @@ impl BillingService for BillingConnectService {
         request: ServiceRequest<'_, GetSubscriptionRequest>,
     ) -> ServiceResult<impl Encodable<GetSubscriptionResponse> + Send + use<'a>> {
         subscription::get_subscription(self, ctx, request).await
+    }
+
+    async fn preview_plan_change<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, PreviewPlanChangeRequest>,
+    ) -> ServiceResult<impl Encodable<PreviewPlanChangeResponse> + Send + use<'a>> {
+        plan_change::preview(self, ctx, request.to_owned_message()).await
+    }
+
+    async fn change_plan<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ChangePlanRequest>,
+    ) -> ServiceResult<impl Encodable<ChangePlanResponse> + Send + use<'a>> {
+        plan_change::change(self, ctx, request.to_owned_message()).await
+    }
+
+    async fn undo_plan_change<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, UndoPlanChangeRequest>,
+    ) -> ServiceResult<impl Encodable<UndoPlanChangeResponse> + Send + use<'a>> {
+        plan_change::undo(self, ctx, request.to_owned_message()).await
     }
 
     async fn create_checkout<'a>(

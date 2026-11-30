@@ -196,6 +196,21 @@ describe('Tryit Plus presentation', () => {
 		expect(none.subscriptionTrialEndMs).toBe(null)
 	})
 
+	test('payment recovery does not switch the active plan', () => {
+		const recoveryUrl = 'https://invoice.stripe.com/i/synthetic'
+		const view = subscriptionView(
+			create(GetSubscriptionResponseSchema, {
+				source: 'plus',
+				planId: 'individual_monthly',
+				entitled: true,
+				pendingPlanChange: { paymentState: 'action_required', recoveryUrl },
+			}),
+		)
+		expect(view.planId).toBe('individual_monthly')
+		expect(view.pendingPlanChange).toMatchObject({ paymentState: 'action_required', recoveryUrl })
+		expect(view.changeablePlanIds).toEqual([])
+	})
+
 	test('subscription view reads optional fields as null', () => {
 		const view = subscriptionView(
 			create(GetSubscriptionResponseSchema, { salesOpen: true, source: 'none' }),
