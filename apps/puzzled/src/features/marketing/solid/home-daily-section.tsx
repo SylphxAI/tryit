@@ -117,7 +117,7 @@ export function HomeDailySection(props: {
 						</time>
 					</p>
 				</div>
-				<div class="home-day-grid grid items-start gap-5 pb-10 pt-4 sm:gap-8 md:pb-14 md:pt-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+				<div class="home-day-grid grid items-start gap-3 pb-10 pt-3 sm:gap-8 sm:pt-4 md:pb-14 md:pt-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
 					<HomeDayLead
 						page={page}
 						facts={props.facts}
