@@ -6,7 +6,7 @@
 		"timeUnder5m": "1-5 分鐘",
 		"timeOver5m": "超過 5 分鐘",
 		"streakDays": "連續 {days} 天",
-		"altLinkTemplate": " 一起玩：{link}",
+		"altLinkTemplate": "\n\n一起挑戰：{link}",
 		"unavailable": "無法自動分享。"
 	},
 	"landing": {

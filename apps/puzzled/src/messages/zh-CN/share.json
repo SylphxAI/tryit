@@ -27,7 +27,8 @@
 		"altOnDay": "（{day}）",
 		"altTemplate": "Tryit 成绩 — {game}{day}。{result}",
 		"altDetailsTemplate": " {details}。",
-		"altLinkTemplate": " 一起玩：{link}",
+		"opened": "已打开分享。",
+		"altLinkTemplate": "\n\n也来挑战吧：{link}",
 		"detailSeparator": "、",
 		"saved": "成绩卡已保存。",
 		"caption": "成绩说明文字"

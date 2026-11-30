@@ -10,6 +10,9 @@ import {
 	offerPrice,
 } from './catalogue-prices'
 import type { MarketingFaqItem } from './marketing-faq-item'
+import { type UseCaseSlug, useCasePath } from './use-case-slugs'
+
+export type { UseCaseSlug } from './use-case-slugs'
 
 export type UseCaseCta = {
 	label: string
@@ -40,11 +43,8 @@ export type UseCaseOffer = {
 }
 
 export type UseCaseSpec = {
-	slug:
-		| 'daily-word-and-logic-puzzles-online'
-		| 'family-brain-games-no-ads'
-		| 'quick-brain-break-no-sign-up'
-	path: `/use-cases/${UseCaseSpec['slug']}`
+	slug: UseCaseSlug
+	path: ReturnType<typeof useCasePath>
 	/** One-line summary for `/llms.txt`. */
 	llmsSummary: string
 	metaTitle: string
@@ -130,8 +130,8 @@ const PLUS_MONTH_TIMES_SEATS = formatListPrice(
 export const USE_CASE_SPECS = {
 	'daily-word-and-logic-puzzles-online': {
 		slug: 'daily-word-and-logic-puzzles-online',
-		path: '/use-cases/daily-word-and-logic-puzzles-online',
-		llmsSummary: `${TOTAL_GAMES} daily games, any 3 free each day, a daily reset at 16:00 UTC, and full archive access with Plus.`,
+		path: useCasePath('daily-word-and-logic-puzzles-online'),
+		llmsSummary: `${TOTAL_GAMES} daily games, any 3 free each day, a daily reset at 16:00 UTC, and puzzles from the past 30 days with Plus.`,
 		metaTitle: `${TOTAL_GAMES} Daily Word, Logic, Number & Spatial Puzzles Online`,
 		metaDescription: `Play ${TOTAL_GAMES} daily word, logic, number, and spatial puzzles in one clean web suite. Pick any 3 to play free every day with no account; unlock all ${TOTAL_GAMES} games and the full archive with a ${PASS} 3-Day Pass or from ${PLUS_MONTH}/mo.`,
 		eyebrow: `${TOTAL_GAMES} daily puzzles · Fresh set every day`,
@@ -271,7 +271,7 @@ export const USE_CASE_SPECS = {
 	},
 	'family-brain-games-no-ads': {
 		slug: 'family-brain-games-no-ads',
-		path: '/use-cases/family-brain-games-no-ads',
+		path: useCasePath('family-brain-games-no-ads'),
 		llmsSummary: `Zero-distraction daily puzzles for up to ${FAMILY_SEATS} family accounts in ${locales.length} locales.`,
 		metaTitle: 'Ad-Free Daily Brain Games for Families (4 Seats)',
 		metaDescription: `Clean, distraction-free daily word, math, and logic puzzles for up to 4 family members—each with separate streaks and stats. Zero in-game ads, 8 languages. Family plan from ${FAMILY_MONTH}/mo or ${FAMILY_MONTH_GBP}/mo.`,
@@ -401,7 +401,7 @@ export const USE_CASE_SPECS = {
 	},
 	'quick-brain-break-no-sign-up': {
 		slug: 'quick-brain-break-no-sign-up',
-		path: '/use-cases/quick-brain-break-no-sign-up',
+		path: useCasePath('quick-brain-break-no-sign-up'),
 		llmsSummary: `Short daily puzzles (about ${SHORTEST}–${LONGEST} minutes each) grouped by the time you have; any 3 free a day in the browser with no sign-up.`,
 		metaTitle: `Quick Brain Break Games, No Sign-Up (${SHORTEST}–${LONGEST} Minutes)`,
 		metaDescription: `Short daily word, logic, number and spatial puzzles you can finish in about ${SHORTEST} to ${LONGEST} minutes. Open the site, pick any 3 games free, and play in your browser with no account and no ads on the board.`,
@@ -494,9 +494,7 @@ export const USE_CASE_SPECS = {
 		softwareDescription: `Short daily word, logic, number and spatial puzzles for a quick break, each about ${SHORTEST}–${LONGEST} minutes, playable in the browser with no account.`,
 		offers: [{ name: 'Free (any 3 games a day)', price: '0', priceCurrency: 'USD' }],
 	},
-} as const satisfies Record<string, UseCaseSpec>
-
-export type UseCaseSlug = keyof typeof USE_CASE_SPECS
+} as const satisfies Record<UseCaseSlug, UseCaseSpec>
 
 /** What the SoftwareApplication + FAQPage graph reads; use cases and comparisons share it. */
 export type LandingJsonLdSource = Pick<

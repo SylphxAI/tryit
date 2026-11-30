@@ -153,6 +153,35 @@ export function CatalogPage(props: {
 						</div>
 					</div>
 				</section>
+				<Show when={props.data.guides}>
+					{(guides) => (
+						<section
+							class="section-block pt-0"
+							aria-labelledby="catalog-guides"
+							lang={guides().language}
+						>
+							<div class="page-shell-wide">
+								<h2 id="catalog-guides" class="font-display text-2xl md:text-3xl">
+									{guides().title}
+								</h2>
+								<ul class="mt-2 flex flex-wrap gap-x-6">
+									<For each={guides().links}>
+										{(guide) => (
+											<li>
+												<a
+													href={guide.href}
+													class="inline-flex min-h-12 items-center font-semibold underline underline-offset-4"
+												>
+													{guide.label}
+												</a>
+											</li>
+										)}
+									</For>
+								</ul>
+							</div>
+						</section>
+					)}
+				</Show>
 				<JsonLd value={props.data.faqSchema} />
 				<JsonLd value={props.data.itemList} />
 			</main>
@@ -177,7 +206,6 @@ export function CatalogTile(props: {
 					gameFamilyColor[game().category]
 				}
 			>
-				{/* biome-ignore lint/performance/noImgElement: decorative static SVG with intrinsic size */}
 				<img
 					src={`/motifs/${game().slug}.svg`}
 					alt=""

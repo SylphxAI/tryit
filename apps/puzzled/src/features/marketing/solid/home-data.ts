@@ -3,6 +3,7 @@ import { parseCookie } from 'cookie-es'
 import { DISMISSED_COOKIE } from '@/features/announcements/lib/dismissed'
 import { getServerActiveAnnouncements } from '@/features/announcements/lib/public-announcements'
 import { visibleAnnouncements } from '@/features/announcements/lib/visible'
+import { ARCHIVE_WINDOW_DAYS } from '@/features/daily/lib/archive-days'
 import { claimedDailyPicks, dailyPickCount } from '@/features/daily/lib/daily-picks'
 import { deriveHomeExposure } from '@/features/daily/lib/home-exposure'
 import type { HomePersonalResult } from '@/features/daily/lib/home-play-state'
@@ -41,6 +42,7 @@ export function homeDocument(
 	baseUrl: string,
 	now: Date,
 	motifSvg: (slug: string) => string | undefined = () => undefined,
+	headers?: Headers,
 ) {
 	const t = createTranslator(locale)
 	const catalog = getAllGameMetadata().map(({ slug, sortOrder, category, display }) => ({
@@ -101,10 +103,10 @@ export function homeDocument(
 				badge: t('home.hero.ogBadge'),
 			}),
 		}),
-		schemas: homeOfferSchemas(locale, baseUrl),
+		schemas: homeOfferSchemas(locale, baseUrl, headers),
 		faqs: HOME_FAQ_KEYS.map((key) => ({
 			question: t(`home.faq.${key}.question`),
-			answer: t(`home.faq.${key}.answer`),
+			answer: t(`home.faq.${key}.answer`, { days: ARCHIVE_WINDOW_DAYS }),
 			answerLink: key === 'streak' ? { href: '/games', label: t('home.lineup.seeAll') } : undefined,
 		})),
 	}

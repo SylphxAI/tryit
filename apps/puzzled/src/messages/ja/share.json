@@ -27,7 +27,8 @@
 		"altOnDay": "({day})",
 		"altTemplate": "Tryit - {game}{day}。{result}",
 		"altDetailsTemplate": " {details}。",
-		"altLinkTemplate": " 遊ぶ: {link}",
+		"opened": "共有画面を開きました。",
+		"altLinkTemplate": "\n\nあなたも挑戦：{link}",
 		"detailSeparator": "、",
 		"saved": "カード画像を保存しました。",
 		"caption": "結果の説明文"

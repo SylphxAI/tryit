@@ -48,7 +48,7 @@
 		"subtitle": "The short version of how Tryit works.",
 		"free": {
 			"question": "Is Tryit free?",
-			"answer": "Yes: pick any 3 games free every day, with no account needed. Plus unlocks all 19 games and the full archive."
+			"answer": "Yes: pick any 3 games free every day, with no account needed. Plus unlocks all 19 games and puzzles from the past {days} days."
 		},
 		"account": {
 			"question": "Do I need an account to play?",

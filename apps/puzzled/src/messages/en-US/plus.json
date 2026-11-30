@@ -84,6 +84,7 @@
 		}
 	},
 	"trial": {
+		"earnedWeek": "New to Tryit? Sign in and finish a daily puzzle on three different days to earn 7 days of Plus. No card or automatic renewal.",
 		"endsOn": "Your free week of Tryit Plus ends on {date}. Nothing is charged, and everything you finished stays in your stats.",
 		"endingSoon": "Your Tryit Plus trial ends on {date}. Thanks for trying it. You can cancel any time before then."
 	},

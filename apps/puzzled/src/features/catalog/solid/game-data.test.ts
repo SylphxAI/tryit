@@ -9,6 +9,40 @@ import { buildGamePage, type GamePageData } from './game-data'
 const games = getGameSlugs()
 const origin = 'https://tryit.fun'
 const day = new Date('2026-11-24T00:00:00Z')
+const ENGLISH_GAME_INTENT = [
+	{
+		slug: 'quartet',
+		title: 'Quartet: daily word grouping puzzle',
+		intro: 'Sort 16 words into 4 groups of 4 by shared theme.',
+	},
+	{
+		slug: 'arithmo',
+		title: 'Arithmo: daily math puzzle',
+		intro: 'Use tile clues to guess the hidden equation in 6 tries.',
+	},
+	{
+		slug: 'crossword',
+		title: 'Mini Grid: daily mini crossword puzzle',
+		intro: 'Use the clues to solve a 5×5 mini crossword.',
+	},
+] as const
+
+for (const locale of ['en-US', 'en-GB'] as const) {
+	for (const { slug, title, intro } of ENGLISH_GAME_INTENT) {
+		test(`${locale} ${slug} landing states the game's specific search intent`, () => {
+			const page = buildGamePage(locale, slug, origin, day)
+			if (!page) throw new Error('Missing game page')
+			const path = localizedPath(locale, `/games/${slug}`)
+			const suffix = locale === 'en-GB' ? ' (UK) | Tryit' : ' | Tryit'
+			expect(page.meta.documentTitle).toBe(title + suffix)
+			expect(page.description).toBe(intro)
+			expect(page.meta.description).toContain(intro)
+			expect(page.meta.alternates.canonical).toBe(origin + path)
+			expect(page.meta.alternates.languages?.[locale]).toBe(origin + path)
+		})
+	}
+}
+
 const freeCopy: Record<Locale, string> = {
 	'en-US': 'no account needed',
 	'en-GB': 'no account needed',
