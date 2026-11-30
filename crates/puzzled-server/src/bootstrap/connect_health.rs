@@ -52,8 +52,8 @@ impl HealthService for HealthConnectService {
         _ctx: RequestContext,
         _request: ServiceRequest<'_, ReadyRequest>,
     ) -> ServiceResult<ReadyResponse> {
-        // Pool presence matches prior hand-rolled Connect Ready semantics
-        // (HTTP /readyz still does a live postgres ping).
+        // Report pool presence for Connect clients, not live database health.
+        // The platform HTTP probe depends only on the process lifecycle.
         let ready = self.state.pool.is_some() && !shutting_down();
         let status = if ready {
             ServingStatus::Ok

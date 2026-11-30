@@ -1018,7 +1018,7 @@ async function checkReadyz(
 	]
 	return {
 		id: 'readyz',
-		title: 'api readiness (fails closed without Postgres)',
+		title: 'api process readiness',
 		status: combine(subResults),
 		required: true,
 		unknownReason: null,
