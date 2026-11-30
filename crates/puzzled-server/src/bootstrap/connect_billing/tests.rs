@@ -102,7 +102,7 @@ async fn plan_changes_reject_guests_and_delegated_credentials_before_billing() {
 
 #[test]
 fn plan_changes_isolate_store_items_one_off_passes_and_other_live_subscriptions() {
-    use super::plan_change::{alternatives, owned_recurring};
+    use super::plan_change::{alternatives, immediate_upgrade, owned_recurring};
     use crate::capabilities::money::{
         client::{Catalog, Subscription},
         pricing::plans,
@@ -113,6 +113,10 @@ fn plan_changes_isolate_store_items_one_off_passes_and_other_live_subscriptions(
         {"key":"plus","features":{"plus":"true"},"prices":[
             {"key":"m","recurring_interval":"month","unit_amounts":{"USD":"500"}},
             {"key":"y","recurring_interval":"year","unit_amounts":{"USD":"5000"}}
+        ]},
+        {"key":"tryit_family","features":{"plus":"true","seats":"4"},"prices":[
+            {"key":"fm","recurring_interval":"month","unit_amounts":{"USD":"900"}},
+            {"key":"fy","recurring_interval":"year","unit_amounts":{"USD":"9000"}}
         ]},
         {"key":"pass","features":{"plus":"true"},"licence":{"term":{"unit":"days","count":3}},
          "prices":[{"key":"once","unit_amounts":{"USD":"300"}}]},
@@ -138,8 +142,19 @@ fn plan_changes_isolate_store_items_one_off_passes_and_other_live_subscriptions(
         alternatives(owned, &plans)
             .map(|p| p.price_key.as_str())
             .collect::<Vec<_>>(),
-        ["y"]
+        ["y", "fm", "fy"]
     );
+    let fm = plans.iter().find(|p| p.price_key == "fm").unwrap();
+    let fy = plans.iter().find(|p| p.price_key == "fy").unwrap();
+    let m = plans.iter().find(|p| p.price_key == "m").unwrap();
+    assert!(immediate_upgrade(owned, &plans, fm));
+    assert!(!immediate_upgrade(owned, &plans, fy));
+    let mut pending = sub.clone();
+    pending.has_pending_plan_change = true;
+    assert!(!immediate_upgrade(&pending, &plans, fm));
+    pending.has_pending_plan_change = false;
+    pending.price_keys = vec!["fm".into()];
+    assert!(!immediate_upgrade(&pending, &plans, m));
     rows[0].1.source = "apple".into();
     assert!(owned_recurring(&rows, &plans).is_none());
     rows[0].1 = sub.clone();
@@ -147,4 +162,21 @@ fn plan_changes_isolate_store_items_one_off_passes_and_other_live_subscriptions(
     assert!(owned_recurring(&rows, &plans).is_none());
     rows.push(("alias".into(), sub));
     assert!(owned_recurring(&rows, &plans).is_none());
+}
+
+#[test]
+fn recovery_is_projected_only_for_verified_customer_action() {
+    let mut pending = sylphx::money::PendingPlanChange::default();
+    pending.recovery_url = "https://invoice.stripe.com/i/synthetic".into();
+    assert!(super::plan_change::pending_view(&pending)
+        .recovery_url
+        .is_empty());
+    pending.payment_state = Some(sylphx::money::PlanChangePaymentState::Failed);
+    assert!(super::plan_change::pending_view(&pending)
+        .recovery_url
+        .is_empty());
+    pending.payment_state = Some(sylphx::money::PlanChangePaymentState::ActionRequired);
+    let view = super::plan_change::pending_view(&pending);
+    assert_eq!(view.payment_state, "action_required");
+    assert_eq!(view.recovery_url, pending.recovery_url);
 }
