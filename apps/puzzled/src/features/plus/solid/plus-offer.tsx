@@ -5,11 +5,11 @@ import {
 	observePricingOrPaywall,
 	usePricingOfferVisibility,
 } from '@/features/analytics/solid/pricing-offer-visit'
-import { formatMonthlyEquivalentPrice, formatPrice, type PlanCard } from '@/lib/billing/plus'
+import { formatPrice, type PlanCard } from '@/lib/billing/plus'
 import type { Locale } from '@/lib/i18n/config'
 import { createTranslator } from '@/lib/i18n/translate'
 import { cn } from '@/lib/utils'
-import { formatFamilyMonthlyPerPerson, pricingYearlySaving } from '../lib/pricing-display'
+import { hasTwoMonthsFree, priceTaxNote } from '../lib/pricing-display'
 import styles from './pricing.module.css'
 import { SubscribeButton } from './subscribe-button'
 import { TrialChargeLine } from './trial-charge-line'
@@ -34,8 +34,6 @@ type Props = {
 	/** Available interval options for this tier in the chosen currency. */
 	once?: PlanCard
 	yearly: PlanCard | undefined
-	/** Seat count for the per-person equivalent on the yearly Family offer. */
-	familyMax?: number
 	monthly: PlanCard | undefined
 	locale: Locale
 	signedIn: boolean
@@ -88,7 +86,7 @@ export function PlusOffer(props: Props) {
 		if (card.interval === 'year') return t(props.pricingPage ? 'billedYearly' : 'perYear')
 		return t(props.pricingPage ? 'billedMonthly' : 'perMonth')
 	}
-	const saving = () => pricingYearlySaving(props.monthly, props.yearly)
+	const saving = () => hasTwoMonthsFree(props.monthly, props.yearly)
 	const features = () => props.features ?? []
 	const benefits = () =>
 		features().length > 0 ? (
@@ -181,39 +179,9 @@ export function PlusOffer(props: Props) {
 														? t('yearly')
 														: t('monthly')}
 												{isYear && saving() ? (
-													<span class="chip bg-success/15 text-success">
-														{t('saving', { percent: saving() ?? 0 })}
-													</span>
+													<span class="chip bg-success/15 text-success">{t('twoMonthsFree')}</span>
 												) : null}
 											</span>
-											{isYear ? (
-												<span
-													class={cn(
-														'block text-muted-foreground tnum',
-														props.compact ? 'text-xs' : 'text-sm',
-													)}
-												>
-													{t(props.pricingPage ? 'annualMonthlyEquivalent' : 'monthlyEquivalent', {
-														price: formatMonthlyEquivalentPrice(
-															card.amountMinor,
-															card.currency,
-															props.locale,
-														),
-													})}
-													{props.familyMax ? (
-														<span class="block text-xs">
-															{t('familyMonthlyPerPerson', {
-																count: props.familyMax,
-																price: formatFamilyMonthlyPerPerson(
-																	card,
-																	props.familyMax,
-																	props.locale,
-																),
-															})}
-														</span>
-													) : null}
-												</span>
-											) : null}
 										</span>
 										<span class="text-right">
 											<span
@@ -248,6 +216,7 @@ export function PlusOffer(props: Props) {
 											callbackUrl={props.callbackUrl}
 											planId={selected.id}
 											currency={selected.currency}
+											taxNote={props.pricingPage ? priceTaxNote(selected) : undefined}
 											amountMinor={selected.amountMinor}
 											locale={props.locale}
 											signedIn={props.signedIn}

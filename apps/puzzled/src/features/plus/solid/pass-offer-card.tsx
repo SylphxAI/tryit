@@ -61,7 +61,7 @@ export function PassOfferCard(props: {
 			trigger: PASS_OFFER_TRIGGER[props.context],
 		})
 		if (props.callbackUrl) query.set('callbackUrl', props.callbackUrl)
-		return localizedPath(props.locale, `/pricing?${query}#plus`)
+		return localizedPath(props.locale, `/pricing?${query}#pass`)
 	}
 	return (
 		<Show when={offer()}>

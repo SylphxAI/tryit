@@ -71,7 +71,7 @@ const countIn = (category: GameCategory) =>
 /** Query string that attributes a visit to one comparison page. */
 const entry = (slug: ComparisonSlug) => `entry_surface=seo_vs-${slug}`
 
-const passPricingHref = (entryQuery: string) => `/pricing?plan=individual_once&${entryQuery}#plus`
+const passPricingHref = (entryQuery: string) => `/pricing?plan=individual_once&${entryQuery}#pass`
 
 /** Every registered game counted once, by category ("9 word, 4 logic, ..."). */
 const LINEUP = `${countIn('word')} word, ${countIn('logic')} logic, ${countIn('math')} number and ${countIn('spatial')} spatial`

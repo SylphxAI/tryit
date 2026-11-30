@@ -1,8 +1,8 @@
 {
 	"product": "puzzled",
 	"format": "sylphx-money.catalogue/1",
-	"updated": "2026-11-15",
-	"readme": "The single source for Tryit's commercial facts; CI applies it to Sylphx Money (PATCH price_catalogs/default?allow_missing=true, then :sync); change it only by PR. Products, price keys, amounts, features (entitlements) and family seats are declared here; scripts/money-catalogue-spec.ts turns them into Money's catalogue spec. Amounts are integer minor units, tax inclusive. The app holds no price: it reads Money's price_catalogs/default and entitlement_grants:check.",
+	"updated": "2026-11-30",
+	"readme": "Tryit's declared commercial facts. The Money catalogue workflow applies this declaration; the app reads Money's active offers and entitlement grants. Amounts are integer processor minor units. Tax behavior is set on each Money price key.",
 	"checkout_branding": {
 		"display_name": "Tryit",
 		"icon": {
@@ -64,7 +64,7 @@
 		"purchasable": false,
 		"price_minor": 0,
 		"unlocks": [
-			"Today's featured game, every day, signed in or not",
+			"Pick any three of 19 games each day, signed in or not",
 			"An account keeps progress, streaks and stats for the free daily"
 		],
 		"source": "plus.name / plus.pricing.freeTitle / plus.pricing.freeBody / plus.pricing.closedBody and docs/north-star/MONETIZATION.md free floor, read 2026-09-28"
@@ -98,7 +98,10 @@
 				"plan": "plus",
 				"token_product": "puzzled",
 				"key": "puzzled_plus",
-				"term": { "unit": "days", "count": 3 }
+				"term": {
+					"unit": "days",
+					"count": 3
+				}
 			}
 		}
 	],
@@ -159,22 +162,20 @@
 			},
 			"interval": "month",
 			"unit_amounts": {
-				"hkd": 4900,
-				"twd": 16900,
-				"usd": 499,
-				"gbp": 399,
-				"eur": 499,
-				"jpy": 799,
-				"krw": 6900,
-				"myr": 2099,
-				"sgd": 699,
-				"cad": 799,
-				"aud": 799,
-				"nzd": 999,
-				"thb": 17900,
-				"php": 31900,
-				"idr": 9900000,
-				"vnd": 129000
+				"hkd": 3800,
+				"twd": 15800,
+				"gbp": 500,
+				"eur": 500,
+				"jpy": 800,
+				"krw": 6800,
+				"myr": 2000,
+				"sgd": 1000,
+				"aud": 800,
+				"nzd": 1000,
+				"thb": 17800,
+				"php": 31800,
+				"idr": 9800000,
+				"vnd": 128000
 			},
 			"tax_behavior": "inclusive",
 			"grants": {
@@ -182,7 +183,29 @@
 				"seats": "1"
 			},
 			"trial_days": 0,
-			"source": "Verified 16-currency parity matrix (sylphx-money-catalogue-signoff-2026-11-15)"
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
+		},
+		{
+			"price_key": "plus_individual_monthly_exclusive",
+			"plan_id": "individual_monthly",
+			"product": "puzzled_plus",
+			"name": {
+				"en-US": "Tryit Plus, monthly",
+				"zh-HK": "Tryit Plus（按月）",
+				"zh-CN": "Tryit Plus（按月）"
+			},
+			"interval": "month",
+			"unit_amounts": {
+				"usd": 500,
+				"cad": 800
+			},
+			"tax_behavior": "exclusive",
+			"grants": {
+				"plus": "true",
+				"seats": "1"
+			},
+			"trial_days": 0,
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
 		},
 		{
 			"price_key": "plus_individual_yearly",
@@ -195,22 +218,20 @@
 			},
 			"interval": "year",
 			"unit_amounts": {
-				"hkd": 31900,
-				"twd": 131900,
-				"usd": 3999,
-				"gbp": 2999,
-				"eur": 3699,
-				"jpy": 6399,
-				"krw": 53900,
-				"myr": 16399,
-				"sgd": 5199,
-				"cad": 5799,
-				"aud": 5899,
-				"nzd": 7299,
-				"thb": 135900,
-				"php": 255900,
-				"idr": 72900000,
-				"vnd": 1039000
+				"hkd": 38000,
+				"twd": 158000,
+				"gbp": 5000,
+				"eur": 5000,
+				"jpy": 8000,
+				"krw": 68000,
+				"myr": 20000,
+				"sgd": 10000,
+				"aud": 8000,
+				"nzd": 10000,
+				"thb": 178000,
+				"php": 318000,
+				"idr": 98000000,
+				"vnd": 1280000
 			},
 			"tax_behavior": "inclusive",
 			"grants": {
@@ -218,7 +239,29 @@
 				"seats": "1"
 			},
 			"trial_days": 0,
-			"source": "Verified 16-currency parity matrix (sylphx-money-catalogue-signoff-2026-11-15)"
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
+		},
+		{
+			"price_key": "plus_individual_yearly_exclusive",
+			"plan_id": "individual_yearly",
+			"product": "puzzled_plus",
+			"name": {
+				"en-US": "Tryit Plus, yearly",
+				"zh-HK": "Tryit Plus（按年）",
+				"zh-CN": "Tryit Plus（按年）"
+			},
+			"interval": "year",
+			"unit_amounts": {
+				"usd": 5000,
+				"cad": 8000
+			},
+			"tax_behavior": "exclusive",
+			"grants": {
+				"plus": "true",
+				"seats": "1"
+			},
+			"trial_days": 0,
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
 		},
 		{
 			"price_key": "plus_family_monthly",
@@ -231,22 +274,20 @@
 			},
 			"interval": "month",
 			"unit_amounts": {
-				"hkd": 6900,
-				"twd": 26900,
-				"usd": 799,
-				"gbp": 599,
-				"eur": 799,
-				"jpy": 1279,
-				"krw": 10900,
-				"myr": 3299,
-				"sgd": 1099,
-				"cad": 1199,
-				"aud": 1199,
-				"nzd": 1499,
-				"thb": 27900,
-				"php": 51900,
-				"idr": 14900000,
-				"vnd": 209000
+				"hkd": 6800,
+				"twd": 28800,
+				"gbp": 900,
+				"eur": 900,
+				"jpy": 1280,
+				"krw": 10800,
+				"myr": 3000,
+				"sgd": 1800,
+				"aud": 1200,
+				"nzd": 1500,
+				"thb": 27800,
+				"php": 51800,
+				"idr": 14800000,
+				"vnd": 208000
 			},
 			"tax_behavior": "inclusive",
 			"grants": {
@@ -255,7 +296,30 @@
 				"seats": "4"
 			},
 			"trial_days": 0,
-			"source": "Verified 16-currency parity matrix (sylphx-money-catalogue-signoff-2026-11-15)"
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
+		},
+		{
+			"price_key": "plus_family_monthly_exclusive",
+			"plan_id": "family_monthly",
+			"product": "puzzled_plus_family",
+			"name": {
+				"en-US": "Tryit Family, monthly",
+				"zh-HK": "Tryit Plus 家庭方案（按月）",
+				"zh-CN": "Tryit Plus 家庭方案（按月）"
+			},
+			"interval": "month",
+			"unit_amounts": {
+				"usd": 900,
+				"cad": 1200
+			},
+			"tax_behavior": "exclusive",
+			"grants": {
+				"family": "true",
+				"plus": "true",
+				"seats": "4"
+			},
+			"trial_days": 0,
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
 		},
 		{
 			"price_key": "plus_family_yearly",
@@ -268,22 +332,20 @@
 			},
 			"interval": "year",
 			"unit_amounts": {
-				"hkd": 51900,
-				"twd": 214900,
-				"usd": 6499,
-				"gbp": 4799,
-				"eur": 5899,
-				"jpy": 10389,
-				"krw": 87900,
-				"myr": 26599,
-				"sgd": 8399,
-				"cad": 9299,
-				"aud": 9599,
-				"nzd": 11799,
-				"thb": 220900,
-				"php": 414900,
-				"idr": 118900000,
-				"vnd": 1679000
+				"hkd": 68000,
+				"twd": 288000,
+				"gbp": 9000,
+				"eur": 9000,
+				"jpy": 12800,
+				"krw": 108000,
+				"myr": 30000,
+				"sgd": 18000,
+				"aud": 12000,
+				"nzd": 15000,
+				"thb": 278000,
+				"php": 518000,
+				"idr": 148000000,
+				"vnd": 2080000
 			},
 			"tax_behavior": "inclusive",
 			"grants": {
@@ -292,7 +354,30 @@
 				"seats": "4"
 			},
 			"trial_days": 0,
-			"source": "Verified 16-currency parity matrix (sylphx-money-catalogue-signoff-2026-11-15)"
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
+		},
+		{
+			"price_key": "plus_family_yearly_exclusive",
+			"plan_id": "family_yearly",
+			"product": "puzzled_plus_family",
+			"name": {
+				"en-US": "Tryit Family, yearly",
+				"zh-HK": "Tryit Plus 家庭方案（按年）",
+				"zh-CN": "Tryit Plus 家庭方案（按年）"
+			},
+			"interval": "year",
+			"unit_amounts": {
+				"usd": 9000,
+				"cad": 12000
+			},
+			"tax_behavior": "exclusive",
+			"grants": {
+				"family": "true",
+				"plus": "true",
+				"seats": "4"
+			},
+			"trial_days": 0,
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
 		},
 		{
 			"price_key": "puzzled_starter_unlock",
@@ -305,22 +390,20 @@
 			},
 			"interval": "",
 			"unit_amounts": {
-				"hkd": 2900,
-				"twd": 9900,
-				"usd": 299,
-				"gbp": 299,
-				"eur": 299,
-				"jpy": 479,
-				"krw": 4900,
-				"myr": 1299,
-				"sgd": 399,
-				"cad": 499,
-				"aud": 499,
-				"nzd": 599,
-				"thb": 10900,
-				"php": 19900,
-				"idr": 5900000,
-				"vnd": 79000
+				"hkd": 2800,
+				"twd": 9800,
+				"gbp": 300,
+				"eur": 300,
+				"jpy": 480,
+				"krw": 4800,
+				"myr": 1000,
+				"sgd": 800,
+				"aud": 500,
+				"nzd": 600,
+				"thb": 10800,
+				"php": 19800,
+				"idr": 5800000,
+				"vnd": 78000
 			},
 			"tax_behavior": "inclusive",
 			"grants": {
@@ -328,7 +411,29 @@
 				"seats": "1"
 			},
 			"trial_days": 0,
-			"source": "Verified 16-currency parity matrix (sylphx-money-catalogue-signoff-2026-11-15)"
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
+		},
+		{
+			"price_key": "puzzled_starter_unlock_exclusive",
+			"plan_id": "individual_once",
+			"product": "puzzled_starter",
+			"name": {
+				"en-US": "Tryit Starter — 3-Day Plus & Archive Pass",
+				"zh-HK": "Tryit Starter — 3 日 Plus 與往日題庫通行證",
+				"zh-CN": "Tryit Starter — 3 天 Plus 与题库通行证"
+			},
+			"interval": "",
+			"unit_amounts": {
+				"usd": 300,
+				"cad": 500
+			},
+			"tax_behavior": "exclusive",
+			"grants": {
+				"plus": "true",
+				"seats": "1"
+			},
+			"trial_days": 0,
+			"source": "Paper #1 v4.0, Tryit pricing audit #9356 (2026-11-30)"
 		}
 	],
 	"policy": {
@@ -341,14 +446,14 @@
 		"resume": "a cancellation can be resumed until the period ends",
 		"renewal": "subscriptions renew automatically until cancelled",
 		"vat": {
-			"display": "inclusive",
-			"note": "the amounts above are what the customer pays, VAT included; the processor computes the tax split"
+			"display": "by_currency",
+			"note": "USD/CAD: plus applicable tax. HKD: no VAT/GST label. GBP/EUR/AUD/NZD/JPY: consumer tax included. Tax calculation and any jurisdictional liability remain with the processor at checkout."
 		},
 		"source": "read 2026-09-28 from apps/puzzled/src/messages/en-US/legal.json and plus.json on main 55c6e43c"
 	},
 	"notes": [
 		"Applied to Sylphx Money by .github/workflows/money-catalogue.yml on every push to main that changes this file. That workflow is the only writer: no manual catalogue writes.",
-		"No plan carries a trial today: the live Money plans offer none, so every plan has trial_days 0 and no plan has an introductory price. Turning on the 7-day card-up-front trial for plus_individual_yearly (docs/growth.md) is a one-line change that lands only after the Money trial notice is live. When it is on, the trial ends in a charge of the full yearly price, stated on the pricing page with the real date.",
+		"No card trial or intro price is offered.",
 		"Every price is per plan, per interval, and covers one product (individual or family). grants is the shape Money's entitlement_grants:check answers in: a boolean feature is \"true\", and the `seats` limit is a decimal string (\"1\", \"4\") for how many people the price covers, the plan owner included. A plan is a product with the `plus` feature, ranked by its `seats` limit.",
 		"Fields the Money catalogue spec has no place for (seller, locales, localised names beyond en-US, unlocks, implies, policy, free, currency_display, plan_id) stay here as the record of what was declared and are not sent.",
 		"The checkout consent line and the no-voluntary-refund rule are the app's, not the catalogue's: the app records the immediate-supply consent before it creates a checkout session.",

@@ -1,6 +1,9 @@
 {
 	"name": "Tryit Plus",
 	"pricing": {
+		"twoMonthsFree": "2 meses gratis",
+		"taxExclusive": "Más los impuestos aplicables.",
+		"taxInclusive": "Impuestos incluidos.",
 		"unavailableTitle": "Los planes de Tryit Plus no están disponibles en este momento",
 		"unavailableBody": "No pudimos cargar los planes ni los precios. Vuelve a intentarlo en unos instantes.",
 		"currencyPlanUnavailable": "Tu plan anterior no está disponible en esta moneda. Elige un plan para continuar.",
@@ -19,7 +22,7 @@
 		"individualBody": "Para un solo jugador.",
 		"family": "Tryit Plus Familia",
 		"familyBody": "Hasta {count} personas, cada una con sus propias estadísticas y rachas.",
-		"familyMonthlyPerPerson": "Unos {price} por persona al mes con las {count} plazas ocupadas",
+
 		"monthly": "Mensual",
 		"yearly": "Anual",
 		"weekendPass": "Pase de {days} días",
@@ -28,7 +31,7 @@
 		"perMonth": "al mes",
 		"currencyLabel": "Moneda",
 		"perYear": "al año",
-		"saving": "Ahorra un {percent}%",
+
 		"includesAllGames": "Los {count} juegos diarios",
 		"includesPractice": "Práctica ilimitada en {practiceCount} juegos",
 		"includesArchive": "Puzzles de los últimos {days} días",
@@ -42,7 +45,7 @@
 		"subscribing": "Abriendo el pago...",
 		"currentPlan": "Tienes Tryit Plus",
 		"manage": "Gestionar tu suscripción",
-		"sellerNote": "Los precios incluyen el IVA cuando corresponda. Vendido por Sylphx Limited, registrada en Inglaterra y Gales.",
+
 		"checkoutCancelled": "Se canceló el pago. No se te ha cobrado nada.",
 		"alreadySubscribed": "Ya tienes Tryit Plus.",
 		"immediateSupplyConsent": "Quiero acceder ahora y entiendo que pierdo el derecho de desistimiento de 14 días.",
@@ -50,10 +53,10 @@
 		"consentRequired": "Marca la casilla para continuar.",
 		"offerLead": "Juega a los {count} juegos, vuelve a los puzzles de los últimos {days} días y sigue tu progreso en cada juego.",
 		"planChoice": "Elige un plan",
-		"monthlyEquivalent": "{price} al mes",
+
 		"billedMonthly": "cobro mensual",
 		"billedYearly": "cobro anual",
-		"annualMonthlyEquivalent": "Equivale a unos {price}/mes",
+
 		"continueToPayment": "Continuar al pago",
 		"startPlus": "Empezar con Tryit Plus",
 		"renewsYearly": "Se renueva cada año por {price} hasta que lo canceles. Cancela cuando quieras en Ajustes.",

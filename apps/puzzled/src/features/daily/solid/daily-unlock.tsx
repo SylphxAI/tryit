@@ -110,7 +110,7 @@ export function DailyUnlock(props: {
 	const familyMax = () => prices.latest?.familyMax ?? 0
 	const passHref = localizedPath(
 		locale,
-		`/pricing?${new URLSearchParams({ plan: 'individual_once', callbackUrl, trigger })}#plus`,
+		`/pricing?${new URLSearchParams({ plan: 'individual_once', callbackUrl, trigger })}#pass`,
 	)
 	const pass = () => (archive ? passOfferFor(prices.latest?.cards ?? null, locale) : null)
 	const actions = () => (

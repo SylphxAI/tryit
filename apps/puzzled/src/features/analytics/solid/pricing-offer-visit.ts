@@ -5,11 +5,11 @@ import { trackGa4PricingOffer } from '../lib/ga4-pricing-offer'
 import { trackPricingOrPaywallView } from '../lib/signal-stages'
 
 /** Provided by the route, above keyed pricing data, so query refreshes are not visits. */
-export const PricingOfferVisit = createContext<Set<'plus' | 'family'>>()
+export const PricingOfferVisit = createContext<Set<'plus' | 'family' | 'pass'>>()
 
 export function usePricingOfferVisibility() {
 	const viewed = useContext(PricingOfferVisit)
-	return (row: HTMLElement, card: 'plus' | 'family', plan: PlanId) => {
+	return (row: HTMLElement, card: 'plus' | 'family' | 'pass', plan: PlanId) => {
 		if (!viewed || viewed.has(card) || typeof IntersectionObserver !== 'function') return
 		observeVisible(row, () => {
 			if (viewed.has(card)) return

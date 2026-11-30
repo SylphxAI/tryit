@@ -40,7 +40,7 @@ pub(super) async fn create_checkout(
         .await
         .map_err(|e| internal("checkout_unavailable")(e.to_string()))?;
     let plan_id = req.plan_id.trim();
-    let found_plan = pricing::plan(&catalog, plan_id)
+    let (found_plan, _) = pricing::checkout_plan(&catalog, plan_id, &req.currency)
         .ok_or(CheckoutError::PlanNotOnSale)
         .map_err(map_checkout_error)?;
     let consent = money_checkout::Consent::for_plan(
@@ -154,7 +154,8 @@ async fn money_checkout(
         .catalog()
         .await
         .map_err(|e| CheckoutError::Failed(e.to_string()))?;
-    let plan = pricing::plan(&catalog, plan_id).ok_or(CheckoutError::PlanNotOnSale)?;
+    let (plan, _) = pricing::checkout_plan(&catalog, plan_id, &req.currency)
+        .ok_or(CheckoutError::PlanNotOnSale)?;
     let consent =
         money_checkout::Consent::for_plan(plan.is_one_time_pass(), req.immediate_supply_consent)?;
     if !plan.is_one_time_pass() {

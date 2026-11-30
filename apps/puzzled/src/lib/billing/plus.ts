@@ -75,8 +75,9 @@ export type PlanCard = {
 	family: boolean
 	interval: 'month' | 'year' | 'once'
 	currency: string
-	/** Minor units, tax included. */
+	/** Amount in processor minor units; see taxBehavior for the tax basis. */
 	amountMinor: number
+	taxBehavior?: string
 	/** Free trial days before the first charge; 0 when none. */
 	trialDays: number
 	/** Days a one-time licence pass grants access; 0 for other plans. */
@@ -97,6 +98,7 @@ export function planCards(plans: ListPlansResponse['plans'], currency: string): 
 			interval: plan.interval === 'year' ? 'year' : plan.interval === 'month' ? 'month' : 'once',
 			currency: price.currency,
 			amountMinor: Number(price.unitAmountMinor),
+			taxBehavior: price.taxBehavior,
 			trialDays: plan.trialDays,
 			accessDays: plan.accessDays,
 		})
@@ -150,31 +152,6 @@ export function formatPrice(amountMinor: number, currency: string, locale: strin
 	const fractionDigits: 0 | 2 =
 		wholeCurrency || currencyFractionDigits(upper) === 0 || amountMinor % 100 === 0 ? 0 : 2
 	return formatMajorPrice(wholeCurrency ? Math.round(major) : major, upper, locale, fractionDigits)
-}
-
-/** Format the annualized monthly equivalent of a yearly price in the viewer's locale. */
-export function formatMonthlyEquivalentPrice(
-	yearlyMinor: number,
-	currency: string,
-	locale: string,
-): string {
-	const upper = currency.trim().toUpperCase()
-	if (WHOLE_UNIT_DISPLAY_CURRENCIES.has(upper)) {
-		return formatMajorPrice(
-			Math.round(minorUnitsToMajor(yearlyMinor, upper) / 12),
-			upper,
-			locale,
-			0,
-		)
-	}
-	return formatPrice(Math.round(yearlyMinor / 12), upper, locale)
-}
-
-/** Whole-number saving of a yearly price against twelve monthly payments. */
-export function yearlySavingPercent(monthlyMinor: number, yearlyMinor: number): number | null {
-	if (monthlyMinor <= 0 || yearlyMinor <= 0) return null
-	const saving = Math.round((1 - yearlyMinor / (monthlyMinor * 12)) * 100)
-	return saving > 0 ? saving : null
 }
 
 /** A stable view of GetSubscription for the settings page. */

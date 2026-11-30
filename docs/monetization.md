@@ -81,31 +81,18 @@ Positioning: our breadth (19 games in the registry) matches the market, but the 
 weaker than NYT's, so we price a little under NYT in dollars and at the low
 end of Times Puzzles in pounds. We do not undercut on cost.
 
-| Plan | USD | GBP |
-|---|---|---|
-| 3-Day Weekend Plus & Archive Pass (one-time) | 2.99 | 2.99 |
-| Puzzled Plus, monthly | 4.99 | 3.99 |
-| Puzzled Plus, yearly | 39.99 | 29.99 |
-| Puzzled Plus Family (up to 4 people), monthly | 7.99 | 5.99 |
-| Puzzled Plus Family, yearly | 64.99 | 47.99 |
+| Plan | USD / EUR / GBP |
+|---|---|
+| 3-Day Pass (one payment, no renewal) | $3 / €3 / £3 |
+| Tryit Plus | $5/mo or $50/yr · €5/mo or €50/yr · £5/mo or £50/yr |
+| Tryit Family (up to 4 people) | $9/mo or $90/yr · €9/mo or €90/yr · £9/mo or £90/yr |
 
-- Prices include VAT (Stripe `tax_behavior=inclusive`). The pricing page shows
-  pounds for `en-GB` and dollars elsewhere, and checkout charges the currency
-  shown.
-- The live price is the Stripe price under each lookup key
-  (`puzzled_individual_monthly`, `puzzled_individual_yearly`,
-  `puzzled_family_monthly`, `puzzled_family_yearly`); `scripts/stripe-setup.ts`
-  writes them. The pricing page reads them through `BillingService.ListPlans`
-  and never prints a hard-coded amount.
-- A price change creates a new Stripe price that takes over the lookup key;
-  existing subscribers keep their price until they change plan. Players get
-  at least 30 days' notice before a new price applies to their renewal.
-- Trials and discounts (a win-back offer) are allowed once Sylphx Money is live. The 7-day trial on
-  the yearly plan is declared in `config/commercial/catalogue.json`
-  (`trial_days`), read back through `ListPlans`, and the pricing page states its
-  real first-charge date. Each states its real end date and real
-  price; the plan and price settings are in
-  [growth.md](growth.md#ships-when-money-is-live).
+- The [Money catalogue](../config/commercial/catalogue.json) declares all 16 currencies.
+  USD/CAD are plus applicable tax, HKD carries no VAT/GST label, and
+  GBP/EUR/AUD/NZD/JPY consumer prices include tax. Checkout pins the shown currency.
+- Annual subscriptions charge ten monthly payments upfront. No card trial is offered.
+- New Stripe prices take over the relevant lookup keys; the reprice does not
+  migrate existing subscriptions or raise their renewal prices.
 
 ## 4. Cancellation, refunds and UK consumer law
 
@@ -148,8 +135,8 @@ end of Times Puzzles in pounds. We do not undercut on cost.
     did not work.
   - **UK and EU**: the 14-day cancellation right ends with the immediate-supply
     consent above.
-- Sylphx Money's hosted portal handles payment methods, invoices and plan
-  changes; cancellation stays in Settings so it is one flow.
+- Sylphx Money's hosted portal handles payment methods and invoices. Plan changes,
+  cancellation and resume use native Money APIs from Settings.
 - An account with a subscription that still renews cannot be erased until it
   is cancelled. Money retains legally required financial records under its own retention
   policy; Puzzled has no subscription or payment-ledger rows to retain.

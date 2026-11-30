@@ -1,6 +1,6 @@
 /** @jsxImportSource solid-js */
 import { For, Show } from 'solid-js'
-import { formatMonthlyEquivalentPrice, formatPrice } from '@/lib/billing/plus'
+import { formatPrice } from '@/lib/billing/plus'
 import type { Locale } from '@/lib/i18n/config'
 import { createTranslator } from '@/lib/i18n/translate'
 import type { readUnlockPrices } from './unlock-prices'
@@ -33,25 +33,15 @@ export function UnlockPlanList(props: {
 									{card.interval === 'once'
 										? t('plus.pricing.weekendPass', { days: card.accessDays })
 										: t(card.interval === 'year' ? 'plus.pricing.yearly' : 'plus.pricing.monthly')}
-									<Show when={card.savingPercent} keyed>
-										{(percent) => (
-											<span class="chip bg-background text-foreground">
-												{t('plus.pricing.saving', { percent })}
-											</span>
-										)}
+									<Show when={card.twoMonthsFree}>
+										<span class="chip bg-background text-foreground">
+											{t('plus.pricing.twoMonthsFree')}
+										</span>
 									</Show>
 								</span>
-								<Show when={card.interval !== 'month'}>
-									<span class="block text-xs text-muted-foreground tnum">
-										{card.interval === 'once'
-											? t('plus.pricing.oneTime')
-											: t('plus.pricing.monthlyEquivalent', {
-													price: formatMonthlyEquivalentPrice(
-														card.amountMinor,
-														card.currency,
-														locale,
-													),
-												})}
+								<Show when={card.interval === 'once'}>
+									<span class="block text-xs text-muted-foreground">
+										{t('plus.pricing.oneTime')}
 									</span>
 								</Show>
 							</dt>

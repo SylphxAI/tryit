@@ -4,7 +4,7 @@ use serde_json::json;
 use tower::ServiceExt;
 
 use super::super::client::Catalog;
-use super::super::pricing::{plan, plans};
+use super::super::pricing::{checkout_plan, plans};
 use super::{catalog_fixture, fake_money, fake_money_router, parsed};
 
 #[tokio::test]
@@ -76,7 +76,7 @@ fn a_one_time_licence_pass_keeps_its_access_term() {
             "prices": [{"key": "weekend_once", "unit_amounts": {"USD": "99", "GBP": "79"}}]
         }));
     let catalog = parsed(value);
-    let pass = plan(&catalog, "individual_once").unwrap();
+    let (pass, _) = checkout_plan(&catalog, "individual_once", "gbp").unwrap();
     assert_eq!(pass.price_key, "weekend_once");
     assert_eq!(pass.interval, "");
     assert_eq!(pass.access_days, 3);
@@ -94,25 +94,59 @@ fn a_one_time_pass_without_a_positive_day_term_is_not_sold() {
             "key": "bad-once", "features": {"plus": "true", "seats": "1"},
             "prices": [{"key": "bad_once", "unit_amounts": {"USD": "99"}}]
         }));
-    assert!(plan(&parsed(value.clone()), "individual_once").is_none());
+    assert!(checkout_plan(&parsed(value.clone()), "individual_once", "usd").is_none());
 
     let product_index = value["spec"]["products"].as_array().unwrap().len() - 1;
     value["spec"]["products"][product_index]["licence"] =
         json!({"term": {"unit": "days", "count": 0}});
-    assert!(plan(&parsed(value.clone()), "individual_once").is_none());
+    assert!(checkout_plan(&parsed(value.clone()), "individual_once", "usd").is_none());
     value["spec"]["products"][product_index]["licence"] =
         json!({"term": {"unit": "months", "count": 3}});
-    assert!(plan(&parsed(value), "individual_once").is_none());
+    assert!(checkout_plan(&parsed(value), "individual_once", "usd").is_none());
 }
 
 #[test]
 fn an_archived_or_unpriced_price_is_not_sold() {
     let archived = parsed(catalog_fixture(&["k_fam_y"]));
     assert_eq!(plans(&archived).len(), 3);
-    assert!(plan(&archived, "family_yearly").is_none());
-    assert!(plan(&archived, "family_monthly").is_some());
+    assert!(checkout_plan(&archived, "family_yearly", "").is_none());
+    assert!(checkout_plan(&archived, "family_monthly", "").is_some());
     let mut weekly = catalog_fixture(&[]);
     weekly["spec"]["products"][1]["prices"][0]["recurring_interval"] = json!("week");
-    assert!(plan(&parsed(weekly), "individual_monthly").is_none());
+    assert!(checkout_plan(&parsed(weekly), "individual_monthly", "").is_none());
     assert!(plans(&Catalog::default()).is_empty());
+}
+
+#[test]
+fn split_tax_keys_keep_one_offer_and_checkout_never_switches_currency() {
+    let mut value = catalog_fixture(&[]);
+    let prices = value["spec"]["products"][1]["prices"]
+        .as_array_mut()
+        .unwrap();
+    let base = prices
+        .iter_mut()
+        .find(|price| price["key"] == "k_solo_m")
+        .unwrap();
+    base["unit_amounts"] = json!({"GBP": "500", "HKD": "3800"});
+    prices.push(json!({"key":"k_solo_m_exclusive", "recurring_interval":"month", "tax_behavior":"exclusive", "unit_amounts":{"USD":"500", "CAD":"800"}}));
+    let catalog = parsed(value.clone());
+    let offer = plans(&catalog)
+        .into_iter()
+        .find(|plan| plan.plan_id == "individual_monthly")
+        .unwrap();
+    assert_eq!(offer.prices.len(), 4);
+    let (usd, currency) = checkout_plan(&catalog, "individual_monthly", "USD").unwrap();
+    assert_eq!(currency, "usd");
+    assert_eq!(usd.price_key, "k_solo_m_exclusive");
+    assert_eq!(usd.tax_behavior, "exclusive");
+    assert_eq!(
+        checkout_plan(&catalog, "individual_monthly", "gbp")
+            .unwrap()
+            .0
+            .price_key,
+        "k_solo_m"
+    );
+    assert!(checkout_plan(&catalog, "individual_monthly", "jpy").is_none());
+    value["spec"]["products"][1]["prices"][0]["unit_amounts"]["USD"] = json!("500");
+    assert!(checkout_plan(&parsed(value), "individual_monthly", "usd").is_none());
 }

@@ -113,7 +113,7 @@ for (const [country, consent, gpc, entry, expected] of [
 							'begin_checkout',
 							expect.objectContaining({
 								send_to: id,
-								value: 39.99,
+								value: 50,
 								currency: 'USD',
 								entry_surface: surface,
 							}),
@@ -172,7 +172,7 @@ test('GA4 pricing engagement observes a visible quote and a real activation, not
 	)
 	await capture(page)
 	await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'US' })
-	await page.setViewportSize({ width: 390, height: 280 })
+	await page.setViewportSize({ width: 390, height: 844 })
 	await page.route('**/v1/guest/session', (route) => route.fulfill({ json: { issued: true } }))
 	let requests = 0
 	let releaseFailure!: () => void
@@ -186,7 +186,7 @@ test('GA4 pricing engagement observes a visible quote and a real activation, not
 		await route.fulfill({ status: 503, json: { code: 'unavailable', message: 'synthetic' } })
 	})
 	await page.goto(
-		'/pricing?plan=individual_once&gclid=fixture-click&email=fixture%40example.test',
+		'/pricing?plan=individual_once&gclid=fixture-click&email=fixture%40example.test#pass',
 		{
 			referer: 'https://source.example.test/path?opaque=fixture',
 		},
@@ -194,19 +194,22 @@ test('GA4 pricing engagement observes a visible quote and a real activation, not
 	const origin = new URL(page.url()).origin
 	await expect.poll(async () => (await commands(page)).map((row) => row[1])).toContain('page_view')
 	const plus = page.locator('#plus')
-	const row = plus.locator('label').filter({ has: page.locator('input[value="once"]') })
-	const checkout = plus.locator('button[data-checkout-trigger]')
-	await expect(row).not.toBeInViewport({ ratio: 0.5 })
+	const pass = page.locator('#pass')
+	const row = pass.getByText('$3', { exact: true })
+	const checkout = pass.locator('button[data-checkout-trigger]')
 	await expect(checkout).toBeDisabled()
-	expect(await stageEvents(page)).toEqual([])
 	await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
 	const view = pricingStage(origin, 'plus_view', 'individual_once')
-	await expect.poll(() => stageEvents(page)).toEqual([view])
+	const passEvents = async () =>
+		(await stageEvents(page)).filter(
+			(event) => (event[2] as { plan?: string })?.plan === 'individual_once',
+		)
+	await expect.poll(passEvents).toEqual([view])
 	// The disabled waiver CTA neither dispatches nor starts an RPC.
 	await checkout.evaluate((button: HTMLButtonElement) => button.click())
-	expect(await stageEvents(page)).toEqual([view])
+	expect(await passEvents()).toEqual([view])
 	expect(requests).toBe(0)
-	await plus.getByRole('checkbox').check()
+	await pass.getByRole('checkbox').check()
 	try {
 		await checkout.focus()
 		await page.keyboard.press('Enter')
@@ -214,27 +217,27 @@ test('GA4 pricing engagement observes a visible quote and a real activation, not
 		await page.keyboard.press('Enter')
 		await expect.poll(() => requests).toBe(1)
 		await expect
-			.poll(() => stageEvents(page))
+			.poll(passEvents)
 			.toEqual([view, pricingStage(origin, 'upgrade_cta_click', 'individual_once')])
 	} finally {
 		releaseFailure()
 	}
-	await expect(plus.getByRole('alert')).toBeVisible()
+	await expect(pass.getByRole('alert')).toBeVisible()
 	expect(
 		(await commands(page)).filter((row) =>
 			['begin_checkout', 'conversion'].includes(String(row[1])),
 		),
 	).toEqual([])
-	await plus.getByRole('radio', { name: /monthly/i }).check()
-	const family = page.locator('#family label').filter({ has: page.locator('input[value="year"]') })
+	const family = page.locator('#family input[value="year"]').locator('..')
 	await family.evaluate((element) => element.scrollIntoView({ block: 'center' }))
 	await expect
 		.poll(() => stageEvents(page))
-		.toEqual([
-			view,
-			pricingStage(origin, 'upgrade_cta_click', 'individual_once'),
-			pricingStage(origin, 'plus_view', 'family_yearly'),
-		])
+		.toContainEqual(pricingStage(origin, 'plus_view', 'family_yearly'))
+	const plusYear = plus.locator('input[value="year"]').locator('..')
+	await plusYear.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+	await expect
+		.poll(() => stageEvents(page))
+		.toContainEqual(pricingStage(origin, 'plus_view', 'individual_yearly'))
 	const originalVisits = await stageEvents(page)
 	await page.evaluate(() => {
 		const link = document.createElement('a')
@@ -290,7 +293,13 @@ test('granting analytics does not replay an earlier pricing view or CTA', async 
 	expect(await stageEvents(page)).toEqual([])
 	await consent.click()
 	await expect.poll(async () => (await commands(page)).map((row) => row[1])).toContain('page_view')
-	await plus.getByRole('radio', { name: /monthly/i }).check()
+	const monthlyQuote = plus.locator('input[value="month"]')
+	await monthlyQuote.check()
+	await monthlyQuote
+		.locator('..')
+		.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+	const plusView = pricingStage(origin, 'plus_view', 'individual_monthly')
+	await expect.poll(async () => (await stageEvents(page)).at(-1)).toEqual(plusView)
 	await plus.locator('button[data-checkout-trigger]').press('Enter')
 	await expect(plus.getByRole('alert')).toBeVisible()
 	expect(await stageEvents(page)).toEqual([

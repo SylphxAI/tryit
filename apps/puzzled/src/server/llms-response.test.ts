@@ -4,15 +4,18 @@ import { getAllGameMetadata } from '@/games/registry'
 import { gamePath } from '@/lib/game-slug'
 import { locales } from '@/lib/i18n/config'
 import { localizedPath } from '@/lib/seo/urls'
-import plus from '@/messages/en-US/plus.json'
 import { GET } from './llms-response'
 
-test('/llms.txt states VAT in the same words as the pricing disclosure', async () => {
+test('/llms.txt gives the new totals and regional tax terms', async () => {
 	const text = await GET().text()
-	const disclosure = 'Prices include VAT where it applies.'
-	expect(plus.pricing.sellerNote.startsWith(disclosure)).toBe(true)
-	expect(text.split('\n')).toContain(disclosure)
-	expect(text).not.toContain('Prices include VAT.\n')
+	expect(text).toContain('$5/mo or $50/yr USD; £5/mo or £50/yr GBP')
+	expect(text).toContain('$9/mo or $90/yr USD; £9/mo or £90/yr GBP')
+	expect(text).toContain('($3 USD / £3 GBP)')
+	expect(text).toContain('US and Canadian prices are plus applicable tax.')
+	expect(text).toContain(
+		'UK, EU, Australian, New Zealand and Japanese consumer prices include tax.',
+	)
+	expect(text).toContain('Hong Kong has no VAT or GST.')
 })
 
 test('/llms.txt is stable public copy covering the lineup, plans, locales and comparisons', async () => {

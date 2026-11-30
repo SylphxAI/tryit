@@ -119,10 +119,10 @@ for (const billing of [...freeSetCases, ...firstCases] as const) {
 			if (billing === 'first-pick') {
 				const response = await offerResponse
 				expect(response?.headers()['cache-control']).toBe('private, no-store')
-				await expect(pass.getByText('€2.99 once · no renewal')).toBeVisible()
+				await expect(pass.getByText('€3 once · no renewal')).toBeVisible()
 				await expect(pass.getByRole('link', { name: 'See the 3-day pass' })).toHaveAttribute(
 					'href',
-					'/pricing?plan=individual_once&trigger=result_card#plus',
+					'/pricing?plan=individual_once&trigger=result_card#pass',
 				)
 				const exit = pass.locator('[data-pass-offer-exit]')
 				await expect(exit).toHaveText('Keep playing free')
@@ -275,15 +275,15 @@ for (const scenario of guestCases) {
 		const response = await offerResponse
 		await response.finished()
 		expect(response.status()).toBe(scenario === 'offer-unavailable' ? 503 : 200)
-		const pricingPath = '/pricing?plan=individual_once&trigger=result_card_picks_exhausted#plus'
+		const pricingPath = '/pricing?plan=individual_once&trigger=result_card_picks_exhausted#pass'
 		if (scenario === 'guest') {
 			expect(response.headers()['cache-control']).toBe('private, no-store')
 			await expect(pass).toHaveAttribute('href', pricingPath)
 			expect((await pass.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
 			await pass.click()
 			await expect(page).toHaveURL(pricingPath)
-			const pricing = page.locator('#plus')
-			await expect(pricing.locator('input[type="radio"][value="once"]')).toBeChecked()
+			const pricing = page.locator('#pass')
+			await expect(pricing.getByRole('checkbox')).not.toBeChecked()
 			await expect(pricing.locator('[data-checkout-trigger]')).toHaveAttribute(
 				'data-checkout-trigger',
 				'result_card_picks_exhausted',

@@ -113,16 +113,15 @@ describe('opt-in price list for pricing captures', () => {
 			'family_yearly',
 			'individual_once',
 		])
-		for (const [index, plan] of plans.plans.entries()) {
-			const expectedPlan = catalogue.plans[index]
-			expect(expectedPlan).toBeDefined()
-			if (!expectedPlan) continue
-			const expectedPrices = Object.entries(expectedPlan.unit_amounts).map(
-				([currency, amount]) => ({
-					currency,
-					unitAmountMinor: BigInt(amount),
-				}),
-			)
+		for (const plan of plans.plans) {
+			const expectedPrices = catalogue.plans
+				.filter(({ plan_id }) => plan_id === plan.id)
+				.flatMap(({ unit_amounts }) =>
+					Object.entries(unit_amounts).map(([currency, amount]) => ({
+						currency,
+						unitAmountMinor: BigInt(amount),
+					})),
+				)
 			expect(plan.prices).toHaveLength(16)
 			expect(
 				plan.prices.map((price) => ({

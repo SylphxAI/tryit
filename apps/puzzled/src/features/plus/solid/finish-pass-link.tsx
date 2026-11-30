@@ -10,7 +10,7 @@ import { createTranslator } from '@/lib/i18n/translate'
 import { localizedPath } from '@/lib/seo/urls'
 import { readPassOffer } from './read-pass-offer'
 
-const passPath = '/pricing?plan=individual_once&trigger=result_card_picks_exhausted#plus'
+const passPath = '/pricing?plan=individual_once&trigger=result_card_picks_exhausted#pass'
 
 export function FinishPassLink(props: { locale: Locale }) {
 	const t = createTranslator(props.locale)

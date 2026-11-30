@@ -35,9 +35,9 @@ describe('money catalogue spec', () => {
 		expect(prices.length).toBe(catalogue.plans.length)
 		for (const price of prices) {
 			expect(['month', 'year', '']).toContain(price.recurring_interval)
-			expect(price.tax_behavior).toBe('inclusive')
 			for (const [code, minor] of Object.entries(price.unit_amounts)) {
 				expect(code).toMatch(/^[A-Z]{3}$/)
+				expect(price.tax_behavior).toBe(['USD', 'CAD'].includes(code) ? 'exclusive' : 'inclusive')
 				expect(minor).toMatch(/^[0-9]+$/)
 			}
 		}
@@ -53,13 +53,7 @@ describe('money catalogue spec', () => {
 		const trials = Object.fromEntries(
 			spec.products.flatMap((p) => p.prices).map((price) => [price.key, price.trial_days ?? 0]),
 		)
-		expect(trials).toEqual({
-			plus_individual_monthly: 0,
-			plus_individual_yearly: 0,
-			plus_family_monthly: 0,
-			plus_family_yearly: 0,
-			puzzled_starter_unlock: 0,
-		})
+		expect(Object.values(trials)).toEqual(Array(10).fill(0))
 	})
 
 	test('the starter is a one-time 3-day full Plus licence at the declared amounts', () => {
@@ -74,31 +68,37 @@ describe('money catalogue spec', () => {
 				term: { unit: 'days', count: 3 },
 			},
 		})
-		expect(starter?.prices).toEqual([
-			{
-				key: 'puzzled_starter_unlock',
-				recurring_interval: '',
-				tax_behavior: 'inclusive',
-				unit_amounts: {
-					HKD: '2900',
-					TWD: '9900',
-					USD: '299',
-					GBP: '299',
-					EUR: '299',
-					JPY: '479',
-					KRW: '4900',
-					MYR: '1299',
-					SGD: '399',
-					CAD: '499',
-					AUD: '499',
-					NZD: '599',
-					THB: '10900',
-					PHP: '19900',
-					IDR: '5900000',
-					VND: '79000',
-				},
-			},
-		])
+		expect(starter?.prices.map(({ recurring_interval }) => recurring_interval)).toEqual(['', ''])
+	})
+
+	test('all 16 currencies have one key per plan and bill exactly ten months annually', () => {
+		const offers = spec.products.flatMap(({ prices }) => prices)
+		for (const lower of catalogue.currency_display.supported as string[]) {
+			const currency = lower.toUpperCase()
+			for (const product of spec.products) {
+				const priced = product.prices.filter((price) => Object.hasOwn(price.unit_amounts, currency))
+				expect(priced.length).toBe(product.licence ? 1 : 2)
+				if (product.licence) continue
+				const yearly = priced.find((price) => price.recurring_interval === 'year')
+				const monthly = priced.find((price) => price.recurring_interval === 'month')
+				expect(Number(yearly?.unit_amounts[currency])).toBe(
+					Number(monthly?.unit_amounts[currency]) * 10,
+				)
+			}
+			const expected: Record<string, number[]> = {
+				USD: [500, 5000, 900, 9000, 300],
+				EUR: [500, 5000, 900, 9000, 300],
+				GBP: [500, 5000, 900, 9000, 300],
+				HKD: [3800, 38000, 6800, 68000, 2800],
+				TWD: [15800, 158000, 28800, 288000, 9800],
+			}
+			if (expected[currency])
+				expect(
+					offers.flatMap((price) =>
+						price.unit_amounts[currency] ? [Number(price.unit_amounts[currency])] : [],
+					),
+				).toEqual(expected[currency])
+		}
 	})
 
 	test('a licence cannot be attached to a recurring price', () => {

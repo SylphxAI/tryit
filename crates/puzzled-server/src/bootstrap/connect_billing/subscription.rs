@@ -69,7 +69,10 @@ pub(super) async fn get_subscription(
                     tracing::warn!(target: LOG_TARGET, %error, "tryit purchase not queued");
                 }
                 let catalog = money.catalog().await.ok();
-                let plans = catalog.as_deref().map(pricing::plans).unwrap_or_default();
+                let plans = catalog
+                    .as_deref()
+                    .map(pricing::variants)
+                    .unwrap_or_default();
                 let plan = plans.iter().find(|p| sub.price_keys.contains(&p.price_key));
                 if !identity.is_delegated() {
                     if let Some((subject, owned)) = plan_change::owned_recurring(&subs, &plans) {

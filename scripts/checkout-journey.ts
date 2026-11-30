@@ -1,5 +1,6 @@
 /** One invocation of the product checkout check; scheduling belongs to Observability. */
 import { createHash } from 'node:crypto'
+import { formatPrice } from '../apps/puzzled/src/lib/billing/plus'
 import declaration from '../config/commercial/catalogue.json'
 import { merchantAvailable, merchantModeMatches } from './money-merchant'
 
@@ -125,8 +126,7 @@ function minor(value: unknown): bigint {
 	throw new Unknown('response_invalid')
 }
 
-const offer = declaration.plans.find((plan) => plan.plan_id === 'individual_once')!
-const product = declaration.products.find((item) => item.id === offer.product)!
+const product = declaration.products.find((item) => item.id === 'puzzled_starter')!
 const accessDays = product.licence!.term.count
 const required = [
 	'public-pricing',
@@ -198,7 +198,12 @@ export async function run(
 			)
 				throw new Unknown('configuration')
 		}
-		const amount = offer.unit_amounts[config.currency]
+		const offer = declaration.plans.find(
+			(plan) =>
+				plan.plan_id === 'individual_once' && Object.hasOwn(plan.unit_amounts, config.currency),
+		)
+		const amount = offer?.unit_amounts[config.currency]
+		if (!offer || amount === undefined) throw new Unknown('configuration')
 		await step('public-pricing', async () => {
 			const page = await ports.pricing(`${config.baseUrl}/pricing`)
 			const plans = await ports.read(
@@ -212,10 +217,7 @@ export async function run(
 			const price = array(plan.prices).find((price) => price.currency === config.currency)
 			assert(price && minor(price.unitAmountMinor) === BigInt(amount), 'public_price_mismatch')
 			// The public page is read without running its anonymous analytics.
-			const displayed = new Intl.NumberFormat('en-US', {
-				style: 'currency',
-				currency: config.currency,
-			}).format(amount / 100)
+			const displayed = formatPrice(amount, config.currency, 'en-US')
 			assert(
 				page.includes(`${accessDays}-day pass`) && page.includes(displayed),
 				'public_page_mismatch',
@@ -252,7 +254,10 @@ export async function run(
 			assert(item, 'catalogue_offer_missing')
 			const price = array(item.prices).find((price) => price.key === offer.price_key)
 			assert(
-				price && price.archived !== true && !price.recurring_interval,
+				price &&
+					price.archived !== true &&
+					!price.recurring_interval &&
+					price.tax_behavior === offer.tax_behavior,
 				'catalogue_offer_mismatch',
 			)
 			assert(
@@ -294,6 +299,33 @@ export async function run(
 			return attempt
 		})
 		if (config.mode === 'test-payment') throw new Unknown('test_acceptance_unavailable')
+		const facts = (current: Json, attempt: Json): void => {
+			assert(
+				current.livemode === true && text(current.processor_session_id).startsWith('cs_live_'),
+				'session_mode_mismatch',
+			)
+			assert(
+				['open', 'expired'].includes(text(current.state)) && current.payment_status === 'unpaid',
+				'session_state_mismatch',
+			)
+			assert(
+				minor(current.amount_total) === BigInt(amount) &&
+					text(current.currency_code).toLowerCase() === config.currency,
+				'session_amount_mismatch',
+			)
+			const items = array(current.line_items)
+			assert(
+				items.length === 1 &&
+					items[0].price === offer.price_key &&
+					minor(items[0].quantity) === BigInt(1),
+				'session_offer_mismatch',
+			)
+			assert(
+				current.processor_session_id === attempt.processorSessionId &&
+					current.name === attempt.moneySessionName,
+				'session_identity_mismatch',
+			)
+		}
 		await step('attempt', async () => {
 			if (attempt.state === 'pending') throw new Unknown('attempt_pending')
 			assert(attempt.state !== 'refused', 'checkout_refused')
@@ -340,33 +372,6 @@ export async function run(
 			)
 				throw new Unknown('session_binding')
 			return ports.read(`${config.moneyOrigin}/v1/${name}`, moneyHeaders)
-		}
-		function facts(current: Json, attempt: Json): void {
-			assert(
-				current.livemode === true && text(current.processor_session_id).startsWith('cs_live_'),
-				'session_mode_mismatch',
-			)
-			assert(
-				['open', 'expired'].includes(text(current.state)) && current.payment_status === 'unpaid',
-				'session_state_mismatch',
-			)
-			assert(
-				minor(current.amount_total) === BigInt(amount) &&
-					text(current.currency_code).toLowerCase() === config.currency,
-				'session_amount_mismatch',
-			)
-			const items = array(current.line_items)
-			assert(
-				items.length === 1 &&
-					items[0].price === offer.price_key &&
-					minor(items[0].quantity) === BigInt(1),
-				'session_offer_mismatch',
-			)
-			assert(
-				current.processor_session_id === attempt.processorSessionId &&
-					current.name === attempt.moneySessionName,
-				'session_identity_mismatch',
-			)
 		}
 		const current = await step('session-readback', async () => {
 			const current = await session(attempt)

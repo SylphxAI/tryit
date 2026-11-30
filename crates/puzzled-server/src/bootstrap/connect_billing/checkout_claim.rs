@@ -190,7 +190,7 @@ async fn record_claimed_consent(
         .catalog()
         .await
         .ok()
-        .and_then(|c| pricing::plan(&c, &pid));
+        .and_then(|c| pricing::plans(&c).into_iter().find(|p| p.plan_id == pid));
     let one_time_pass = catalog_plan.as_ref().map_or_else(
         || pid.ends_with("_once"),
         pricing::PlanPrices::is_one_time_pass,
