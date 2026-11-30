@@ -116,7 +116,6 @@ describe('/api/identity/sessions', () => {
 		expect(await response.json()).toEqual({ endedCurrent: true })
 		expect(response.headers.getSetCookie()).toEqual([
 			expect.stringContaining('puzzled_session=; Max-Age=0'),
-			expect.stringContaining('sylphx_identity_session=; Max-Age=0'),
 		])
 	})
 	test('cross-site and non-JSON writes never reach Auth', async () => {
