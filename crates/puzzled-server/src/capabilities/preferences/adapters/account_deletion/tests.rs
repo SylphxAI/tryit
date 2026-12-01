@@ -144,8 +144,8 @@ fn erasure_covers_every_player_id_column() {
 }
 
 /// No runtime code path (server, core, or web app) names a retiring
-/// billing table: they stay only for schema/migration parity until the
-/// contract migration. Tests and the Drizzle schema are the exceptions.
+/// billing table: the Atlas migrations keep these tables until the
+/// contract migration.
 #[test]
 fn retiring_billing_tables_have_no_runtime_reader() {
     fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
@@ -170,7 +170,6 @@ fn retiring_billing_tables_have_no_runtime_reader() {
     ] {
         walk(&root.join(dir), &mut files);
     }
-    let schema = root.join("apps/puzzled/src/lib/db/schema.ts");
     let needles = RETIRING_TABLES
         .iter()
         .map(|t| (*t).to_string())
@@ -180,12 +179,13 @@ fn retiring_billing_tables_have_no_runtime_reader() {
                 .map(|n| (*n).to_string()),
         )
         .collect::<Vec<_>>();
-    // The scan sees the schema, so an empty result is not a blind scan.
-    let schema_text = std::fs::read_to_string(&schema).unwrap_or_default();
-    assert!(
-        needles.iter().all(|n| schema_text.contains(n.as_str())),
-        "the Drizzle schema no longer defines the retiring tables; update this test"
-    );
+    let declared = player_id_columns_in_migrations();
+    for table in RETIRING_TABLES {
+        assert!(
+            declared.contains(&(table.to_owned(), "user_id".to_owned())),
+            "Atlas migrations no longer declare {table}.user_id; update the erasure inventory"
+        );
+    }
     let mut readers = Vec::new();
     for file in &files {
         let name = file
@@ -194,7 +194,7 @@ fn retiring_billing_tables_have_no_runtime_reader() {
             .unwrap_or_default();
         let runtime = match file.extension().and_then(|e| e.to_str()) {
             Some("rs") => !name.ends_with("tests.rs"),
-            Some("ts" | "tsx") => !name.contains(".test.") && !file.ends_with("lib/db/schema.ts"),
+            Some("ts" | "tsx") => !name.contains(".test."),
             _ => false,
         };
         // Identity classification only asks whether a historic account
@@ -202,7 +202,8 @@ fn retiring_billing_tables_have_no_runtime_reader() {
         if !runtime || file.ends_with("identity_access/adapters/guest_credentials.rs") {
             continue;
         }
-        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let text = std::fs::read_to_string(file)
+            .unwrap_or_else(|e| panic!("read {}: {e}", file.display()));
         let code = text.split("#[cfg(test)]").next().unwrap_or_default();
         for needle in &needles {
             if code.contains(needle.as_str()) {

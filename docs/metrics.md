@@ -15,7 +15,7 @@ did today's puzzle". Raw daily users include bounces, puzzles completed rewards
 grinding, share count is gameable, paid users lag and warp early product toward
 walls, catalog size is vanity, and time in app can reward dark patterns.
 Catalog breadth multiplies reasons to come back; it must not redefine the unit.
-Do not invent an acronym for it ([ADR-171](adr/ADR-171-north-star-english-metric-names.md)).
+Use the full English name, not an acronym.
 
 ### What qualifies
 

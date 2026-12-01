@@ -23,7 +23,7 @@ Browser coverage for discovery and statutory disclosures lives in
 
 - Goal, users and what we will not do: [docs/vision.md](docs/vision.md)
 - Capabilities and their status: [docs/capabilities.md](docs/capabilities.md)
-- Metrics, game rules, growth, design: [docs/](docs) (index in [AGENTS.md](AGENTS.md#where-things-live))
+- [Metrics](docs/metrics.md), [game rules](docs/game-protocol.md), [growth](docs/growth.md), and [design](docs/design/README.md)
 
 ## How it is built
 
@@ -46,7 +46,7 @@ ops     -> /observability/test              -> api (Rust)
   answer checking and scoring, with no I/O.
 - **web** ([apps/puzzled](apps/puzzled)): the SolidStart site. It renders pages
   and calls the api through a generated Connect client.
-- **db**: PostgreSQL, with schema migrations managed by Atlas.
+- **db**: PostgreSQL. [Atlas SQL migrations](apps/puzzled/atlas/migrations) are the schema source of truth.
 
 Server and browser errors go to Sylphx Observability through the Sylphx SDK,
 with no third-party error service; see [docs/observability.md](docs/observability.md). Every
@@ -74,8 +74,8 @@ A local full stack (api, web and a scratch Postgres) is described in
 
 ## Test and deploy
 
-Pull requests go through the merge queue, which runs a fast gate; the full suite
-runs after merge ([AGENTS.md](AGENTS.md#ci-and-the-merge-queue)). A
+Pull requests go through the merge queue, which runs the [fast CI gate](.github/workflows/ci.yml).
+The [full verification suite](.github/workflows/verify.yml) runs after merge. A
 merged commit that passes is deployed by the platform from `sylphx.toml`, with
 schema migrations applied by an Atlas job first. After a deploy, run
 `bun run verify:live` to check production

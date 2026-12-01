@@ -8,7 +8,7 @@
  * (user, module, day_key) — see `crates/puzzled-server/src/bootstrap/
  * connect_puzzle.rs` `SubmitGuess`.
  *
- * The decision lives here so it can be asserted without a React renderer:
+ * The decision lives here so it can be asserted without a UI renderer:
  *
  * - `daily` — today's ritual. The served day is submitted only while it is
  *   still the product day (Asia/Hong_Kong); across HKT midnight the day is
@@ -20,7 +20,7 @@
  *   today, so the session records nothing instead.
  */
 
-import type { GameMode } from '@/lib/db/schema'
+import type { GameMode } from '@/games/types'
 import { isValidDayKey, productDayKey } from '@/lib/product-day'
 
 export type FinishRecording =

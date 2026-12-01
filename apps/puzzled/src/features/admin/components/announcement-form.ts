@@ -1,6 +1,6 @@
 /** Editor form <-> Connect request mapping (kept pure so it is testable). */
 
-import type { AnnouncementType } from '@/lib/db/schema'
+import type { AnnouncementType } from '../solid/admin-routes'
 
 export type AnnouncementFormData = {
 	title: string

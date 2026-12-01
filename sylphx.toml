@@ -9,7 +9,7 @@ dockerfile = "apps/puzzled/Dockerfile"
 context = "."
 
 [ci]
-# PR previews are admitted (ADR-170 deploy-layer proof); project policy,
+# PR previews are admitted; project policy,
 # labels, and capacity gates still apply on the platform side.
 preview_deploys = true
 merge = "optimistic"
@@ -129,8 +129,7 @@ path_prefixes = [
   # The web service's own trigger is /api/observability/test.
   "/observability/test",
 ]
-# Platform cron callbacks target the api JobsService (retention jobs); the web
-# residual executor is deleted (ADR-170).
+# Platform cron callbacks target the api JobsService (retention jobs).
 watch_paths = [
   "crates/puzzled-server/**",
   "crates/puzzled-core/**",

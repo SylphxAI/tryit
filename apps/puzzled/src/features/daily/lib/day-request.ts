@@ -17,7 +17,7 @@
  * derives completion for (identity, module, day_key).
  */
 
-import type { GameMode } from '@/lib/db/schema'
+import type { GameMode } from '@/games/types'
 import { resolveArchiveDayKey } from '@/lib/product-day'
 
 export type GameDayRequest = {

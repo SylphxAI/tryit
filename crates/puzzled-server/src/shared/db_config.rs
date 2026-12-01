@@ -56,9 +56,7 @@ async fn require_writer(
     }
 }
 
-/// Database URL selection mirrors `apps/puzzled/src/lib/db` runtime env (ADR-168 S1).
-///
-/// Consume the platform-provided URL as-is; do not rewrite its host.
+/// Prefer the platform's Postgres binding on Sylphx and consume its URL as-is.
 pub fn select_database_url() -> Option<String> {
     let on_sylphx = std::env::var("SYLPHX")
         .ok()

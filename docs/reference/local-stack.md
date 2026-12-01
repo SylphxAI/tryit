@@ -30,10 +30,14 @@ Use it when:
 
 ## Requirements
 
-- `bun`, `cargo`, and the `atlas` CLI on PATH (see the repo root `AGENTS.md`).
+- `bun`, `cargo`, and the `atlas` CLI on PATH.
 - A **scratch** Postgres database. Never point `DATABASE_URL` at a database
   that serves players: the `--play` run writes a real guest finish row.
 - Node/Cargo dependencies installed (`bun install`, and the crate builds).
+
+Schema changes are new SQL files in [the Atlas migration directory](../../apps/puzzled/atlas/migrations).
+From `apps/puzzled`, run `bun run atlas:hash` after adding a migration. Set
+`DATABASE_URL` to your scratch database to check its status with `bun run atlas:status`.
 
 ## Steps
 
