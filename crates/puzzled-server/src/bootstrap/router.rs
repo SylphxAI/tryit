@@ -1,9 +1,7 @@
 //! HTTP router composition root.
 //!
-//! Sole surface: Connect RPC services (healthz/readyz probes + Connect
-//! fallback). The hand-rolled REST surface is deleted (ADR-170). The
-//! non-Connect writes are the Compute schedule ticks and the key-guarded
-//! Observability test trigger (docs/observability.md).
+//! Gameplay uses the same Connect services on native and web. Versioned
+//! native bootstrap and provider callbacks enter through narrow HTTP routes.
 //! Every 5xx is captured into Sylphx Observability.
 
 use axum::routing::{get, post};
@@ -43,9 +41,11 @@ pub fn router(state: AppState) -> Router {
         .add_service(stats_connect_service(state.clone()))
         .into_axum_service();
 
+    let state_for_public = state.clone();
     let auth = state.auth.clone();
     let guest_pool = state.pool.clone();
     Router::new()
+        .merge(super::native::player_routes())
         .route(
             "/v1/guest/session",
             post(crate::capabilities::identity_access::adapters::guest_credentials::session),
@@ -64,7 +64,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
         .fallback_service(connect.clone())
         .layer(axum::middleware::from_fn_with_state(
-            guest_pool,
+            (guest_pool, state_for_public.native.guest_key.clone()),
             crate::capabilities::identity_access::adapters::guest_credentials::attach_guest,
         ))
         // Sylphx Auth end-user sessions are checked once, before any service.
@@ -78,6 +78,7 @@ pub fn router(state: AppState) -> Router {
         // This exact RPC verifies a direct Auth principal without materializing
         // a player or consulting guest credentials, even for an admin.
         .route_service(METRICS_REPORT_PATH, connect)
+        .merge(super::native::public_routes(state_for_public))
         // Platform readiness must not pass through request identity middleware,
         // which can itself use the request pool when credentials are supplied.
         .route("/readyz", get(availability))

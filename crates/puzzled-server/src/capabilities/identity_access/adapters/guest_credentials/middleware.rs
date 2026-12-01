@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use super::store::{lock_players, mint_cookie, token_hash};
 use super::{COOKIE, VERIFIED_GUEST_HEADER};
+use crate::bootstrap::native;
 
 pub fn cookie_token(headers: &axum::http::HeaderMap) -> Option<&str> {
     let mut token = None;
@@ -21,8 +22,11 @@ pub fn cookie_token(headers: &axum::http::HeaderMap) -> Option<&str> {
     token
 }
 
-pub async fn attach_guest(
-    axum::extract::State(pool): axum::extract::State<Option<PgPool>>,
+pub(crate) async fn attach_guest(
+    axum::extract::State((pool, native_key)): axum::extract::State<(
+        Option<PgPool>,
+        Option<native::GuestKey>,
+    )>,
     mut request: axum::http::Request<axum::body::Body>,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
@@ -56,7 +60,36 @@ pub async fn attach_guest(
             }
         }
     }
-    if let Some(hash) = cookie_token(request.headers()).and_then(token_hash) {
+    let hash = if request.headers().contains_key(native::GUEST_HEADER) {
+        let headers = request.headers();
+        let mut tokens = headers.get_all(native::GUEST_HEADER).iter();
+        let hash = tokens
+            .next()
+            .and_then(|v| v.to_str().ok())
+            .and_then(|token| native_key.as_ref()?.verify(token));
+        let adoption = request.uri().path() == "/v1/guest/adopt";
+        if !native::nonambient(headers)
+            || tokens.next().is_some()
+            || (headers.contains_key(axum::http::header::AUTHORIZATION) && !adoption)
+        {
+            return (
+                axum::http::StatusCode::BAD_REQUEST,
+                axum::Json(serde_json::json!({"message":"ambiguous_credentials"})),
+            )
+                .into_response();
+        }
+        let Some(hash) = hash else {
+            return (
+                axum::http::StatusCode::UNAUTHORIZED,
+                axum::Json(serde_json::json!({"message":"guest_token_invalid"})),
+            )
+                .into_response();
+        };
+        Some(hash)
+    } else {
+        cookie_token(request.headers()).and_then(token_hash)
+    };
+    if let Some(hash) = hash {
         if let Ok(value) = hash.parse() {
             request.headers_mut().insert(VERIFIED_GUEST_HEADER, value);
         }

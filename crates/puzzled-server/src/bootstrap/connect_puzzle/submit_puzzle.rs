@@ -21,6 +21,7 @@ impl PuzzleConnectService {
         game_slug: &str,
         date: NaiveDate,
         difficulty: Option<&str>,
+        ranked: bool,
     ) -> Result<SubmissionPuzzle, ConnectError> {
         // The served puzzle: the stored row by id, else the day's stored
         // puzzle (generated and stored on a miss). The client's seed is never
@@ -34,6 +35,15 @@ impl PuzzleConnectService {
                     ));
                 }
                 Ok(Some(p)) if p.game_slug == game_slug => {
+                    if ranked
+                        && p.difficulty.as_deref()
+                            != daily_pipeline::stored_difficulty(game_slug, difficulty)
+                    {
+                        return Err(ConnectError::new(
+                            ErrorCode::InvalidArgument,
+                            "puzzle_difficulty_mismatch",
+                        ));
+                    }
                     (p.puzzle_data, p.solution, Some(p.id.to_string()))
                 }
                 Ok(Some(_)) => {

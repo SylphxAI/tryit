@@ -15,6 +15,7 @@ mod funnel_event;
 mod health;
 pub(crate) mod identity;
 pub(crate) mod lifecycle;
+pub(crate) mod native;
 mod observability_test;
 mod router;
 mod signals_induce;

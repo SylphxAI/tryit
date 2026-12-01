@@ -1212,3 +1212,50 @@ export const syntheticFixtures = pgTable('synthetic_fixtures', {
 	syntheticTime: timestamp('synthetic_time', { withTimezone: true }).notNull(),
 	registeredAt: timestamp('registered_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+/** Server wall-clock starts for ranked native daily play. */
+export const nativeDailyStarts = pgTable(
+	'native_daily_starts',
+	{
+		userId: uuid('user_id').notNull(),
+		dayKey: date('day_key', { mode: 'string' }).notNull(),
+		gameSlug: text('game_slug').notNull(),
+		difficulty: text('difficulty').notNull(),
+		startedAt: timestamp('started_at', { withTimezone: true })
+			.notNull()
+			.default(sql`clock_timestamp()`),
+	},
+	(table) => [
+		primaryKey({
+			name: 'native_daily_starts_pkey',
+			columns: [table.userId, table.dayKey, table.gameSlug, table.difficulty],
+		}),
+	],
+)
+
+/** Store grants; raw receipts are never stored. */
+export const storePurchases = pgTable(
+	'store_purchases',
+	{
+		provider: text('provider').notNull(),
+		receiptHash: text('receipt_hash').notNull(),
+		userId: uuid('user_id'),
+		sku: text('sku').notNull(),
+		ownership: text('ownership').notNull(),
+		startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+		observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+		revoked: boolean('revoked').notNull(),
+		familyKey: text('family_key'),
+		detached: boolean('detached').notNull().default(false),
+	},
+	(table) => [
+		primaryKey({ name: 'store_purchases_pkey', columns: [table.provider, table.receiptHash] }),
+		index('store_purchases_family_idx')
+			.on(table.provider, table.familyKey)
+			.where(sql`${table.familyKey} IS NOT NULL`),
+		index('store_purchases_user_idx')
+			.on(table.userId, table.expiresAt)
+			.where(sql`${table.userId} IS NOT NULL`),
+	],
+)

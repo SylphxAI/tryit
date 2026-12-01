@@ -40,6 +40,13 @@ impl PuzzleConnectService {
         }
         let today = product_day_key(Utc::now());
         let date = date_from_string(req.puzzle_date.as_deref()).unwrap_or(today);
+        let ranked = crate::bootstrap::native::ranked(ctx.headers());
+        if ranked && date_from_string(req.puzzle_date.as_deref()) != Some(today) {
+            return Err(ConnectError::new(
+                ErrorCode::FailedPrecondition,
+                "daily_date_changed",
+            ));
+        }
         let billing_user = platform.as_ref().map(|identity| identity.user_id.as_str());
         let admission = self
             .enforce_play_access(&ctx, billing_user, game_slug, date)
@@ -49,7 +56,15 @@ impl PuzzleConnectService {
             .map_err(|_| ConnectError::new(ErrorCode::InvalidArgument, "invalid_guess_json"))?;
         let puzzle = match (req.puzzle_id.as_deref(), &self.state.pool) {
             (Some(pid), Some(pool)) => match fetch_puzzle_by_id(pool, pid).await {
-                Ok(Some(p)) if p.game_slug == game_slug => p.solution,
+                Ok(Some(p))
+                    if p.game_slug == game_slug
+                        && p.puzzle_date == date
+                        && (!ranked
+                            || p.difficulty.as_deref()
+                                == daily_pipeline::stored_difficulty(game_slug, difficulty)) =>
+                {
+                    p.solution
+                }
                 _ => None,
             },
             _ => daily_pipeline::resolve(self.state.pool.as_ref(), game_slug, date, difficulty)
@@ -95,7 +110,9 @@ impl PuzzleConnectService {
             .ok_or_else(|| {
                 ConnectError::new(ErrorCode::Unauthenticated, "identity_required_for_submit")
             })?;
-        let key = format!("{uid}|{game_slug}|{date}|{}", difficulty.unwrap_or(""));
+        let difficulty =
+            daily_pipeline::stored_difficulty(game_slug, difficulty).unwrap_or_default();
+        let key = format!("{uid}|{game_slug}|{date}|{difficulty}");
         if !self.take_guess(key, today, guess_limit(game_slug).unwrap_or(0)) {
             return Err(ConnectError::new(
                 ErrorCode::ResourceExhausted,

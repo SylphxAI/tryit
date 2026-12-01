@@ -256,6 +256,8 @@ pub async fn purge_audit_logs(pool: &PgPool) -> Result<(u64, u64), String> {
     .await
     .map_err(|e| format!("audit row purge failed: {e}"))?
     .rows_affected();
+    sqlx::query("DELETE FROM native_daily_starts WHERE day_key < (now() AT TIME ZONE 'Asia/Hong_Kong')::date - 1")
+        .execute(pool).await.map_err(|e| format!("ranked start retention failed: {e}"))?;
     Ok((stripped, deleted))
 }
 

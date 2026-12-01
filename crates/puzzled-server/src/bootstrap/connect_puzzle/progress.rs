@@ -30,7 +30,18 @@ impl PuzzleConnectService {
         request: ServiceRequest<'_, GetTodayProgressRequest>,
     ) -> ServiceResult<GetTodayProgressResponse> {
         let req = request.to_owned_message();
-        let slugs = progress_slugs(&req.game_slugs)?;
+        let catalogue;
+        let requested =
+            if req.game_slugs.is_empty() && crate::bootstrap::native::ranked(ctx.headers()) {
+                catalogue = puzzled_core::puzzle_play::game_slugs::all_game_slugs()
+                    .iter()
+                    .map(|slug| (*slug).to_string())
+                    .collect::<Vec<_>>();
+                &catalogue
+            } else {
+                &req.game_slugs
+            };
+        let slugs = progress_slugs(requested)?;
 
         let mut access = self.adopt_guest_progress_if_needed(&ctx, false).await?;
         let identity = access.primary().map(|identity| identity.user_id.clone());

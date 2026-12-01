@@ -13,4 +13,5 @@ pub mod money;
 pub mod preferences;
 pub mod puzzle_play;
 pub mod stats;
+pub(crate) mod store_iap;
 pub mod tryit_conversions;

@@ -40,13 +40,16 @@ impl PuzzleConnectService {
         ctx: RequestContext,
         request: ServiceRequest<'_, StartDailyRequest>,
     ) -> ServiceResult<StartDailyResponse> {
-        let origin = crate::shared::public_origin::public_origin()
-            .map_err(|_| ConnectError::new(ErrorCode::Unavailable, "public_origin_unavailable"))?;
-        if !crate::shared::public_origin::admits_browser(ctx.headers(), &origin) {
-            return Err(ConnectError::new(
-                ErrorCode::PermissionDenied,
-                "same_origin_required",
-            ));
+        if !crate::bootstrap::native::ranked(ctx.headers()) {
+            let origin = crate::shared::public_origin::public_origin().map_err(|_| {
+                ConnectError::new(ErrorCode::Unavailable, "public_origin_unavailable")
+            })?;
+            if !crate::shared::public_origin::admits_browser(ctx.headers(), &origin) {
+                return Err(ConnectError::new(
+                    ErrorCode::PermissionDenied,
+                    "same_origin_required",
+                ));
+            }
         }
         let start = request.to_owned_message();
         let (daily, signal_guest_start) = self
@@ -224,18 +227,45 @@ impl PuzzleConnectService {
         let needs_pick =
             admission == Admission::FreePick && self.state.pool.is_some() && !has_completed;
         let requires_start = needs_pick && !start && !stub;
-        let signal_guest_start = if needs_pick && start {
-            self.claim_free_pick(
-                &mut access,
-                billing_user,
-                game_slug,
-                today,
-                super::admission::pick_claim(
-                    ctx,
-                    crate::capabilities::puzzle_play::adapters::daily_free_picks::Via::Start,
-                ),
-            )
-            .await?
+        let signal_guest_start = if start
+            && !has_completed
+            && (needs_pick || crate::bootstrap::native::ranked(ctx.headers()))
+        {
+            let ranked = crate::bootstrap::native::ranked(ctx.headers());
+            if ranked {
+                let player = identity
+                    .as_deref()
+                    .and_then(puzzled_core::identity_policy::guest_day_id::user_id_to_storage_uuid)
+                    .ok_or_else(|| {
+                        ConnectError::new(ErrorCode::Unauthenticated, "identity_required")
+                    })?;
+                let connection = access.connection().ok_or_else(|| {
+                    ConnectError::new(ErrorCode::Unavailable, "ranked_store_unavailable")
+                })?;
+                crate::bootstrap::native::start_timer(
+                    connection,
+                    player,
+                    today,
+                    game_slug,
+                    daily_pipeline::stored_difficulty(game_slug, difficulty.as_deref()),
+                )
+                .await?;
+            }
+            if needs_pick {
+                self.claim_free_pick(
+                    &mut access,
+                    billing_user,
+                    game_slug,
+                    today,
+                    super::admission::pick_claim(
+                        ctx,
+                        crate::capabilities::puzzle_play::adapters::daily_free_picks::Via::Start,
+                    ),
+                )
+                .await?
+            } else {
+                false
+            }
         } else {
             false
         };

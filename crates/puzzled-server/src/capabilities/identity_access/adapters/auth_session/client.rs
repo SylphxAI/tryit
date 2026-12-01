@@ -131,7 +131,23 @@ impl AuthSessions {
     pub async fn verify(&self, token: &str, user_agent: &str) -> Option<VerifiedIdentity> {
         let key = token_key(token, user_agent);
         if let Some(hit) = self.cached(&key) {
-            return hit;
+            match (&hit, &self.pool) {
+                (Some(identity), Some(pool)) => {
+                    // Erasure removes the subject map under the player lock.
+                    // Do not honor cached signatures across replicas after that commit.
+                    let mapped = sqlx::query_scalar::<_, bool>(
+                        "SELECT EXISTS (SELECT 1 FROM auth_subjects WHERE user_id = $1::uuid)",
+                    )
+                    .bind(&identity.user_id)
+                    .fetch_one(pool)
+                    .await
+                    .ok()?;
+                    if mapped {
+                        return hit;
+                    }
+                }
+                _ => return hit,
+            }
         }
         let result = self.fetch(token, user_agent).await;
         let ttl = if result.is_some() {
@@ -230,7 +246,7 @@ impl AuthSessions {
             .header(axum::http::header::USER_AGENT, user_agent)
     }
 
-    async fn fetch(&self, token: &str, user_agent: &str) -> Option<VerifiedIdentity> {
+    pub(crate) async fn fetch(&self, token: &str, user_agent: &str) -> Option<VerifiedIdentity> {
         let body = self.current_session(token, user_agent, None).await?;
         let principal = principal_from_session(&body, &self.organization_id)?;
         let user_id = match &self.pool {

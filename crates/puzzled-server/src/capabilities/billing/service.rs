@@ -75,36 +75,47 @@ pub async fn access(
     money: Option<&Money>,
     user_id: &str,
 ) -> Result<Entitlement, String> {
-    let Some(money) = money else {
-        return Ok(Entitlement::default());
-    };
     if !is_account_id(user_id) {
         return Ok(Entitlement::default());
     }
-    for subj in
-        crate::capabilities::identity_access::adapters::auth_subjects::money_subjects_for_player(
-            pool, user_id,
-        )
+    let now = chrono::Utc::now();
+    if crate::capabilities::store_iap::active(pool, user_id, false, now)
         .await
+        .map_err(|err| err.to_string())?
     {
-        if access::is_premium(money, &subj).await {
-            return Ok(Entitlement {
-                entitled: true,
-                family_owner: None,
-                trial_ends_ms: None,
-            });
+        return Ok(Entitlement {
+            entitled: true,
+            ..Default::default()
+        });
+    }
+    if let Some(money) = money {
+        for subj in crate::capabilities::identity_access::adapters::auth_subjects::money_subjects_for_player(pool, user_id).await {
+            if access::is_premium(money, &subj).await {
+                return Ok(Entitlement { entitled: true, ..Default::default() });
+            }
         }
     }
     if let Some(owner) = billing_db::family_owner_of(pool, user_id).await? {
-        for owner_subj in crate::capabilities::identity_access::adapters::auth_subjects::money_subjects_for_player(pool, &owner).await {
-            if access::family_active(money, &owner_subj).await {
-                return Ok(Entitlement {
-                    entitled: true,
-                    family_owner: Some(owner),
-                    trial_ends_ms: None,
-                });
+        if crate::capabilities::store_iap::active(pool, &owner, true, now)
+            .await
+            .map_err(|err| err.to_string())?
+        {
+            return Ok(Entitlement {
+                entitled: true,
+                family_owner: Some(owner),
+                ..Default::default()
+            });
+        }
+        if let Some(money) = money {
+            for subj in crate::capabilities::identity_access::adapters::auth_subjects::money_subjects_for_player(pool, &owner).await {
+                if access::family_active(money, &subj).await {
+                    return Ok(Entitlement { entitled: true, family_owner: Some(owner), ..Default::default() });
+                }
             }
         }
+    }
+    if money.is_none() {
+        return Ok(Entitlement::default());
     }
     if let Some(ends) = reverse_trial_ends_ms(
         pool,

@@ -12,6 +12,18 @@ use uuid::Uuid;
 /// erased account.
 pub const USER_KEYED_COLUMNS: &[(&str, &str, &str)] = &[
     (
+        "native_daily_starts",
+        "user_id",
+        r#"DELETE FROM "native_daily_starts" WHERE "user_id" = $1"#,
+    ),
+    // Keep only the one-way transaction fingerprint and the detached state
+    // to prevent receipt replays from reallocating an erased purchase.
+    (
+        "store_purchases",
+        "user_id",
+        "UPDATE store_purchases SET user_id = NULL, detached = true WHERE user_id = $1",
+    ),
+    (
         "daily_free_picks",
         "user_id",
         r#"DELETE FROM "daily_free_picks" WHERE "user_id" = $1"#,
@@ -184,8 +196,8 @@ pub async fn count_account_data(pool: &PgPool, player: Uuid) -> Result<u64, sqlx
     );
     let mut total = 0u64;
     for player in &players {
-        for (_, _, statement) in USER_KEYED_COLUMNS {
-            let count = statement.replacen("DELETE FROM", "SELECT count(*) FROM", 1);
+        for (table, column, _) in USER_KEYED_COLUMNS {
+            let count = format!(r#"SELECT count(*) FROM "{table}" WHERE "{column}" = $1"#);
             let rows: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(count))
                 .bind(player)
                 .fetch_one(&mut *connection)

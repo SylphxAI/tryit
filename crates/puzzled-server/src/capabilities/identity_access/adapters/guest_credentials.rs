@@ -3,7 +3,8 @@
 mod middleware;
 mod store;
 
-pub use middleware::{attach_guest, bootstrap_guard, cookie_token, session};
+pub(crate) use middleware::attach_guest;
+pub use middleware::{bootstrap_guard, cookie_token, session};
 #[cfg(test)]
 pub use store::issue;
 #[cfg(test)]

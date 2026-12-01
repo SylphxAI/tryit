@@ -15,6 +15,7 @@ use super::{
     admission::Admission, date_from_string, parse_status, status_label,
     submit_puzzle::SubmissionPuzzle, PuzzleConnectService, TRACE_TARGET,
 };
+use crate::capabilities::daily_pipeline;
 use crate::capabilities::puzzle_play::adapters::game_sessions_db::{
     has_completed_session_on_connection, has_ritual_completion_on_connection,
     persist_validated_session_on_connection, storage_elapsed_ms, ValidatedSession,
@@ -109,9 +110,22 @@ impl PuzzleConnectService {
             }
         };
 
+        let ranked = crate::bootstrap::native::ranked(ctx.headers());
+        if ranked && req.time_spent_ms != 0 {
+            return Err(ConnectError::new(
+                ErrorCode::InvalidArgument,
+                "ranked_elapsed_is_server_owned",
+            ));
+        }
         let now = Utc::now();
         let today = product_day_key(now);
         let date = date_from_string(req.puzzle_date.as_deref()).unwrap_or(today);
+        if ranked && date_from_string(req.puzzle_date.as_deref()) != Some(today) {
+            return Err(ConnectError::new(
+                ErrorCode::FailedPrecondition,
+                "daily_date_changed",
+            ));
+        }
         let billing_user = platform.as_ref().map(|identity| identity.user_id.as_str());
         let admission = self
             .enforce_play_access(&ctx, billing_user, game_slug, date)
@@ -135,6 +149,7 @@ impl PuzzleConnectService {
                 game_slug,
                 date,
                 difficulty.as_deref(),
+                ranked,
             )
             .await?;
 
@@ -207,10 +222,30 @@ impl PuzzleConnectService {
             .await?;
         }
 
+        let elapsed = if ranked {
+            let player = puzzled_core::identity_policy::guest_day_id::user_id_to_storage_uuid(&uid)
+                .ok_or_else(|| {
+                    ConnectError::new(ErrorCode::Unauthenticated, "identity_required")
+                })?;
+            let connection = access.connection().ok_or_else(|| {
+                ConnectError::new(ErrorCode::Unavailable, "ranked_store_unavailable")
+            })?;
+            crate::bootstrap::native::elapsed(
+                connection,
+                player,
+                today,
+                game_slug,
+                daily_pipeline::stored_difficulty(game_slug, difficulty.as_deref()),
+                now.timestamp_millis(),
+            )
+            .await?
+        } else {
+            req.time_spent_ms
+        };
         let envelope = SubmissionEnvelope {
             status,
             attempts: req.attempts,
-            time_spent_ms: storage_elapsed_ms(req.time_spent_ms) as u64,
+            time_spent_ms: storage_elapsed_ms(elapsed) as u64,
             data,
         };
         let verdict = validate_submission(game_slug, &puzzle_data, &solution, &envelope);
