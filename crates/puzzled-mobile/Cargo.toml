@@ -24,9 +24,16 @@ window = ["keel/desktop-gpu"]
 [dependencies]
 puzzled-core = { path = "../puzzled-core" }
 keel = { package = "sylphx-keel-engine", version = "=0.1.7208", default-features = false }
-chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+commerce = { package = "sylphx-keel-commerce", version = "=0.1.7208", features = ["c-abi"] }
+platform = { package = "sylphx-keel-platform", version = "=0.1.7208", features = ["native-secret-store"] }
+base64 = "0.23"
+sha2 = "0.11"
+url = "2"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+pollster = "0.4"
 
 [profile.dev]
 debug = "line-tables-only"

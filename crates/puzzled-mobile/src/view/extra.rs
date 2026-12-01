@@ -1,0 +1,832 @@
+//! The native widgets send discrete tap/keyboard intents to the same reducer
+//! used by the headless tests. Every board keeps its own clue presentation.
+use super::*;
+use crate::boards::{
+    Action, Cell, Direction, Grid, Progress, Spatial, blocks, cards, items, strings,
+};
+use serde_json::Value;
+
+#[derive(Clone)]
+pub(super) struct Input {
+    pub rank: Rank,
+    pub note: Signal<String, Write>,
+    pub revision: Signal<u64, Write>,
+}
+
+impl Input {
+    fn act(&self, action: Action) -> bool {
+        self.rank
+            .play(Play::Extra(action), self.note, self.revision)
+    }
+    fn control(&self, label: &str, action: Action) -> Component {
+        let input = self.clone();
+        secondary(label).on_press(move |_| {
+            input.act(action.clone());
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Cursor {
+    pub cell: Option<Cell>,
+    pub dominos: Vec<Cell>,
+    pub pips: [i32; 2],
+    pub block: String,
+    pub cipher: Option<String>,
+}
+
+pub(super) fn game(
+    run: &Run,
+    input: Input,
+    focus: Signal<Cursor, Write>,
+    entry: Signal<String, Write>,
+    dark: bool,
+) -> Component {
+    let cursor = focus.get();
+    let data = &run.data;
+    let mut parts = Vec::new();
+    let mut actions = Vec::new();
+    let active = run.result().is_none() && run.pending().is_none() && !input.rank.pending.get();
+    let mut check = Some("Check board");
+    let mut clear = true;
+    let mut undo = true;
+    match run.progress() {
+        Progress::Base => return empty(),
+        Progress::Grid(Grid::Crossword(letters)) => {
+            parts.push(matrix(letters.iter().map(Vec::len), 0., dark, |r, c| {
+                let selected = cursor.cell == Some((r, c));
+                let label = if letters[r][c].is_empty() {
+                    "·"
+                } else {
+                    &letters[r][c]
+                };
+                Tile::new(label, selected).on(move || focus.update(|f| f.cell = Some((r, c))))
+            }));
+            for (direction, key) in [("Across", "across"), ("Down", "down")] {
+                let clues = items(&data["clues"][key]);
+                if clues.is_empty() {
+                    continue;
+                }
+                parts.push(text(direction).font_weight(800));
+                for clue in clues {
+                    let row = index(&clue["row"]);
+                    let col = index(&clue["col"]);
+                    let label = format!(
+                        "{} · {}",
+                        clue["number"],
+                        clue["clue"].as_str().unwrap_or_default()
+                    );
+                    parts.push(
+                        secondary(label)
+                            .on_press(move |_| focus.update(|f| f.cell = Some((row, col)))),
+                    );
+                }
+            }
+            let next_focus = focus;
+            let lens: Vec<_> = letters.iter().map(Vec::len).collect();
+            actions.push(entry_row(
+                "crossword-letter",
+                "Letter",
+                "Set",
+                entry,
+                input.clone(),
+                move |word| Action::Entry(cursor.cell, word),
+                move || {
+                    next_focus.update(|f| {
+                        if let Some((r, c)) = f.cell {
+                            f.cell = if c + 1 < lens[r] {
+                                Some((r, c + 1))
+                            } else if r + 1 < lens.len() {
+                                Some((r + 1, 0))
+                            } else {
+                                f.cell
+                            };
+                        }
+                    })
+                },
+            ));
+        }
+        Progress::Grid(Grid::Nonogram(grid)) => {
+            let header = items(&data["colClues"])
+                .iter()
+                .map(|clue| clues(clue, "\n"))
+                .collect::<Vec<_>>();
+            let width = grid.first().map_or(0, Vec::len);
+            let size = cell_size(width, 70.);
+            let mut rows = vec![
+                keel::ui::row(
+                    std::iter::once(text("").width(66.))
+                        .chain(header.into_iter().map(|clue| {
+                            text(clue)
+                                .text_size(10.)
+                                .text_align(TextAlign::Center)
+                                .width(size)
+                        }))
+                        .collect::<Vec<_>>(),
+                )
+                .modify_style(|s| s.gap = 2.),
+            ];
+            for (r, row) in grid.iter().enumerate() {
+                let lead = text(clues(&data["rowClues"][r], " "))
+                    .text_size(10.)
+                    .width(66.);
+                let tiles = row.iter().enumerate().map(|(c, state)| {
+                    let label = match state {
+                        1 => "■",
+                        2 => "×",
+                        _ => "·",
+                    };
+                    let input = input.clone();
+                    Tile::new(label, *state == 1)
+                        .on(move || {
+                            input.act(Action::Tap((r, c)));
+                        })
+                        .view(
+                            size,
+                            dark,
+                            format!("Row {}, column {}: {label}", r + 1, c + 1),
+                        )
+                });
+                rows.push(
+                    keel::ui::row(std::iter::once(lead).chain(tiles).collect::<Vec<_>>())
+                        .modify_style(|s| s.gap = 2.),
+                );
+            }
+            parts.push(column(rows).modify_style(|s| s.gap = 2.));
+        }
+        Progress::Quad(guesses) => {
+            clear = false;
+            undo = false;
+            check = None;
+            let mut panels = Vec::new();
+            for i in 0..4 {
+                let mut lines = vec![text(format!("Board {}", i + 1)).font_weight(700)];
+                for (word, grades) in guesses.iter().rev().take(9).rev() {
+                    let marks = grades.get(i);
+                    let cells = word
+                        .chars()
+                        .enumerate()
+                        .map(|(col, ch)| {
+                            let mark = marks.and_then(|m| m.get(col));
+                            let color = match mark {
+                                Some(Mark::Correct) => Srgba::rgb(0.17, 0.70, 0.64),
+                                Some(Mark::Present) => AMBER,
+                                _ => Srgba::rgb(0.41, 0.40, 0.38),
+                            };
+                            text(ch.to_string())
+                                .aria_label(format!(
+                                    "{ch}, {}",
+                                    mark.map_or("no mark", |m| m.label())
+                                ))
+                                .width(28.)
+                                .height(28.)
+                                .text_align(TextAlign::Center)
+                                .font_weight(800)
+                                .radius(4.)
+                                .background(color)
+                        })
+                        .collect::<Vec<_>>();
+                    lines.push(keel::ui::row(cells).modify_style(|s| s.gap = 2.));
+                }
+                panels.push(column(lines).modify_style(|s| s.gap = 2.));
+            }
+            let mut panels = panels.into_iter();
+            parts.push(
+                keel::ui::row(panels.by_ref().take(2).collect::<Vec<_>>()).gap(SpaceRole::Md),
+            );
+            parts.push(keel::ui::row(panels.collect::<Vec<_>>()).gap(SpaceRole::Md));
+            parts.push(text(format!("{} / 9 guesses", guesses.len())));
+            actions.push(word_entry(entry, input.clone()));
+        }
+        Progress::Words(words) => {
+            match run.game {
+                Game::WordHive => {
+                    let centre = data["centerLetter"].as_str().unwrap_or_default();
+                    let mut keys = strings(&data["outerLetters"]);
+                    keys.insert(keys.len() / 2, centre.to_string());
+                    parts.extend(keys.chunks(4).map(|letters| {
+                        keel::ui::row(
+                            letters
+                                .iter()
+                                .map(|letter| {
+                                    let token = letter.clone();
+                                    let tile = if letter == centre {
+                                        primary(letter)
+                                    } else {
+                                        secondary(letter)
+                                    };
+                                    tile.flex(1.).on_press(move |_| {
+                                        entry.update(|v| {
+                                            if v.len() < 32 {
+                                                v.push_str(&token);
+                                            }
+                                        })
+                                    })
+                                })
+                                .collect::<Vec<_>>(),
+                        )
+                        .gap(SpaceRole::Xs)
+                    }));
+                    parts.push(text(format!(
+                        "{} / {} found",
+                        words.len(),
+                        data["totalWords"]
+                    )));
+                    check = Some("Finish with these words");
+                }
+                Game::WordBox => {
+                    for side in ["top", "right", "bottom", "left"] {
+                        let keys = strings(&data["box"][side]);
+                        parts.push(
+                            keel::ui::row(
+                                std::iter::once(text(side).width(64.))
+                                    .chain(keys.into_iter().map(|letter| {
+                                        secondary(letter.clone()).flex(1.).on_press(move |_| {
+                                            entry.update(|v| {
+                                                if v.len() < 32 {
+                                                    v.push_str(&letter);
+                                                }
+                                            })
+                                        })
+                                    }))
+                                    .collect::<Vec<_>>(),
+                            )
+                            .gap(SpaceRole::Xs),
+                        );
+                    }
+                }
+                _ => parts.push(
+                    text(format!(
+                        "{} → {}",
+                        data["startWord"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_uppercase(),
+                        data["endWord"].as_str().unwrap_or_default().to_uppercase()
+                    ))
+                    .font_weight(800),
+                ),
+            }
+            parts.push(text(words.join(if run.game == Game::WordHive {
+                " · "
+            } else {
+                " → "
+            })));
+            actions.push(word_entry(entry, input.clone()));
+        }
+        Progress::Groups(groups) => {
+            for (name, words) in &groups.solved {
+                parts.push(
+                    col![text(name.clone()).font_weight(800), text(words.join(" · "))]
+                        .pad(SpaceRole::Sm)
+                        .radius(8.)
+                        .background(if dark {
+                            Srgba::rgb(0.14, 0.27, 0.25)
+                        } else {
+                            Srgba::rgb(0.77, 0.93, 0.89)
+                        }),
+                );
+            }
+            let remaining: Vec<_> = strings(&data["words"])
+                .into_iter()
+                .enumerate()
+                .filter(|(_, word)| {
+                    !groups
+                        .solved
+                        .iter()
+                        .any(|(_, members)| members.contains(word))
+                })
+                .collect();
+            for chunk in remaining.chunks(3) {
+                parts.push(
+                    keel::ui::row(
+                        chunk
+                            .iter()
+                            .map(|(i, word)| {
+                                let button = if groups.selected.contains(i) {
+                                    primary(word)
+                                } else {
+                                    secondary(word)
+                                };
+                                let (i, input) = (*i, input.clone());
+                                button.text_size(11.).flex(1.).on_press(move |_| {
+                                    input.act(Action::Tile(i));
+                                })
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                    .gap(SpaceRole::Xs),
+                );
+            }
+            parts.push(text(format!(
+                "{} mistakes left",
+                4u32.saturating_sub(groups.mistakes)
+            )));
+            check = Some("Check group");
+            undo = false;
+        }
+        Progress::Cipher(cipher) => {
+            let encrypted = data["encryptedText"].as_str().unwrap_or_default();
+            let plaintext: String = encrypted
+                .chars()
+                .map(|ch| {
+                    if ch.is_ascii_uppercase() {
+                        cipher
+                            .letters
+                            .get(&ch.to_string())
+                            .and_then(|v| v.chars().next())
+                            .unwrap_or('_')
+                    } else {
+                        ch
+                    }
+                })
+                .collect();
+            parts.push(text(plaintext).text_size(24.).font_weight(800));
+            parts.push(text(encrypted.to_owned()));
+            let unique: Vec<_> = encrypted
+                .chars()
+                .filter(char::is_ascii_uppercase)
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            for chunk in unique.chunks(5) {
+                parts.push(
+                    keel::ui::row(
+                        chunk
+                            .iter()
+                            .map(|letter| {
+                                let key = letter.to_string();
+                                let got = cipher.letters.get(&key).map_or("·", String::as_str);
+                                let label = format!("{key} → {got}");
+                                let button = if cursor.cipher.as_ref() == Some(&key) {
+                                    primary(&label)
+                                } else {
+                                    secondary(label)
+                                };
+                                button.text_size(11.).flex(1.).on_press(move |_| {
+                                    focus.update(|c| c.cipher = Some(key.clone()))
+                                })
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                    .gap(SpaceRole::Xs),
+                );
+            }
+            actions.push(entry_row(
+                "cipher-letter",
+                "Letter",
+                "Set",
+                entry,
+                input.clone(),
+                move |word| Action::Map(cursor.cipher.clone().unwrap_or_default(), word),
+                || {},
+            ));
+            actions.push(input.control("Reveal a letter", Action::Hint));
+        }
+        Progress::Spatial(board) => {
+            return spatial(board, data, input, cursor, focus, dark, active);
+        }
+    }
+    if active {
+        parts.extend(actions);
+        parts.push(board_actions(&input, check, clear, undo));
+    }
+    column(parts).gap(SpaceRole::Sm)
+}
+
+fn index(v: &Value) -> usize {
+    v.as_u64().unwrap_or_default() as usize
+}
+fn clues(v: &Value, sep: &str) -> String {
+    let clues: Vec<_> = items(v).iter().map(Value::to_string).collect();
+    if clues.is_empty() {
+        "0".into()
+    } else {
+        clues.join(sep)
+    }
+}
+
+fn board_actions(input: &Input, check: Option<&str>, clear: bool, undo: bool) -> Component {
+    let mut actions = Vec::new();
+    if undo {
+        let undo = input.clone();
+        actions.push(secondary("Undo").on_press(move |_| {
+            change(&undo.rank.model, undo.note, undo.revision, |run| {
+                run.undo_extra();
+                Ok(())
+            });
+        }));
+    }
+    if clear {
+        actions.push(input.control("Clear", Action::Clear));
+    }
+    if let Some(label) = check {
+        let input = input.clone();
+        actions.push(primary(label).flex(1.).on_press(move |_| {
+            input.act(Action::Check);
+        }));
+    }
+    keel::ui::row(actions).gap(SpaceRole::Sm)
+}
+
+fn entry_row(
+    key: &'static str,
+    label: &'static str,
+    submit: &'static str,
+    entry: Signal<String, Write>,
+    input: Input,
+    action: impl Fn(String) -> Action + 'static,
+    after: impl Fn() + 'static,
+) -> Component {
+    col![
+        keel::ui::kit::text_field(
+            key,
+            entry,
+            keel::ui::kit::TextFieldProps {
+                label: label.into(),
+                ..Default::default()
+            }
+        ),
+        secondary(submit).on_press(move |_| {
+            if input.act(action(entry.get())) {
+                entry.set(String::new());
+                after();
+            }
+        }),
+    ]
+    .gap(SpaceRole::Xs)
+}
+
+fn word_entry(entry: Signal<String, Write>, input: Input) -> Component {
+    entry_row(
+        "extra-word",
+        "Your word",
+        "Add word",
+        entry,
+        input,
+        |word| Action::Entry(None, word),
+        || {},
+    )
+}
+
+fn cell_size(cols: usize, left: f32) -> f32 {
+    ((288. - left - 2. * cols.saturating_sub(1) as f32) / cols.max(1) as f32).clamp(14., 48.)
+}
+
+struct Tile {
+    text: String,
+    selected: bool,
+    color: Option<Srgba>,
+    tap: Option<Box<dyn Fn()>>,
+}
+impl Tile {
+    fn new(text: impl Into<String>, selected: bool) -> Self {
+        Self {
+            text: text.into(),
+            selected,
+            color: None,
+            tap: None,
+        }
+    }
+    fn on(mut self, action: impl Fn() + 'static) -> Self {
+        self.tap = Some(Box::new(action));
+        self
+    }
+    fn tint(mut self, fill: Srgba) -> Self {
+        self.color = Some(fill);
+        self
+    }
+    fn view(self, size: f32, dark: bool, area: String) -> Component {
+        let ink = if !dark || self.selected || self.color.is_some() {
+            INK
+        } else {
+            Srgba::WHITE
+        };
+        let fill = if self.selected {
+            AMBER
+        } else if let Some(c) = self.color {
+            c
+        } else if dark {
+            Srgba::rgb(0.22, 0.20, 0.18)
+        } else {
+            Srgba::rgb(0.93, 0.91, 0.86)
+        };
+        let content = if let Some(tap) = self.tap {
+            button(self.text).on_press(move |_| tap())
+        } else {
+            text(self.text).text_align(TextAlign::Center)
+        };
+        content
+            .aria_label(area)
+            .width(size)
+            .height(size)
+            .text_size((size * 0.52).min(18.))
+            .radius(4.)
+            .background(fill)
+            .font_weight(700)
+            .modify_style(move |s| s.foreground = Some(ink.into()))
+    }
+}
+
+fn matrix(
+    widths: impl Iterator<Item = usize>,
+    left: f32,
+    dark: bool,
+    tile: impl Fn(usize, usize) -> Tile,
+) -> Component {
+    let rows = widths
+        .enumerate()
+        .map(|(r, width)| {
+            keel::ui::row(
+                (0..width)
+                    .map(|c| {
+                        let tile = tile(r, c);
+                        let area = format!("Row {}, column {}: {}", r + 1, c + 1, tile.text);
+                        tile.view(cell_size(width, left), dark, area)
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .modify_style(|s| s.gap = 2.)
+        })
+        .collect::<Vec<_>>();
+    column(rows).modify_style(|s| s.gap = 2.)
+}
+
+fn spatial(
+    board: &Spatial,
+    data: &Value,
+    input: Input,
+    cursor: Cursor,
+    focus: Signal<Cursor, Write>,
+    dark: bool,
+    active: bool,
+) -> Component {
+    let mut parts = Vec::new();
+    let check = match board {
+        Spatial::Slide(moves) => {
+            let board = blocks(data, moves);
+            let (width, height) = (index(&data["gridWidth"]), index(&data["gridHeight"]));
+            let (exit_x, exit_y) = (index(&data["exitX"]), index(&data["exitY"]));
+            parts.push(matrix((0..height).map(|_| width), 0., dark, |r, c| {
+                let block = board.iter().find(|b| {
+                    (b.x..b.x + b.width).contains(&(c as i32))
+                        && (b.y..b.y + b.height).contains(&(r as i32))
+                });
+                let exit = c == exit_x && r == exit_y;
+                match block {
+                    Some(b) => {
+                        let id = b.id.clone();
+                        Tile::new(
+                            if b.is_target { "★" } else { b.id.as_str() },
+                            cursor.block == id,
+                        )
+                        .tint(if b.is_target {
+                            Srgba::rgb(0.20, 0.72, 0.63)
+                        } else {
+                            Srgba::rgb(0.65, 0.77, 0.89)
+                        })
+                        .on(move || focus.update(|f| f.block = id.clone()))
+                    }
+                    None => Tile::new(if exit { "◎" } else { "·" }, false),
+                }
+            }));
+            parts.push(text(format!(
+                "{} moves · Exit at row {}, column {}",
+                moves.len(),
+                exit_y + 1,
+                exit_x + 1
+            )));
+            if active {
+                parts.push(
+                    keel::ui::row(
+                        [
+                            ("←", Direction::Left),
+                            ("↑", Direction::Up),
+                            ("↓", Direction::Down),
+                            ("→", Direction::Right),
+                        ]
+                        .into_iter()
+                        .map(|(label, dir)| {
+                            input
+                                .control(label, Action::Move(cursor.block.clone(), dir))
+                                .flex(1.)
+                        })
+                        .collect::<Vec<_>>(),
+                    )
+                    .gap(SpaceRole::Xs),
+                );
+            }
+            None
+        }
+        Spatial::Path(path) => {
+            parts.push(matrix(
+                items(&data["clues"]).iter().map(|row| items(row).len()),
+                0.,
+                dark,
+                |r, c| {
+                    let clue = data["clues"][r][c].as_u64().unwrap_or_default();
+                    let visited = path.contains(&(r, c));
+                    let input = input.clone();
+                    Tile::new(
+                        if clue > 0 {
+                            clue.to_string()
+                        } else if visited {
+                            "●".into()
+                        } else {
+                            "·".into()
+                        },
+                        visited,
+                    )
+                    .on(move || {
+                        input.act(Action::Tap((r, c)));
+                    })
+                },
+            ));
+            parts.push(text(format!(
+                "{} / {} squares",
+                path.len(),
+                index(&data["size"]).pow(2)
+            )));
+            Some("Check path")
+        }
+        Spatial::Pips(tiles) => {
+            let width = index(&data["cols"]);
+            let height = index(&data["rows"]);
+            let colors = [
+                Srgba::rgb(0.68, 0.81, 0.94),
+                Srgba::rgb(0.68, 0.87, 0.66),
+                Srgba::rgb(0.95, 0.78, 0.66),
+                Srgba::rgb(0.83, 0.76, 0.94),
+                Srgba::rgb(0.95, 0.76, 0.87),
+                Srgba::rgb(0.99, 0.89, 0.66),
+            ];
+            parts.push(matrix((0..height).map(|_| width), 0., dark, |r, c| {
+                let pos = (r, c);
+                let region = index(&data["regionOf"][r][c]);
+                let placed = tiles.iter().find_map(|t| {
+                    if t.a == pos {
+                        Some(t.pa)
+                    } else if t.b == pos {
+                        Some(t.pb)
+                    } else {
+                        None
+                    }
+                });
+                let label = placed.map_or_else(
+                    || format!("{}", (b'A' + (region % 26) as u8) as char),
+                    |p| p.to_string(),
+                );
+                Tile::new(label, cursor.dominos.contains(&pos))
+                    .tint(colors[region % colors.len()])
+                    .on(move || {
+                        focus.update(|f| {
+                            if placed.is_some() {
+                                return;
+                            }
+                            if let Some(i) = f.dominos.iter().position(|v| *v == pos) {
+                                f.dominos.remove(i);
+                            } else {
+                                if f.dominos.len() == 2 {
+                                    f.dominos.clear();
+                                }
+                                f.dominos.push(pos);
+                            }
+                        })
+                    })
+            }));
+            for region in items(&data["regions"]) {
+                let id = (b'A' + (index(&region["id"]) % 26) as u8) as char;
+                let rule = match region["kind"].as_str() {
+                    Some("sum") => format!("Total {}", region["value"]),
+                    Some("equal") => "Same pips".into(),
+                    Some("unequal") => "Different pips".into(),
+                    _ => "Any pips".into(),
+                };
+                parts.push(text(format!("{id} · {rule}")));
+            }
+            if active {
+                let max = index(&data["maxPip"]) as i32;
+                let pips = cursor.pips;
+                let cells = cursor.dominos;
+                let play = input.clone();
+                parts.push(
+                    row![
+                        secondary(format!("First: {}", pips[0])).on_press(
+                            move |_| focus.update(|f| f.pips[0] = (f.pips[0] + 1) % (max + 1))
+                        ),
+                        secondary(format!("Second: {}", pips[1])).on_press(
+                            move |_| focus.update(|f| f.pips[1] = (f.pips[1] + 1) % (max + 1))
+                        ),
+                        secondary("Place").on_press(move |_| {
+                            let &[a, b] = cells.as_slice() else {
+                                play.note.set("Select two adjacent squares first.".into());
+                                return;
+                            };
+                            if play.act(Action::Domino(a, b, pips[0], pips[1])) {
+                                focus.update(|f| f.dominos.clear());
+                            }
+                        }),
+                    ]
+                    .gap(SpaceRole::Xs),
+                );
+            }
+            Some("Check dominoes")
+        }
+        Spatial::Sets { selected, found } => {
+            use puzzled_core::puzzle_play::pattern_match::{Color, Fill, Shape};
+            let board = cards(data);
+            for (row, chunk) in board.chunks(3).enumerate() {
+                parts.push(
+                    keel::ui::row(
+                        chunk
+                            .iter()
+                            .enumerate()
+                            .map(|(col, card)| {
+                                let i = row * 3 + col;
+                                let input = input.clone();
+                                let glyph = match (card.shape, card.fill) {
+                                    (Shape::Diamond, Fill::Solid) => "◆",
+                                    (Shape::Diamond, _) => "◇",
+                                    (Shape::Oval, Fill::Solid) => "●",
+                                    (Shape::Oval, _) => "○",
+                                    (Shape::Squiggle, _) => "∿",
+                                };
+                                let tint = match card.color {
+                                    Color::Red => Srgba::rgb(0.97, 0.66, 0.61),
+                                    Color::Green => Srgba::rgb(0.67, 0.88, 0.71),
+                                    Color::Purple => Srgba::rgb(0.81, 0.72, 0.96),
+                                };
+                                let desc = format!("{:?}", card.fill);
+                                let btn = if selected.contains(&card.id) {
+                                    primary(&format!(
+                                        "{} {desc}",
+                                        glyph.repeat(card.count as usize)
+                                    ))
+                                } else {
+                                    secondary(format!(
+                                        "{} {desc}",
+                                        glyph.repeat(card.count as usize)
+                                    ))
+                                    .background(tint)
+                                    .modify_style(|s| s.foreground = Some(INK.into()))
+                                };
+                                btn.flex(1.)
+                                    .text_size(12.)
+                                    .aria_label(format!(
+                                        "{:?}, {:?}, {:?}, {}",
+                                        card.color, card.shape, card.fill, card.count
+                                    ))
+                                    .on_press(move |_| {
+                                        input.act(Action::Tile(i));
+                                    })
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                    .gap(SpaceRole::Xs),
+                );
+            }
+            parts.push(text(format!(
+                "{} / {} sets found",
+                found.len(),
+                data["totalSets"]
+            )));
+            Some("Check set")
+        }
+        Spatial::Search { first, found } => {
+            let grid = items(&data["grid"]);
+            parts.push(matrix(
+                grid.iter().map(|r| items(r).len()),
+                0.,
+                dark,
+                |r, c| {
+                    let input = input.clone();
+                    Tile::new(
+                        grid[r][c].as_str().unwrap_or_default(),
+                        *first == Some((r, c)),
+                    )
+                    .on(move || {
+                        input.act(Action::Tap((r, c)));
+                    })
+                },
+            ));
+            parts.push(text(
+                strings(&data["words"])
+                    .iter()
+                    .map(|word| {
+                        if found.contains(word) {
+                            format!("✓ {word}")
+                        } else {
+                            word.clone()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+            ));
+            None
+        }
+    };
+    if active {
+        parts.push(board_actions(&input, check, true, true));
+    }
+    column(parts).gap(SpaceRole::Sm)
+}

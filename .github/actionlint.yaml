@@ -9,3 +9,5 @@ self-hosted-runner:
     - sylphx-linux-large-merge
     - sylphx-linux-xlarge-merge
     - sylphx-linux-2xlarge-merge
+    - standard
+    - sylphx

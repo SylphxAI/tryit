@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Bind the release-only public store configuration to Keel's generated host."""
+import os
+import re
+import sys
+from pathlib import Path
+
+
+def required(name: str, pattern: str) -> str:
+    value = os.environ.get(name, "")
+    if not re.fullmatch(pattern, value):
+        raise SystemExit(f"Configure {name} as a valid GitHub repository variable")
+    return value
+
+
+profile = sys.argv[1]
+if profile not in {"ios", "android"}:
+    raise SystemExit("Use ios or android")
+required("TRYIT_AUTH_PUBLISHABLE_KEY", r"sylphx_pk_[A-Za-z0-9_-]+")
+base = Path(__file__).resolve().parents[2] / "crates/puzzled-mobile/keel.toml"
+source = base.read_text()
+build = 1000 + int(os.environ["GITHUB_RUN_NUMBER"]) * 100 + int(os.environ["GITHUB_RUN_ATTEMPT"])
+field = "build_number_min" if profile == "ios" else "version_code_min"
+source = source.replace(f"[mobile.{profile}]\n", f"[mobile.{profile}]\n{field} = {build}\n", 1)
+source += '\n[links]\ndomains = ["tryit.fun"]\npaths = ["/games", "/games/*rest"]\napple_team_id = "3P3M2P34DS"\n'
+if profile == "android":
+    fingerprint = required("ANDROID_PLAY_APP_SIGNING_SHA256", r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){31}|[0-9a-fA-F]{64}")
+    google = required("TRYIT_GOOGLE_SERVER_CLIENT_ID", r"[A-Za-z0-9-]+\.apps\.googleusercontent\.com")
+    source += f'android_cert_sha256 = ["{fingerprint}"]\n'
+    source += f'\n[services.sign_in.google]\nserver_client_id = "{google}"\n'
+base.write_text(source)
