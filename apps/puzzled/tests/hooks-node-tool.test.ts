@@ -9,8 +9,7 @@
  * genuinely red check still stops the commit.
  *
  * The runner must never fall back to `bun x <tool>`: that fetches an unpinned
- * latest, and turbo 2.11+ rewrites the tracked AGENTS.md when it detects an AI
- * agent (this repository pins turbo 2.9.14 in the pre-commit lane).
+ * version that may behave differently from CI.
  */
 
 import { describe, expect, test } from 'bun:test'
@@ -123,7 +122,6 @@ describe('lefthook wiring', () => {
 			for (const run of runs) {
 				expect(run.startsWith('scripts/hooks/node-tool.sh ')).toBe(true)
 			}
-			// The unpinned-latest path is what this change removes: it rewrote the tracked AGENTS.md.
 			expect(text).not.toContain('bunx turbo')
 			expect(text).not.toContain('./node_modules/.bin/biome check')
 		})

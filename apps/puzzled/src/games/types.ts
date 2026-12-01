@@ -162,6 +162,8 @@ export function parsePuzzleDataClient<TPuzzleData, TSolution>(
 // Stats Types
 // ==========================================
 
+export type GameMode = 'daily' | 'archive'
+
 /**
  * Props passed to all game components
  * This is the contract between GameRenderer and individual games
@@ -179,7 +181,7 @@ export interface GameProps {
 	/** Product day key (YYYY-MM-DD) when known — used for ritual share deep links */
 	puzzleDate?: string
 	/** Game mode (default: 'daily') */
-	mode?: 'daily' | 'archive'
+	mode?: GameMode
 	/** Difficulty level for games that support it (provided by GameRenderer) */
 	difficulty?: PuzzleDifficulty
 	/** Callback when game completes */

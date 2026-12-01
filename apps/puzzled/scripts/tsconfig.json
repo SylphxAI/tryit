@@ -6,10 +6,5 @@
 			"server-only": ["./shims/server-only.ts"]
 		}
 	},
-	"include": [
-		"./**/*.ts",
-		"../src/lib/db/**/*.ts",
-		"../src/games/**/*.ts",
-		"../src/lib/connect/**/*.ts"
-	]
+	"include": ["./**/*.ts", "../src/games/**/*.ts", "../src/lib/connect/**/*.ts"]
 }

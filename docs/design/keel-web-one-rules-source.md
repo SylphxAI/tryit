@@ -8,7 +8,7 @@
 Game rules exist twice, in two languages.
 
 - `crates/puzzled-core` (Rust, about 24k lines) serves, generates and validates
-  every puzzle. It is the only authority (ADR-170, `proto/puzzled/v1/puzzle.proto:19`).
+  every puzzle. It is the only authority ([PuzzleService](../../proto/puzzled/v1/puzzle.proto)).
 - `apps/puzzled/src/games` (TypeScript, about 50k lines plus 11k lines of tests)
   repeats the rules and generators for client play. The Rust generators keep a
   byte-for-byte parity contract with the TS ones through exported fixtures
