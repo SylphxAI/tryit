@@ -13,6 +13,7 @@ icon = "assets/app-icon.png"
 
 [fonts]
 ui = "assets/fonts/figtree-latin.woff2"
+fallback = ["assets/fonts/noto-symbols-subset.ttf", "assets/fonts/dejavu-symbols-subset.ttf"]
 families = { display = "assets/fonts/bricolage-grotesque-latin.woff2" }
 
 [fonts.roles]
