@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "puzzled-mobile"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98.1"
+license = "MIT"
+publish = false
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[features]
+window = ["keel/desktop-gpu"]
+
+[dependencies]
+puzzled-core = { path = "../puzzled-core" }
+keel = { package = "sylphx-keel-engine", version = "=0.1.7208", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package.puzzled-core]
+opt-level = 3

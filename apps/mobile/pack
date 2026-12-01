@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+profile=${1:?Usage: apps/mobile/pack ios|android [keel pack options]}
+case "$profile" in
+  ios|android) ;;
+  *) printf 'Unknown mobile profile: %s\n' "$profile" >&2; exit 2 ;;
+esac
+shift
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+if [[ $(keel --version) != 'keel 0.1.7208' ]]; then
+  echo "Install the matching packer: cargo install sylphx-keel-cli --version '=0.1.7208' --locked" >&2
+  exit 1
+fi
+exec keel pack --profile "$profile" --manifest-path "$root/crates/puzzled-mobile/Cargo.toml" \
+  --features window --out "$root/apps/mobile/$profile/dist" "$@"

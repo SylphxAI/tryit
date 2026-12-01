@@ -1,0 +1,19 @@
+[package]
+name = "Tryit"
+
+[product]
+application_id = "fun.tryit.app"
+slug = "tryit"
+orientation = "portrait"
+canonical_url = "https://tryit.fun"
+icon = "../../brand/app-icon/icon-512.png"
+
+[mobile.ios]
+icon = "assets/app-icon.png"
+
+[fonts]
+ui = "assets/fonts/figtree-latin.woff2"
+families = { display = "assets/fonts/bricolage-grotesque-latin.woff2" }
+
+[fonts.roles]
+display = "display"

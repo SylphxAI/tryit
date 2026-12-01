@@ -77,6 +77,7 @@ jobs:
             web: apps/puzzled/src/* apps/puzzled/tests/* apps/puzzled/e2e-tests/* apps/puzzled/scripts/* apps/puzzled/public/* apps/puzzled/*.ts apps/puzzled/*.json apps/puzzled/*.mts apps/puzzled/*.mjs apps/puzzled/*.cjs apps/puzzled/*.css apps/puzzled/bunfig.toml apps/puzzled/Dockerfile proto/* brand/* config/commercial/* package.json bun.lock bunfig.toml turbo.json biome.json buf.yaml buf.gen.yaml scripts/* .github/workflows/ci.yml .github/workflows/verify.yml
             build: apps/puzzled/src/* apps/puzzled/tests/* apps/puzzled/e2e-tests/* apps/puzzled/scripts/* apps/puzzled/public/* apps/puzzled/*.ts apps/puzzled/*.json apps/puzzled/*.mts apps/puzzled/*.mjs apps/puzzled/*.cjs apps/puzzled/*.css apps/puzzled/bunfig.toml apps/puzzled/Dockerfile proto/* brand/* config/commercial/* package.json bun.lock bunfig.toml turbo.json biome.json buf.yaml buf.gen.yaml scripts/* .github/workflows/ci.yml .github/workflows/verify.yml
             rust: crates/* proto/* Cargo.toml Cargo.lock rust-toolchain* .cargo/* apps/puzzled/atlas/* apps/puzzled/atlas.hcl scripts/check-dockerfile-puzzled-core.sh scripts/check-migration-order* .github/workflows/ci.yml .github/workflows/verify.yml
+            mobile: crates/puzzled-mobile/* crates/puzzled-core/* apps/mobile/* brand/app-icon/* apps/puzzled/src/app/fonts/* .github/workflows/ci.yml
             browser: apps/puzzled/playwright.config.ts apps/puzzled/e2e-tests/* apps/puzzled/scripts/serve-puzzle-fixture.ts scripts/ci-contract.test.ts package.json apps/puzzled/package.json bun.lock .github/workflows/ci.yml .github/workflows/verify.yml
             migrations: apps/puzzled/atlas/* apps/puzzled/atlas.hcl crates/puzzled-server/src/*_tests.rs crates/puzzled-server/src/capabilities/preferences/* scripts/check-migration-order* .github/workflows/ci.yml
 
@@ -213,6 +214,24 @@ jobs:
         env:
           NODE_ENV: test
           SKIP_ENV_VALIDATION: 'true'
+
+  mobile:
+    name: Native practice
+    needs: fast-gate
+    if: needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).mobile
+    runs-on: ${{ github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard' }}
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: SylphxAI/.github/.github/actions/rust-sccache@main
+      - name: Cold guest play and persisted undo in Keel's native paint host
+        run: cargo test --locked --manifest-path crates/puzzled-mobile/Cargo.toml
 
   rust-api:
     permissions:
@@ -435,7 +454,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [main-state, fast-gate, rust-api, migrations, suite]
+    needs: [main-state, fast-gate, mobile, rust-api, migrations, suite]
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
     timeout-minutes: 5
     steps:
@@ -445,6 +464,7 @@ jobs:
           needs: ${{ toJSON(needs) }}
           required: |
             fast-gate,
+            ${{ (needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).mobile) && 'mobile' || '' }},
             ${{ github.event_name == 'merge_group' && 'main-state' || '' }},
             ${{ (needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).rust && (github.event_name != 'pull_request' || github.event.pull_request.draft)) && 'rust-api' || '' }},
             ${{ (needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).migrations) && 'migrations' || '' }},

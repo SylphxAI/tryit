@@ -1,6 +1,6 @@
 /** @jsxImportSource solid-js */
-import { createAsync, useParams } from '@solidjs/router'
-import { For, Show } from 'solid-js'
+import { createAsync, useLocation, useParams } from '@solidjs/router'
+import { For, type ParentProps, Show } from 'solid-js'
 import { COMPANY_PHONE } from '@/lib/config/app'
 import { defaultLocale } from '@/lib/i18n/config'
 import { localizedPath } from '@/lib/seo/urls'
@@ -11,6 +11,8 @@ import { type Policy, readPolicy } from './policy-route'
 
 export function PolicyPage(props: { kind: Policy }) {
 	const params = useParams()
+	const location = useLocation()
+	const embedded = () => new URLSearchParams(location.search).get('embed') === 'app'
 	const data = createAsync(() => readPolicy(params.locale ?? defaultLocale, props.kind), {
 		deferStream: true,
 	})
@@ -19,7 +21,7 @@ export function PolicyPage(props: { kind: Policy }) {
 			{(page) => (
 				<>
 					<PageMeta value={page.meta} />
-					<SiteShell data={page.shell}>
+					<PolicyShell data={page.shell} embedded={embedded()}>
 						<main id="main-content" tabIndex={-1} class="page-shell-wide flex-1 space-y-7 py-10">
 							<header class="max-w-3xl space-y-3">
 								<p class="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
@@ -61,7 +63,7 @@ export function PolicyPage(props: { kind: Policy }) {
 												<For each={section.paragraphs}>
 													{(paragraph) => (
 														<p>
-															<InlineText text={paragraph} />
+															<InlineText text={paragraph} plainLinks={embedded()} />
 														</p>
 													)}
 												</For>
@@ -74,7 +76,7 @@ export function PolicyPage(props: { kind: Policy }) {
 																	<Show when={provider.name}>
 																		<strong>{provider.name}</strong> –{' '}
 																	</Show>
-																	<InlineText text={provider.description} />
+																	<InlineText text={provider.description} plainLinks={embedded()} />
 																</li>
 															)}
 														</For>
@@ -96,15 +98,28 @@ export function PolicyPage(props: { kind: Policy }) {
 											</section>
 										)}
 									</For>
-									<a class="underline" href={localizedPath(page.locale, `/${page.alternate}`)}>
+									<a
+										class="underline"
+										href={`${localizedPath(page.locale, `/${page.alternate}`)}${embedded() ? '?embed=app' : ''}`}
+									>
 										{page.alternateTitle}
 									</a>
 								</article>
 							</div>
 						</main>
-					</SiteShell>
+					</PolicyShell>
 				</>
 			)}
 		</Show>
+	)
+}
+
+function PolicyShell(
+	props: ParentProps<{ data: Parameters<typeof SiteShell>[0]['data']; embedded: boolean }>,
+) {
+	return props.embedded ? (
+		<div>{props.children}</div>
+	) : (
+		<SiteShell data={props.data}>{props.children}</SiteShell>
 	)
 }
