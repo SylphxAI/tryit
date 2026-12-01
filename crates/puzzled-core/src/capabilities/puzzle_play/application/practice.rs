@@ -114,8 +114,13 @@ impl PracticeBoard {
         grade_guess(self.game, &self.solution, guess)
     }
 
+    /// Check a local practice attempt without consuming the board on a miss.
+    pub fn validate(&self, envelope: &SubmissionEnvelope) -> SubmissionVerdict {
+        validate_submission(self.game, &self.data, &self.solution, envelope)
+    }
+
     pub fn finish(self, envelope: &SubmissionEnvelope) -> (SubmissionVerdict, Option<Value>) {
-        let verdict = validate_submission(self.game, &self.data, &self.solution, envelope);
+        let verdict = self.validate(envelope);
         let reveal = (verdict.valid && verdict.status.is_some()).then_some(self.solution);
         (verdict, reveal)
     }
