@@ -13,5 +13,14 @@ if [[ $(keel --version) != 'keel 0.1.7208' ]]; then
   echo "Install the matching packer: cargo install sylphx-keel-cli --version '=0.1.7208' --locked" >&2
   exit 1
 fi
+has_out=false
+for arg; do
+  case "$arg" in
+    --out|--out=*|-o*) has_out=true; break ;;
+  esac
+done
+if ! "$has_out"; then
+  set -- --out "$root/apps/mobile/$profile/dist" "$@"
+fi
 exec keel pack --profile "$profile" --manifest-path "$root/crates/puzzled-mobile/Cargo.toml" \
-  --features window --out "$root/apps/mobile/$profile/dist" "$@"
+  --features window "$@"

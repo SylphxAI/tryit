@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   ios:
-    if: github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, macos, standard, sylphx]
+    if: github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
+    runs-on: macos-15
     timeout-minutes: 100
     env:
       TRYIT_AUTH_PUBLISHABLE_KEY: ${{ vars.TRYIT_AUTH_PUBLISHABLE_KEY }}

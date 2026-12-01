@@ -7,6 +7,8 @@
 # - Affirmatively visibility-guarded standard ubuntu-latest:
 #   `${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || <self-hosted-fallback> }}`.
 # - Self-hosted macOS label arrays holding self-hosted, sylphx and macos.
+# - GitHub-hosted macos-15 for mobile-ios.yml only; ci-contract.test.ts
+#   enforces the manual, public-main iOS job boundary.
 # Anything else, including bare ubuntu-latest/ubuntu-NN.NN, billed runners,
 # and arbitrary expressions, fails closed.
 set -euo pipefail
@@ -31,6 +33,9 @@ while IFS= read -r -d '' workflow; do
     fi
     if [[ "$value" =~ ^\[.*\]$ && "$value" != *'${{'* && ",${value//[][ ]/}," == *,self-hosted,* \
       && ",${value//[][ ]/}," == *,sylphx,* && ",${value//[][ ]/}," == *,macos,* ]]; then
+      continue
+    fi
+    if [[ "$workflow" == "$root/.github/workflows/mobile-ios.yml" && "$value" == macos-15 ]]; then
       continue
     fi
     printf '%s:%s: runner %q is not an allowed self-hosted or visibility-guarded runner\n' \
