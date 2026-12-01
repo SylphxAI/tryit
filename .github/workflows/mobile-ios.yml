@@ -1,0 +1,78 @@
+name: Tryit iOS internal release
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload the signed build to TestFlight
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tryit-ios-internal
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macos, standard, sylphx]
+    timeout-minutes: 100
+    env:
+      TRYIT_AUTH_PUBLISHABLE_KEY: ${{ vars.TRYIT_AUTH_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          targets: aarch64-apple-ios
+      - name: Bind release configuration
+        run: apps/mobile/release-config ios
+      - name: Install pinned Keel and check title sources
+        run: |
+          cargo install sylphx-keel-cli --version '=0.1.7208' --locked
+          apps/mobile/pack ios --preflight
+      - name: Build App Store signed IPA
+        env:
+          IOS_P12: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          IOS_PROFILE: ${{ secrets.IOS_PARENT_PROFILE_BASE64 }}
+          KEEL_IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          signing=$(mktemp -d "$RUNNER_TEMP/tryit-ios.XXXXXXXX")
+          trap 'rm -rf -- "$signing"' EXIT
+          export KEEL_IOS_CERTIFICATE="$signing/distribution.p12"
+          export KEEL_IOS_PROVISIONING_PROFILE="$signing/tryit.mobileprovision"
+          printf '%s' "${IOS_P12:?Missing iOS signing certificate}" | base64 -D > "$KEEL_IOS_CERTIFICATE"
+          printf '%s' "${IOS_PROFILE:?Missing iOS provisioning profile}" | base64 -D > "$KEEL_IOS_PROVISIONING_PROFILE"
+          : "${KEEL_IOS_CERTIFICATE_PASSWORD:?Missing iOS signing password}"
+          unset IOS_P12 IOS_PROFILE
+          security cms -D -i "$KEEL_IOS_PROVISIONING_PROFILE" > "$signing/profile.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$signing/profile.plist")" = 3P3M2P34DS
+          apps/mobile/pack ios --release --store-preflight --out "$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+      - name: Upload to TestFlight
+        if: inputs.upload
+        env:
+          ASC_KEY: ${{ secrets.ASC_API_PRIVATE_KEY_BASE64 }}
+          KEEL_ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          KEEL_ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/tryit-asc.XXXXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "${ASC_KEY:?Missing App Store Connect key}" | base64 -D > "$key"
+          unset ASC_KEY
+          export KEEL_ASC_PRIVATE_KEY="$key"
+          shopt -s nullglob
+          ipa=("$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"/ios/*.ipa)
+          test "${#ipa[@]}" = 1
+          keel publish --store appstore --artifact "${ipa[0]}" --confirm
+      - name: Remove release output
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"

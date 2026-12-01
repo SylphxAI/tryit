@@ -2,74 +2,80 @@
 //! Offline practice has a separate seed namespace, drafts, and results. Its
 //! verdicts are local only: they cannot consume a free pick or award a daily finish.
 
+use crate::boards::Progress;
 use chrono::NaiveDate;
 use puzzled_core::gamification::personal_streak::compute_personal_streak;
 use puzzled_core::puzzle_play::application::{
+    guess_grading::grade_guess,
     guess_grading::guess_limit,
-    practice::{PracticeBoard, PracticePuzzle},
+    practice::practice_internal_seed,
+    submission_validation::validate_submission,
     submission_validation::{SubmissionEnvelope, SubmissionVerdict},
 };
-use puzzled_core::puzzle_play::scoring::SubmissionStatus;
+use puzzled_core::puzzle_play::{
+    crossword_generate::client_safe_puzzle_data,
+    crossword_v2::generate_crossword_puzzle_v2,
+    generate::{generate_seeded, nonogram::generate_line_solvable, served_payload},
+    scoring::SubmissionStatus,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Game {
-    Five,
-    Arithmo,
-    Sudoku,
-    Crowns,
-    Duo,
+macro_rules! catalog {
+    ($( $game:ident, $slug:literal, $title:literal, $rule:literal; )+) => {
+        #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+        pub enum Game { $( $game ),+ }
+        impl Game {
+            pub const ALL: [Self; 19] = [$( Self::$game ),+];
+            pub const fn slug(self) -> &'static str { match self { $(Self::$game => $slug),+ } }
+            pub const fn title(self) -> &'static str { match self { $(Self::$game => $title),+ } }
+            pub const fn rule(self) -> &'static str { match self { $(Self::$game => $rule),+ } }
+        }
+    };
+}
+
+catalog! {
+   Five, "word-guess", "Five", "Guess the five-letter word.";
+   WordGroups, "word-groups", "Word Groups", "Find four groups of four related words.";
+   WordHive, "word-hive", "Word Hive", "Make words using the centre letter every time.";
+   Crossword, "crossword", "Crossword", "Use the clues to fill in words across and down.";
+   Sudoku, "sudoku", "Sudoku", "Use each number once per row, column and box.";
+   Nonogram, "nonogram", "Nonogram", "Shade the runs of squares shown by the clues.";
+   WordLadder, "word-ladder", "Word Ladder", "Change one letter at a time to reach the target word.";
+   Arithmo, "arithmo", "Arithmo", "Find the eight-character equation.";
+   PatternMatch, "pattern-match", "Pattern Match", "Find triples whose features are each all alike or all different.";
+   BlockSlide, "block-slide", "Block Slide", "Slide the marked block to the exit.";
+   Crowns, "crowns", "Crowns", "Place one crown in each row, column and region. Crowns cannot touch.";
+   Duo, "duo", "Duo", "Balance suns and moons. No three alike in a row.";
+   WordBox, "word-box", "Word Box", "Chain words around the box without using the same side twice in a row.";
+   QuadWords, "quad-words", "Quad Words", "Every guess plays on all four boards. Solve all four in nine guesses.";
+   KillerSudoku, "killer-sudoku", "Killer Sudoku", "Fill the grid. Numbers in each cage add up to its clue without repeats.";
+   Cryptogram, "cryptogram", "Cryptogram", "Replace each cipher letter to reveal the quote.";
+   WordSearch, "word-search", "Word Search", "Tap both ends of a word in the grid to find it.";
+   NumberPath, "number-path", "Number Path", "Visit every square once in a continuous path, passing the numbers in order.";
+   PipPlace, "pip-place", "Pip Place", "Cover the board with dominoes and satisfy all region clues.";
 }
 
 impl Game {
-    pub const ALL: [Self; 5] = [
-        Self::Five,
-        Self::Sudoku,
-        Self::Crowns,
-        Self::Duo,
-        Self::Arithmo,
-    ];
-
-    pub const fn slug(self) -> &'static str {
-        match self {
-            Self::Five => "word-guess",
-            Self::Arithmo => "arithmo",
-            Self::Sudoku => "sudoku",
-            Self::Crowns => "crowns",
-            Self::Duo => "duo",
-        }
-    }
-
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Five => "Five",
-            Self::Arithmo => "Arithmo",
-            Self::Sudoku => "Sudoku",
-            Self::Crowns => "Crowns",
-            Self::Duo => "Duo",
-        }
-    }
-
-    pub const fn rule(self) -> &'static str {
-        match self {
-            Self::Five => "Find the five-letter word. Each guess shows which letters are in place.",
-            Self::Arithmo => {
-                "Find the eight-character equation. Each guess shows which symbols are in place."
-            }
-            Self::Sudoku => "Use each number from 1 to 9 once per row, column, and 3×3 box.",
-            Self::Crowns => "Place one crown in each row, column, and region. Crowns cannot touch.",
-            Self::Duo => "Balance suns and moons in each row and column. No three alike in a row.",
-        }
-    }
-
     pub const fn guess_field(self) -> Option<&'static str> {
         match self {
             Self::Five => Some("word"),
             Self::Arithmo => Some("equation"),
             _ => None,
         }
+    }
+
+    pub const fn uses_base_board(self) -> bool {
+        matches!(
+            self,
+            Self::Five
+                | Self::Arithmo
+                | Self::Sudoku
+                | Self::Duo
+                | Self::Crowns
+                | Self::KillerSudoku
+        )
     }
 }
 
@@ -111,6 +117,12 @@ struct Draft {
     undo: Vec<Vec<Vec<Option<u8>>>>,
     guesses: Vec<Guess>,
     result: Option<ResultCard>,
+    #[serde(default)]
+    pending: Option<Value>,
+    #[serde(default)]
+    progress: Progress,
+    #[serde(default)]
+    moves: Vec<Progress>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +135,8 @@ pub struct ResultCard {
 pub struct Journal {
     drafts: BTreeMap<String, Draft>,
     win_days: BTreeSet<NaiveDate>,
+    #[serde(default)]
+    daily: BTreeMap<String, DailyDraft>,
 }
 
 impl Journal {
@@ -151,7 +165,84 @@ impl Journal {
         Ok(run)
     }
 
+    pub fn cached(&self, day: NaiveDate, game: Game) -> Option<Run> {
+        let cached = self.daily.get(&Self::key(day, game))?;
+        self.open_daily(day, game, cached.response.clone()).ok()
+    }
+
+    pub fn open_daily(
+        &self,
+        day: NaiveDate,
+        game: Game,
+        mut response: Value,
+    ) -> Result<Run, String> {
+        if response["puzzleDate"].as_str() != Some(day.to_string().as_str())
+            || response["gameSlug"].as_str() != Some(game.slug())
+            || (response["canPlay"] != true && response["hasCompleted"] != true)
+            || response["stub"] == true
+        {
+            return Err("This daily board isn't available to play.".into());
+        }
+        let data = serde_json::from_str(
+            response["puzzleDataJson"]
+                .as_str()
+                .ok_or("No daily board returned.")?,
+        )
+        .map_err(|_| "Invalid daily board.")?;
+        // Daily drafts store only what GetDaily was allowed to serve, not any reveal.
+        if let Some(fields) = response.as_object_mut() {
+            fields.retain(|key, _| {
+                matches!(
+                    key.as_str(),
+                    "gameSlug"
+                        | "puzzleDate"
+                        | "puzzleId"
+                        | "difficulty"
+                        | "puzzleDataJson"
+                        | "canPlay"
+                        | "hasCompleted"
+                        | "completedSession"
+                )
+            });
+        }
+        let mut run = Run::from_data(
+            day,
+            game,
+            Value::Null,
+            Value::Null,
+            data,
+            Some(response.clone()),
+        )?;
+        if let Some(cached) = self.daily.get(&Self::key(day, game))
+            && cached.response["puzzleId"] == response["puzzleId"]
+            && cached.response["puzzleDataJson"] == response["puzzleDataJson"]
+        {
+            run.draft = cached.draft.clone();
+        }
+        if response["hasCompleted"] == true {
+            let result = &response["completedSession"];
+            run.draft.result = Some(ResultCard {
+                won: result["status"] == "won",
+                score: result["score"].as_u64().unwrap_or_default() as u32,
+            });
+            run.draft.pending = None;
+        }
+        Ok(run)
+    }
+
     pub fn save(&mut self, run: &Run) {
+        if let Some(response) = &run.daily {
+            let prefix = format!("{}/", run.day);
+            self.daily.retain(|key, _| key.starts_with(&prefix));
+            self.daily.insert(
+                Self::key(run.day, run.game),
+                DailyDraft {
+                    response: response.clone(),
+                    draft: run.draft.clone(),
+                },
+            );
+            return;
+        }
         if run.result().is_some_and(|result| result.won) {
             self.win_days.insert(run.day);
         }
@@ -163,10 +254,20 @@ impl Journal {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct DailyDraft {
+    response: Value,
+    draft: Draft,
+}
+
 pub struct Run {
     pub game: Game,
     pub day: NaiveDate,
-    board: PracticeBoard,
+    puzzle: Value,
+    solution: Value,
+    daily: Option<Value>,
+    feedback: Option<Value>,
+    pub data: Value,
     pub givens: Vec<Vec<Option<u8>>>,
     pub regions: Vec<Vec<u8>>,
     draft: Draft,
@@ -174,12 +275,26 @@ pub struct Run {
 
 impl Run {
     fn new(day: NaiveDate, game: Game) -> Result<Self, String> {
-        let board =
-            PracticePuzzle::new(game.slug(), i64::from(day.to_epoch_days()).max(1), "easy")?
-                .generate()?;
-        let data = board.client_data();
+        let seed = practice_internal_seed(game.slug(), i64::from(day.to_epoch_days()).max(1));
+        let (puzzle, solution) = match game {
+            Game::Crossword => generate_crossword_puzzle_v2(seed),
+            Game::Nonogram => generate_line_solvable(seed, Some("easy"))?,
+            _ => generate_seeded(game.slug(), seed, Some("easy"))?,
+        };
+        let data = client_safe_puzzle_data(served_payload(game.slug(), &puzzle, &solution));
+        Self::from_data(day, game, puzzle, solution, data, None)
+    }
+
+    fn from_data(
+        day: NaiveDate,
+        game: Game,
+        puzzle: Value,
+        solution: Value,
+        data: Value,
+        daily: Option<Value>,
+    ) -> Result<Self, String> {
         let givens = match game {
-            Game::Sudoku => {
+            Game::Sudoku | Game::KillerSudoku => {
                 serde_json::from_value(data["grid"].clone()).map_err(|e| e.to_string())?
             }
             Game::Duo => {
@@ -208,21 +323,115 @@ impl Run {
         };
         let regions = if game == Game::Crowns {
             serde_json::from_value(data["regions"].clone()).map_err(|e| e.to_string())?
+        } else if game == Game::KillerSudoku {
+            let mut ids = vec![vec![0; 9]; 9];
+            for (id, cage) in crate::boards::items(&data["cages"]).iter().enumerate() {
+                for cell in crate::boards::items(&cage["cells"]) {
+                    if let (Some(row), Some(col)) = (cell[0].as_u64(), cell[1].as_u64())
+                        && let Some(slot) = ids
+                            .get_mut(row as usize)
+                            .and_then(|r| r.get_mut(col as usize))
+                    {
+                        *slot = id as u8;
+                    }
+                }
+            }
+            ids
         } else {
             Vec::new()
         };
         let draft = Draft {
             grid: givens.clone(),
+            progress: Progress::new(game, &data),
             ..Default::default()
         };
         Ok(Self {
             game,
             day,
-            board,
+            puzzle,
+            solution,
+            daily,
+            feedback: None,
+            data,
             givens,
             regions,
             draft,
         })
+    }
+
+    pub fn is_daily(&self) -> bool {
+        self.daily.is_some()
+    }
+    pub fn pending(&self) -> Option<&Value> {
+        self.draft.pending.as_ref()
+    }
+    fn request(&self) -> Option<Value> {
+        let daily = self.daily.as_ref()?;
+        let mut out = json!({"gameSlug":self.game.slug(),"puzzleDate":self.day.to_string(),"difficulty":daily["difficulty"].as_str().unwrap_or_default()});
+        if let Some(id) = daily["puzzleId"].as_str() {
+            out["puzzleId"] = json!(id);
+        }
+        Some(out)
+    }
+    pub fn ranked_guess(&self, text: &str) -> Option<Value> {
+        let mut request = self.request()?;
+        let field = self.game.guess_field()?;
+        request["guessJson"] = json!(json!({(field):text.trim().to_ascii_uppercase()}).to_string());
+        Some(request)
+    }
+    pub fn rank_action(&self, action: &crate::boards::Action) -> Option<Value> {
+        use crate::boards::Action;
+        let mut request = self.request()?;
+        let guess = match (self.progress(), action) {
+            (Progress::Quad(_), Action::Entry(_, word))
+            | (Progress::Words(_), Action::Entry(_, word))
+                if matches!(self.game, Game::QuadWords | Game::WordHive) =>
+            {
+                json!({"word":word.trim().to_ascii_uppercase()})
+            }
+            (Progress::Cipher(cipher), Action::Hint) => {
+                json!({"hint":true,"guesses":cipher.letters,"revealed":cipher.hints})
+            }
+            (Progress::Groups(groups), Action::Check) if groups.selected.len() == 4 => {
+                let words = crate::boards::strings(&self.data["words"]);
+                let selected = groups
+                    .selected
+                    .iter()
+                    .map(|idx| words.get(*idx))
+                    .collect::<Option<Vec<_>>>()?;
+                let solved: Vec<_> = groups.solved.iter().map(|(name, _)| name).collect();
+                json!({"words":selected,"solved":solved})
+            }
+            _ => return None,
+        };
+        request["guessJson"] = json!(guess.to_string());
+        Some(request)
+    }
+    pub fn with_feedback(
+        &mut self,
+        feedback: Value,
+        f: impl FnOnce(&mut Self) -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.feedback = Some(feedback);
+        let result = f(self);
+        self.feedback = None;
+        result
+    }
+    pub fn accept_finish(&mut self, response: Value) -> Result<(), String> {
+        if self.draft.pending.is_none() {
+            return Err("No daily finish is waiting.".into());
+        }
+        self.draft.pending = None;
+        if response["valid"] != true {
+            return Err(
+                "The server did not accept this finish. Check the board and try again.".into(),
+            );
+        }
+        self.draft.result = Some(ResultCard {
+            won: response["status"] == "won",
+            score: response["score"].as_u64().unwrap_or_default() as u32,
+        });
+        Ok(())
     }
 
     pub fn result(&self) -> Option<&ResultCard> {
@@ -236,7 +445,10 @@ impl Run {
     }
 
     pub fn edit(&mut self, row: usize, col: usize, value: Option<u8>) {
-        if self.result().is_some() || self.givens.get(row).and_then(|r| r.get(col)) != Some(&None) {
+        if self.pending().is_some()
+            || self.result().is_some()
+            || self.givens.get(row).and_then(|r| r.get(col)) != Some(&None)
+        {
             return;
         }
         if self
@@ -257,6 +469,7 @@ impl Run {
 
     pub fn undo(&mut self) {
         if self.result().is_none()
+            && self.pending().is_none()
             && let Some(previous) = self.draft.undo.pop()
         {
             self.draft.grid = previous;
@@ -264,7 +477,7 @@ impl Run {
     }
 
     pub fn guess(&mut self, input: &str) -> Result<(), String> {
-        if self.result().is_some() {
+        if self.result().is_some() || self.pending().is_some() {
             return Ok(());
         }
         let field = self.game.guess_field().ok_or("This puzzle uses a board.")?;
@@ -274,7 +487,7 @@ impl Run {
         {
             return Err("Enter a true equation with eight characters.".into());
         }
-        let feedback = self.board.grade(&json!({ (field): input }))?;
+        let feedback = self.grade(&json!({ (field): input }))?;
         let marks: Vec<Mark> =
             serde_json::from_value(feedback["tiles"].clone()).map_err(|e| e.to_string())?;
         let won = marks.iter().all(|mark| *mark == Mark::Correct);
@@ -296,12 +509,12 @@ impl Run {
     }
 
     pub fn check(&mut self) -> Result<(), String> {
-        if self.result().is_some() {
+        if self.result().is_some() || self.pending().is_some() {
             return Ok(());
         }
         let grid = self.grid();
         let data = match self.game {
-            Game::Sudoku => json!({"finalGrid": grid}),
+            Game::Sudoku | Game::KillerSudoku => json!({"finalGrid": grid}),
             Game::Crowns => {
                 json!({"finalGrid": grid.iter().map(|r| r.iter().map(Option::is_some).collect::<Vec<_>>()).collect::<Vec<_>>()})
             }
@@ -313,18 +526,76 @@ impl Run {
         self.finish(SubmissionStatus::Won, 1, data)
     }
 
+    pub fn grade(&self, guess: &Value) -> Result<Value, String> {
+        if self.is_daily() {
+            self.feedback
+                .clone()
+                .ok_or_else(|| "Connect to check your guess.".into())
+        } else {
+            grade_guess(self.game.slug(), &self.solution, guess)
+        }
+    }
+
+    fn validate(&self, envelope: &SubmissionEnvelope) -> SubmissionVerdict {
+        validate_submission(self.game.slug(), &self.puzzle, &self.solution, envelope)
+    }
+
+    pub fn progress(&self) -> &Progress {
+        &self.draft.progress
+    }
+
+    pub fn apply(&mut self, action: crate::boards::Action) -> Result<(), String> {
+        if self.result().is_some() || self.pending().is_some() {
+            return Ok(());
+        }
+        let before = self.draft.progress.clone();
+        let mut next = before.clone();
+        let finish = next.apply(self, action)?;
+        if let Some((status, attempts, data)) = finish {
+            self.finish(status, attempts, data)?;
+        }
+        if next != before {
+            if self.draft.moves.len() == 100 {
+                self.draft.moves.remove(0);
+            }
+            self.draft.moves.push(before);
+            self.draft.progress = next;
+        }
+        Ok(())
+    }
+
+    pub fn undo_extra(&mut self) {
+        if self.result().is_none()
+            && self.pending().is_none()
+            && let Some(previous) = self.draft.moves.pop()
+        {
+            self.draft.progress = previous;
+        }
+    }
+
     fn finish(
         &mut self,
         status: SubmissionStatus,
         attempts: u32,
         data: Value,
     ) -> Result<(), String> {
+        if let Some(mut request) = self.request() {
+            request["submissionJson"] = json!(data.to_string());
+            request["status"] = json!(if status == SubmissionStatus::Won {
+                "won"
+            } else {
+                "lost"
+            });
+            request["attempts"] = json!(attempts);
+            self.draft.pending = Some(request);
+            return Ok(());
+        }
         let SubmissionVerdict {
             valid: true,
             status: Some(status),
             score: Some(score),
             ..
-        } = self.board.validate(&SubmissionEnvelope {
+        } = self.validate(&SubmissionEnvelope {
             status,
             attempts,
             time_spent_ms: 0,
@@ -365,10 +636,11 @@ impl Run {
         };
         let outcome = if result.won { "Solved" } else { "Not solved" };
         Some(format!(
-            "Tryit • {} practice
+            "Tryit • {} {}
 {} · {}
 {pattern}",
             self.game.title(),
+            if self.is_daily() { "daily" } else { "practice" },
             self.day,
             outcome
         ))
@@ -377,8 +649,8 @@ impl Run {
 
 #[cfg(test)]
 mod tests {
+    mod journeys;
     use super::*;
-    use puzzled_core::puzzle_play::application::practice::practice_internal_seed;
     use puzzled_core::puzzle_play::generate::generate_seeded;
 
     fn day() -> NaiveDate {
@@ -457,7 +729,7 @@ mod tests {
             assert_eq!(run.game, game);
             assert_eq!(run.day, day());
             assert!(run.result().is_none());
-            if game.guess_field().is_none() {
+            if game.guess_field().is_none() && game.uses_base_board() {
                 assert!(!run.grid().is_empty());
                 assert!(run.grid().iter().all(|row| row.len() == run.grid().len()));
             }

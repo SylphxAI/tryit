@@ -1,4 +1,8 @@
 //! Tryit's native offline practice experience. Ranked daily play remains owned by the API.
+mod api;
+mod boards;
+mod identity;
+mod native;
 mod practice;
 mod view;
 
@@ -18,5 +22,11 @@ pub fn config() -> keel::app::AppConfig {
 #[cfg(all(feature = "window", any(target_os = "ios", target_os = "android")))]
 #[allow(unsafe_code)]
 mod entry {
-    keel::mobile_entry!(super::app(), config = super::config());
+    keel::mobile_entry!(
+        {
+            super::native::install_host();
+            super::app()
+        },
+        config = super::config()
+    );
 }

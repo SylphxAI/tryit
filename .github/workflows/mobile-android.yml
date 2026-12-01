@@ -1,0 +1,81 @@
+name: Tryit Android signed bundle
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tryit-android-internal
+  cancel-in-progress: false
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    runs-on: sylphx-linux-standard
+    timeout-minutes: 60
+    env:
+      TRYIT_AUTH_PUBLISHABLE_KEY: ${{ vars.TRYIT_AUTH_PUBLISHABLE_KEY }}
+      TRYIT_GOOGLE_SERVER_CLIENT_ID: ${{ vars.TRYIT_GOOGLE_SERVER_CLIENT_ID }}
+      ANDROID_PLAY_APP_SIGNING_SHA256: ${{ vars.ANDROID_PLAY_APP_SIGNING_SHA256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          targets: aarch64-linux-android
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Bind release configuration
+        run: apps/mobile/release-config android
+      - name: Install Android SDK and NDK
+        env:
+          ANDROID_TOOLS_VERSION: '13114758'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/tryit-android-sdk-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$sdk/cmdline-tools"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_TOOLS_VERSION}_latest.zip" -o "$sdk/tools.zip"
+          unzip -q "$sdk/tools.zip" -d "$sdk/cmdline-tools"
+          rm -- "$sdk/tools.zip"
+          manager="$sdk/cmdline-tools/cmdline-tools/bin/sdkmanager"
+          # sdkmanager closes stdin once all licenses are accepted.
+          (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses >/dev/null)
+          "$manager" --sdk_root="$sdk" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.14206865'
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\nANDROID_NDK_HOME=%s\n' \
+            "$sdk" "$sdk" "$sdk/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - name: Install pinned Keel and check title sources
+        run: |
+          cargo install sylphx-keel-cli --version '=0.1.7208' --locked
+          apps/mobile/pack android --preflight
+      - name: Build and verify signed Play bundle
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEEL_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEEL_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          output=$(mktemp -d "$RUNNER_TEMP/tryit-android.XXXXXXXX")
+          trap 'rm -rf -- "$output"' EXIT
+          test "${ANDROID_KEY_ALIAS:?Missing Android upload key alias}" = tryit-upload
+          : "${KEEL_ANDROID_KEYSTORE_PASSWORD:?Missing Android keystore password}"
+          : "${KEEL_ANDROID_KEY_PASSWORD:?Missing Android key password}"
+          export KEEL_ANDROID_KEYSTORE="$output/upload.keystore"
+          printf '%s' "${ANDROID_KEYSTORE:?Missing Android upload keystore}" | base64 -d > "$KEEL_ANDROID_KEYSTORE"
+          unset ANDROID_KEYSTORE
+          apps/mobile/pack android --release --store-preflight --out "$output/dist"
+          aab="$output/dist/android/app/build/outputs/bundle/release/app-release.aab"
+          # Android upload certificates may be self-signed; require the packer's
+          # cryptographic signature check and report the resulting bundle digest.
+          sha256sum "$aab"
+      - name: Remove Android SDK output
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/tryit-android-sdk-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"

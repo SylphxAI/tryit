@@ -1,9 +1,13 @@
-# Tryit for Android
+# Android
 
-Keel generates the native host; do not check in its Gradle project or copy the bridges. From the repository root:
+Keel generates the native host and supplies Play Billing `9.1.0`. From the repository root:
 
-	apps/mobile/pack android --preflight
-	rustup target add aarch64-linux-android
-	keel run --target android --manifest-path crates/puzzled-mobile/Cargo.toml --features window
+```sh
+apps/mobile/pack android --preflight
+rustup target add aarch64-linux-android
+keel run --target android --manifest-path crates/puzzled-mobile/Cargo.toml --features window
+```
 
-Use the Android SDK, NDK, JDK and adb on the build host. Release application ID: `fun.tryit.app` (confirm the Play listing before first upload). Provision the upload key and alias in Play Console; use `KEEL_ANDROID_KEYSTORE`, `KEEL_ANDROID_KEYSTORE_PASSWORD` and `KEEL_ANDROID_KEY_PASSWORD` via Vault. Publish to the internal track with an app-scoped Play service account (`KEEL_PLAY_SERVICE_ACCOUNT_JSON`). Verified App Links need the **Play App Signing** certificate SHA-256, not just the upload certificate.
+Dispatch **Tryit Android signed bundle** from `main`. It uses the repository upload keystore (`tryit-upload`), builds and verifies the signed AAB and records its SHA-256. It deletes output on the runner; it neither uploads to Play nor retains Actions artifacts. To distribute the same signed file to testers, run the signed pack on an authorized release host and upload the verified AAB to Play Internal Testing from that host.
+
+Set `ANDROID_PLAY_APP_SIGNING_SHA256` to the **Play App Signing** fingerprint, not the upload certificate. `TRYIT_GOOGLE_SERVER_CLIENT_ID` is the public OAuth **web** client ID Google Credential Manager uses as the ID token audience. Configure Play subscriptions with `monthly`, `annual` and the non-renewing prepaid `pass-3d` base plans for the applicable SKUs.
