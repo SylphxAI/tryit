@@ -20,6 +20,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 100
     env:
+      # macos-15 defaults to Xcode 16; App Store signing requires the iOS 26 SDK.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       TRYIT_AUTH_PUBLISHABLE_KEY: ${{ vars.TRYIT_AUTH_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
