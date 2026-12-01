@@ -251,9 +251,9 @@ Star.
 ## 8. Channels
 
 - Web: Sylphx Money hosted checkout. Purchases open only when Money is configured.
-- App Store and Google Play in-app purchase: not built. When a store app
-  ships, Sylphx Money validates its receipts and serves the same
-  entitlement.
+- Native: Apple and Google handle store payments. Tryit verifies receipts
+  server-side and projects them into the same access check as Money.
+  See the [native API and store launch checks](reference/native-api.md).
 
 ## 9. Cost of catalog growth
 

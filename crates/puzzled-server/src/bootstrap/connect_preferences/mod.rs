@@ -17,7 +17,7 @@ use crate::proto::puzzled::v1::{
     UpdatePushPreferencesResponse,
 };
 
-mod account_deletion;
+pub(super) mod account_deletion;
 mod notifications;
 mod profile;
 mod signup_attribution;

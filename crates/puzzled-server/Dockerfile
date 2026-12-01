@@ -4,7 +4,7 @@ FROM rust:1-bookworm AS builder
 # Pinned protoc 36.1: the Edition 2024 contract needs protoc >= 30.
 # Debian protobuf-compiler is older and fails closed on edition 2024.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl unzip ca-certificates \
+  && apt-get install -y --no-install-recommends curl unzip ca-certificates libssl-dev pkg-config \
   && rm -rf /var/lib/apt/lists/* \
   && curl -fsSL -o /tmp/protoc-36.1-linux-x86_64.zip \
     https://github.com/protocolbuffers/protobuf/releases/download/v36.1/protoc-36.1-linux-x86_64.zip \

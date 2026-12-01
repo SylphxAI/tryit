@@ -106,6 +106,13 @@ port = 8080
 # Public API and signed Compute callbacks route to Rust.
 path_prefixes = [
   "/v1/guest/session",
+  "/v1/guest/native-session",
+  "/v1/guest/adopt",
+  "/v1/daily",
+  "/v1/account",
+  "/v1/iap/",
+  "/.well-known/apple-app-site-association",
+  "/.well-known/assetlinks.json",
   "/internal/compute",
   "/puzzled.v1.FunnelService",
   "/puzzled.v1.AdminService",

@@ -25,6 +25,14 @@ async fn each_inventory_column_independently_blocks_allocation() {
                     _ => (",day_key", ",CURRENT_DATE"),
                 }
             }
+            ("native_daily_starts", _) => (
+                ",day_key,game_slug,difficulty",
+                ",CURRENT_DATE,'word-guess',''",
+            ),
+            ("store_purchases", _) => (
+                ",provider,receipt_hash,sku,ownership,starts_at,expires_at,observed_at,revoked",
+                ",'apple','receipt','tryit_plus_monthly','PURCHASED',now(),now(),now(),false",
+            ),
             ("checkout_attempts", _) => (
                 ",request_id,money_session_id,request",
                 ",gen_random_uuid(),'fixture','{}'",

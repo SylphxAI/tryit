@@ -17,8 +17,16 @@ pub(super) async fn delete_account_data(
     request: ServiceRequest<'_, DeleteAccountDataRequest>,
 ) -> ServiceResult<DeleteAccountDataResponse> {
     let identity = require_identity(&ctx)?;
-    let req = request.to_owned_message();
-    if req.confirm != "DELETE" {
+    delete_confirmed(state, identity, &request.to_owned_message().confirm).await
+}
+
+pub(in crate::bootstrap) async fn delete_confirmed(
+    state: &AppState,
+    identity: crate::capabilities::identity_access::adapters::platform_jwt::VerifiedIdentity,
+    confirm: &str,
+) -> ServiceResult<DeleteAccountDataResponse> {
+    crate::bootstrap::identity::require_purchase_allowed(&identity)?;
+    if confirm != "DELETE" {
         return Err(ConnectError::new(
             ErrorCode::InvalidArgument,
             "confirmation_required",

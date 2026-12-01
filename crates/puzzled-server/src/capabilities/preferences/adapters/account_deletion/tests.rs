@@ -94,7 +94,14 @@ fn a_dropped_connection_is_transient_and_a_refusal_is_not() {
 fn each_statement_erases_its_own_column() {
     for (table, column, statement) in USER_KEYED_COLUMNS {
         let delete = format!(r#"DELETE FROM "{table}" WHERE "{column}" = $1"#);
-        assert_eq!(*statement, delete);
+        if *table == "store_purchases" {
+            assert_eq!(
+                *statement,
+                "UPDATE store_purchases SET user_id = NULL, detached = true WHERE user_id = $1"
+            );
+        } else {
+            assert_eq!(*statement, delete);
+        }
     }
 }
 

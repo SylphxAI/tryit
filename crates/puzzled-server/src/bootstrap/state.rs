@@ -21,6 +21,7 @@ pub struct AppState {
     pub unsubscribe: Option<UnsubscribeTokens>,
     /// Sylphx Money, when configured: entitlements, checkout and prices.
     pub money: Option<Money>,
+    pub(crate) native: super::native::NativeConfig,
     /// Sylphx Auth end-user session checks.
     pub auth: AuthSessions,
     /// Deleting a player's Sylphx Auth sign-in (privacy request). None until
@@ -46,6 +47,7 @@ impl AppState {
             erasure: AuthErasure::from_env(),
             pool,
             money: None,
+            native: super::native::NativeConfig::from_env(),
             tick_jwks_url: std::env::var("COMPUTE_TICK_RECEIPT_JWKS_URL")
                 .ok()
                 .filter(|url| !url.trim().is_empty())

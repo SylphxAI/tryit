@@ -14,7 +14,7 @@ use super::client::{session_user_agent, AuthSessions};
 pub const VERIFIED_IDENTITY_HEADER: &str = "x-puzzled-verified-identity";
 /// The web's session cookie (set by `apps/puzzled/src/lib/identity/session-cookie.ts`).
 pub const SESSION_COOKIE: &str = "puzzled_session";
-const SESSION_PREFIX: &str = "identity_org_session_";
+pub(crate) const SESSION_PREFIX: &str = "identity_org_session_";
 
 /// The principal a session read reports: the Auth subject as published and,
 /// during Auth's subject ID migration, the subject it

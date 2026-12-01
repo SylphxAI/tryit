@@ -174,6 +174,9 @@ pub(super) async fn family_view(
 
 /// Does `owner` hold a family plan now, in Money?
 async fn family_active(billing: &BillingConnectService, owner: &str) -> bool {
+    if store_family_active(billing, owner).await {
+        return true;
+    }
     let Some(money) = &billing.state.money else {
         return false;
     };
@@ -189,6 +192,9 @@ async fn family_active(billing: &BillingConnectService, owner: &str) -> bool {
 /// not answer (or the owner holds no `seats` limit), so nothing is decided
 /// from a guess.
 async fn max_members(billing: &BillingConnectService, owner: &str) -> Result<u32, ConnectError> {
+    if store_family_active(billing, owner).await {
+        return Ok(4);
+    }
     let unavailable = || ConnectError::new(ErrorCode::Unavailable, "seats_unavailable");
     let money = billing.state.money.as_ref().ok_or_else(unavailable)?;
     for subj in billing.player_subjects(owner).await {
@@ -197,6 +203,15 @@ async fn max_members(billing: &BillingConnectService, owner: &str) -> Result<u32
         }
     }
     Err(unavailable())
+}
+
+pub(super) async fn store_family_active(billing: &BillingConnectService, owner: &str) -> bool {
+    match &billing.state.pool {
+        Some(pool) => crate::capabilities::store_iap::active(pool, owner, true, chrono::Utc::now())
+            .await
+            .unwrap_or(false),
+        None => false,
+    }
 }
 
 // Family references are scoped to one owner and never contain an account id.

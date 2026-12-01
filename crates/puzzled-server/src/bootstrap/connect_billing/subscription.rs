@@ -3,7 +3,7 @@ use connectrpc::{
 };
 
 use super::super::identity::{require_identity, require_purchase_allowed};
-use super::family::family_view;
+use super::family::{family_view, store_family_active};
 use super::plan_change;
 use super::{account, internal, BillingConnectService, LOG_TARGET};
 use crate::capabilities::billing::service;
@@ -26,20 +26,20 @@ pub(super) async fn get_subscription(
         source: "none".to_string(),
         ..Default::default()
     };
-    let (Some(pool), Some(money)) = (billing.state.pool.as_ref(), billing.state.money.as_ref())
-    else {
+    let Some(pool) = billing.state.pool.as_ref() else {
         return Response::ok(response);
     };
     if !service::is_account_id(&identity.user_id) {
         return Response::ok(response);
     }
     let request = request.to_owned_message();
-    if request.refresh {
+    let money = billing.state.money.as_ref();
+    if let Some(money) = money.filter(|_| request.refresh) {
         for subj in billing.player_subjects(&identity.user_id).await {
             money.refresh_grants(&subj);
         }
     }
-    let entitlement = service::access(pool, Some(money), &identity.user_id)
+    let entitlement = service::access(pool, money, &identity.user_id)
         .await
         .map_err(internal("subscription_unavailable"))?;
     response.entitled = entitlement.entitled;
@@ -51,8 +51,16 @@ pub(super) async fn get_subscription(
         response.trial_ends_ms = Some(ends);
     } else if entitlement.entitled {
         response.source = "plus".to_string();
+        if store_family_active(billing, &identity.user_id).await {
+            response.family = family_view(billing, pool, &identity.user_id, true)
+                .await?
+                .into();
+        }
         // The subscription behind it, when there is one (a manual grant
         // has none). A read that fails leaves the access answer standing.
+        let Some(money) = money else {
+            return Ok(Response::new(response).with_header("cache-control", "private, no-store"));
+        };
         if let Ok(subs) = player_subscriptions(billing, money, &identity.user_id).await {
             if let Some((_, sub)) = subs.iter().find(|(_, s)| s.live()) {
                 // A Tryit-referred account's first paid subscription is
@@ -124,6 +132,9 @@ pub(super) async fn get_subscription(
     }
     // An observation is not admission. Never make the response wait on
     // metric storage or another Money answer; unknown answers are excluded.
+    let Some(money) = money else {
+        return Ok(Response::new(response).with_header("cache-control", "private, no-store"));
+    };
     let observed_pool = pool.clone();
     let observed_money = money.clone();
     let observed_user = identity.user_id.clone();

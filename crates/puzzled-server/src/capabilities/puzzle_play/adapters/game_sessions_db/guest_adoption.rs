@@ -98,6 +98,13 @@ pub async fn adopt_guest_sessions_on_connection(
         .execute(&mut *connection)
         .await
         .map_err(|e| e.to_string())?;
+    sqlx::query("INSERT INTO native_daily_starts (user_id, day_key, game_slug, difficulty, started_at)         SELECT $1, day_key, game_slug, difficulty, started_at FROM native_daily_starts WHERE user_id = $2         ON CONFLICT (user_id, day_key, game_slug, difficulty) DO NOTHING")
+        .bind(account).bind(guest).execute(&mut *connection).await.map_err(|e| e.to_string())?;
+    sqlx::query("DELETE FROM native_daily_starts WHERE user_id = $1")
+        .bind(guest)
+        .execute(&mut *connection)
+        .await
+        .map_err(|e| e.to_string())?;
     daily_free_picks::adopt(&mut *connection, account, guest)
         .await
         .map_err(|e| e.to_string())?;
