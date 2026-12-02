@@ -54,6 +54,7 @@ export function siteShellData(locale: Locale, path: string, t: Translate, now: D
 		languageShortName: localeShortNames[locale],
 		changeLanguage: t('common.changeLanguage'),
 		footer: {
+			moreBySylphx: t('footer.moreBySylphx'),
 			tagline: t('footer.tagline'),
 			resetNote: t('footer.resetNote'),
 			copyright: t('footer.copyright', { year: now.getUTCFullYear() }),

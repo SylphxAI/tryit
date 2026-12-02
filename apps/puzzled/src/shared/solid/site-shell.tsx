@@ -2,6 +2,7 @@
 import { CalendarDays, ChartNoAxesColumn, CircleUserRound, LayoutGrid, Sun } from 'lucide-solid'
 import { For, type ParentProps, Show } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
+import { CrossPromo } from '@/features/cross-promo/solid/cross-promo'
 import wordmark from '../../../../../brand/wordmark.json'
 import { ConsentBanner, CookieSettings } from './consent-banner'
 import { LanguageMenu } from './language-menu'
@@ -107,6 +108,7 @@ export function SiteShell(props: ParentProps<{ data: SiteShellData; signedIn?: b
 							<CookieSettings copy={props.data.consent} />
 						</li>
 					</ul>
+					<CrossPromo heading={props.data.footer.moreBySylphx} placement="footer" />
 					<p>{props.data.footer.resetNote}</p>
 					<small>{props.data.footer.copyright}</small>
 				</div>

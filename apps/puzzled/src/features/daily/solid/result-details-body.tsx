@@ -1,6 +1,7 @@
 /** @jsxImportSource solid-js */
 import { Check, Minus, X } from 'lucide-solid'
 import { For, type JSX, Show } from 'solid-js'
+import { CrossPromo } from '@/features/cross-promo/solid/cross-promo'
 import { DAILY_FREE_PICKS } from '@/features/daily/lib/daily-picks'
 import {
 	type ResultCardModel,
@@ -143,6 +144,9 @@ export function ResultDetailsBody(props: {
 				{(dayKey) => (
 					<PassOfferCard locale={props.locale} context="first_finish" dayKey={dayKey()} />
 				)}
+			</Show>
+			<Show when={props.opened && props.model.mode === 'daily'}>
+				<CrossPromo heading={t('footer.moreBySylphx')} placement="daily_result" />
 			</Show>
 		</>
 	)

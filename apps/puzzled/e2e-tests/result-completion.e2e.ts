@@ -17,6 +17,9 @@ const sudokuPuzzle = {
 	difficulty: 'easy',
 }
 
+const meshHref =
+	'https://luzzy.chat/?utm_source=tryit&utm_medium=cross_promo&utm_campaign=sylphx_mesh'
+
 const fiveGrid = '🟩🟨⬛⬛⬛\n🟩🟩🟩🟩🟩'
 
 async function playFixture(page: Page, slug: 'number-path' | 'sudoku' | 'word-guess') {
@@ -28,6 +31,9 @@ async function playFixture(page: Page, slug: 'number-path' | 'sudoku' | 'word-gu
 			? pathPuzzle.puzzleData
 			: sudokuPuzzle
 	await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE' })
+	await page.route('**/api/cross-promo', (route) =>
+		route.fulfill({ json: [{ slug: 'luzzy', name: 'Luzzy Live', href: meshHref }] }),
+	)
 	await page.route('**/v1/guest/session', (route) => route.fulfill({ json: { issued: true } }))
 	await page.route('**/puzzled.v1.BillingService/GetSubscription', (route) =>
 		route.fulfill({ json: { salesOpen: false } }),
@@ -180,13 +186,34 @@ async function canvasGeometry(page: Page) {
 }
 
 for (const viewport of [
-	{ width: 1280, height: 803 },
+	{ width: 1280, height: 800 },
 	{ width: 1440, height: 900 },
 	{ width: 390, height: 844 },
 ]) {
 	const mobile = viewport.width === 390
 	test.describe(viewport.width + '×' + viewport.height, () => {
 		test.use({ viewport, isMobile: mobile, hasTouch: mobile })
+		test('the storefront footer updates to the mesh and wraps clear of the mobile dock', async ({
+			page,
+		}) => {
+			await page.route('**/api/cross-promo', (route) =>
+				route.fulfill({ json: [{ slug: 'luzzy', name: 'Luzzy Live', href: meshHref }] }),
+			)
+			await page.goto('/')
+			const strip = page.locator('footer [data-cross-promo="footer"]')
+			await expect(strip.getByText('More by Sylphx')).toBeVisible()
+			const link = strip.getByRole('link', { name: 'Luzzy Live' })
+			await expect(link).toHaveAttribute('href', meshHref)
+			await expect(strip.getByRole('link')).toHaveCount(1)
+			await strip.scrollIntoViewIfNeeded()
+			expect(await strip.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+			expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+			if (mobile) {
+				const stripBox = (await strip.boundingBox())!
+				const dock = (await page.locator('.site-tab-bar').boundingBox())!
+				expect(stripBox.y + stripBox.height).toBeLessThanOrEqual(dock.y)
+			}
+		})
 		if (viewport.width !== 1280) {
 			test('Five shares a spoiler-free challenge and saves its PNG separately', async ({
 				page,
@@ -502,6 +529,16 @@ for (const viewport of [
 						'href',
 						'/games',
 					)
+					const promo = dialog.locator('[data-cross-promo="daily_result"]')
+					await expect(promo.getByRole('link', { name: 'Luzzy Live' })).toHaveAttribute(
+						'href',
+						meshHref,
+					)
+					await expect(promo.getByRole('link')).toHaveCount(1)
+					const promoRect = (await promo.boundingBox())!
+					const primaryRect = (await dialog.locator('.result-dialog-actions').boundingBox())!
+					expect(promoRect.y).toBeGreaterThanOrEqual(primaryRect.y + primaryRect.height)
+					expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
 					const dialogRect = (await dialog.boundingBox())!
 					expect(dialogRect.y + dialogRect.height).toBeLessThanOrEqual(after.dock.top)
 					expect(

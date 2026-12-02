@@ -24,7 +24,6 @@ import esCalendar from '@/messages/es/calendar.json'
 import esCatalog from '@/messages/es/catalog.json'
 import esCommon from '@/messages/es/common.json'
 import esConsent from '@/messages/es/consent.json'
-import esCrossPromo from '@/messages/es/cross-promo.json'
 import esDaily from '@/messages/es/daily.json'
 import esFooter from '@/messages/es/footer.json'
 import esGameResult from '@/messages/es/game-result.json'
@@ -47,7 +46,6 @@ export const messages = {
 	catalog: esCatalog,
 	common: esCommon,
 	consent: esConsent,
-	crossPromo: esCrossPromo,
 	daily: esDaily,
 	practice: esPractice,
 	footer: esFooter,

@@ -24,7 +24,6 @@ import ptBRCalendar from '@/messages/pt-BR/calendar.json'
 import ptBRCatalog from '@/messages/pt-BR/catalog.json'
 import ptBRCommon from '@/messages/pt-BR/common.json'
 import ptBRConsent from '@/messages/pt-BR/consent.json'
-import ptBRCrossPromo from '@/messages/pt-BR/cross-promo.json'
 import ptBRDaily from '@/messages/pt-BR/daily.json'
 import ptBRFooter from '@/messages/pt-BR/footer.json'
 import ptBRGameResult from '@/messages/pt-BR/game-result.json'
@@ -47,7 +46,6 @@ export const messages = {
 	catalog: ptBRCatalog,
 	common: ptBRCommon,
 	consent: ptBRConsent,
-	crossPromo: ptBRCrossPromo,
 	daily: ptBRDaily,
 	practice: ptBRPractice,
 	footer: ptBRFooter,
