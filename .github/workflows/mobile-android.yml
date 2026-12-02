@@ -51,7 +51,7 @@ jobs:
             "$sdk" "$sdk" "$sdk/ndk/29.0.14206865" >> "$GITHUB_ENV"
       - name: Install pinned Keel and check title sources
         run: |
-          cargo install sylphx-keel-cli --version '=0.1.7208' --locked
+          cargo install sylphx-keel-cli --version '=0.1.7322' --locked
           apps/mobile/pack android --preflight
       - name: Build and verify signed Play bundle
         env:
