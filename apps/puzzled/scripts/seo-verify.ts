@@ -630,6 +630,31 @@ async function main(): Promise<void> {
 		return `${structuredSample.length} pages, types: ${[...types].sort().join(', ')}`
 	})
 
+	await check('changelog publishes the current release date and notes URL', async () => {
+		const path = '/changelog'
+		const { status, html } = await fetchHtml(path)
+		assert(status === 200, `${path} answered ${status}`)
+		const app = jsonLdNodes(html).find((node) => node['@type'] === 'SoftwareApplication')
+		assert(app?.name === 'Tryit', 'changelog is missing the Tryit application schema')
+		assert(
+			app.releaseNotes === 'https://tryit.fun/changelog',
+			'releaseNotes must point at the public changelog',
+		)
+		const dates = Array.from(
+			html.matchAll(/<time[^>]*datetime="(\d{4}-\d{2}-\d{2})"/g),
+			(match) => match[1],
+		)
+		assert(
+			dates.length > 0 && dates[0] === app.dateModified,
+			'dateModified must match the newest visible release',
+		)
+		assert(
+			dates.every((date, index) => index === 0 || dates[index - 1] > date),
+			'releases must be in descending date order',
+		)
+		return String(app.dateModified)
+	})
+
 	await check(
 		'localized games publish complete VideoGame and matching visible FAQ schema',
 		async () => {

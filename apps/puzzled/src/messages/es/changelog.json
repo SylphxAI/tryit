@@ -1,0 +1,23 @@
+{
+	"title": "Novedades y cómo las hicimos",
+	"intro": "Los últimos cambios para empezar, resolver y compartir tus juegos diarios, y cómo funcionan.",
+	"gamesLink": "Explora los juegos de hoy",
+	"craftLabel": "Cómo funciona",
+	"releases": {
+		"daily-progress": {
+			"title": "Retoma la partida donde la dejaste",
+			"improvement": "Abre un enlace al juego de hoy para ir directamente al tablero. Si no se carga tu progreso guardado, puedes volver a intentarlo desde allí.",
+			"craft": "El enlace indica que quieres jugar. Antes de abrir el tablero, el juego comprueba qué has elegido hoy. Si no puede consultar tu progreso, te deja reintentar en vez de mostrar un tablero vacío."
+		},
+		"board-controls": {
+			"title": "Pistas más claras cuando algo no encaja",
+			"improvement": "Sudoku de Sumas ahora te explica por qué no encaja una jugada. En Sudoku, al mover el foco con el teclado se selecciona la casilla en la que escribirás.",
+			"craft": "Sudoku de Sumas comprueba tanto las reglas habituales del sudoku como la suma de cada grupo delimitado. Los avisos distinguen ambas comprobaciones para que sepas qué revisar."
+		},
+		"share-results": {
+			"title": "Comparte el resultado, no la solución",
+			"improvement": "Comparte desde la pantalla final. En Panal de Letras, el resultado muestra una ficha por cada palabra encontrada, sin desvelar las palabras.",
+			"craft": "El dibujo del Panal se crea con las palabras aceptadas al terminar la partida. Omite las letras y la longitud de las palabras para que tus amistades puedan resolverlo por su cuenta."
+		}
+	}
+}

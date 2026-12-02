@@ -1,0 +1,23 @@
+{
+	"title": "What's New & Craft Notes",
+	"intro": "Recent changes to how you start, solve, and share your daily puzzles, with a look at how they work.",
+	"gamesLink": "Explore today's puzzles",
+	"craftLabel": "Under the hood",
+	"releases": {
+		"daily-progress": {
+			"title": "Pick up where you left off",
+			"improvement": "Open a link to today’s puzzle and go straight to the board. If your saved progress doesn’t load, you can retry from the board.",
+			"craft": "The link carries your choice to play. The game checks what you’ve already picked for the day before opening the board, and a failed progress check gives you a retry rather than an empty board."
+		},
+		"board-controls": {
+			"title": "Clearer clues when a move conflicts",
+			"improvement": "Cage Sudoku now tells you why a move doesn’t fit. In Sudoku, moving keyboard focus to a square selects it for your next entry.",
+			"craft": "Cage Sudoku checks both the usual Sudoku rules and the sum for each outlined group. Feedback distinguishes those checks so you know what to look at next."
+		},
+		"share-results": {
+			"title": "Share the result, not the answer",
+			"improvement": "Share directly from the finish screen. In Hive, your result shows a tile for each word you found without giving away the words.",
+			"craft": "The Hive pattern is built from accepted words at the moment you finish. It leaves out both the letters and the word lengths so friends can still solve it themselves."
+		}
+	}
+}

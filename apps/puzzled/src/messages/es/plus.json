@@ -1,6 +1,13 @@
 {
 	"name": "Tryit Plus",
 	"pricing": {
+		"craft": {
+			"active": "En constante actualización",
+			"link": "Ver las novedades",
+			"free": "Juega gratis a tres juegos diarios a tu elección, sin cuenta.",
+			"verified": "Comprobamos los resultados antes de registrar las puntuaciones.",
+			"sharing": "Comparte tu resultado sin desvelar la solución."
+		},
 		"twoMonthsFree": "2 meses gratis",
 		"taxExclusive": "Más los impuestos aplicables.",
 		"taxInclusive": "Impuestos incluidos.",

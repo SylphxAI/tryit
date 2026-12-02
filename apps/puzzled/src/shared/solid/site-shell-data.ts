@@ -1,3 +1,4 @@
+import { CHANGELOG_PATH } from '@/features/marketing/changelog-path'
 import { type Locale, localeNames, localeShortNames, locales } from '@/lib/i18n/config'
 import type { Translate } from '@/lib/i18n/translate'
 import { localizedPath } from '@/lib/seo/urls'
@@ -61,6 +62,7 @@ export function siteShellData(locale: Locale, path: string, t: Translate, now: D
 			links: [
 				{ path: '/games', title: t('footer.allGames') },
 				{ path: '/pricing', title: t('nav.plus') },
+				{ path: CHANGELOG_PATH, title: t('footer.changelog') },
 				{ path: '/support', title: t('nav.support') },
 				{ path: '/vs', title: t('footer.allComparisons') },
 				{ path: '/privacy', title: t('footer.privacy') },

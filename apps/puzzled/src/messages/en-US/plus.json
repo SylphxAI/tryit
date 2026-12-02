@@ -1,6 +1,13 @@
 {
 	"name": "Tryit Plus",
 	"pricing": {
+		"craft": {
+			"active": "Actively updated",
+			"link": "See what's new",
+			"free": "Pick any three daily puzzles free, no account needed.",
+			"verified": "We check puzzle results before recording scores.",
+			"sharing": "Share your result without giving away the answer."
+		},
 		"twoMonthsFree": "2 months free",
 		"taxExclusive": "Plus applicable tax.",
 		"taxInclusive": "Prices include tax.",

@@ -1,0 +1,23 @@
+{
+	"title": "Novidades e bastidores",
+	"intro": "Veja o que mudou na hora de começar, resolver e compartilhar seus desafios diários e como essas mudanças funcionam.",
+	"gamesLink": "Explore os desafios de hoje",
+	"craftLabel": "Nos bastidores",
+	"releases": {
+		"daily-progress": {
+			"title": "Continue de onde parou",
+			"improvement": "Abra um link para o desafio de hoje e vá direto ao tabuleiro. Se o progresso salvo não carregar, você pode tentar de novo ali mesmo.",
+			"craft": "O link indica que você quer jogar. Antes de abrir o tabuleiro, o jogo confere o que você já escolheu para o dia. Se não conseguir ler seu progresso, oferece uma nova tentativa em vez de mostrar um tabuleiro vazio."
+		},
+		"board-controls": {
+			"title": "Dicas mais claras quando uma jogada não encaixa",
+			"improvement": "O Sudoku de Somas agora explica por que uma jogada não encaixa. No Sudoku, mover o foco com o teclado seleciona a casa para o próximo número.",
+			"craft": "O Sudoku de Somas confere as regras normais do Sudoku e a soma de cada grupo demarcado. O aviso diferencia essas verificações para ajudar você a saber o que revisar."
+		},
+		"share-results": {
+			"title": "Compartilhe o resultado, não a resposta",
+			"improvement": "Compartilhe direto da tela final. Na Colmeia de Letras, o resultado mostra um quadrado por palavra encontrada sem revelar quais são.",
+			"craft": "O desenho é montado com as palavras aceitas até o fim da partida. Ele não mostra as letras nem o tamanho das palavras, então seus amigos ainda podem resolver o desafio por conta própria."
+		}
+	}
+}

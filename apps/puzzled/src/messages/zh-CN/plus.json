@@ -1,6 +1,13 @@
 {
 	"name": "Tryit Plus",
 	"pricing": {
+		"craft": {
+			"active": "持续更新",
+			"link": "查看最新动态",
+			"free": "每天任选三款游戏免费玩，无需注册。",
+			"verified": "我们会先验证游戏结果，再记录分数。",
+			"sharing": "分享成绩，不会透露答案。"
+		},
 		"twoMonthsFree": "免费 2 个月",
 		"taxExclusive": "另加适用税费。",
 		"taxNone": "不收增值税或商品及服务税。",
