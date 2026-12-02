@@ -7,7 +7,7 @@ import { destIdentityCredential } from './credentials'
 import { readSessionToken, sessionCookieOptions } from './session-cookie'
 import { expiredSessionCookie } from './session-response'
 
-const COOKIE = '__Host-puzzled_signal_signup'
+const COOKIE = '__Host-tryit_analytics_signup'
 const TTL = 600
 
 function mac(key: string, ...fields: string[]): string {

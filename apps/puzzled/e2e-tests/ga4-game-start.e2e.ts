@@ -16,7 +16,7 @@ const starts = async (page: Page) =>
 // Wait for the mounted lifecycle effect, not just server-rendered HTML.
 const expectBoardObserved = (page: Page) =>
 	expect
-		.poll(() => page.evaluate(() => Boolean(sessionStorage.getItem('puzzled:daily-level:sudoku'))))
+		.poll(() => page.evaluate(() => Boolean(sessionStorage.getItem('tryit:daily-level:sudoku'))))
 		.toBe(true)
 const expectCommand = (page: Page, command: string, name: string) =>
 	expect.poll(() => commands(page)).toContainEqual([command, name, expect.anything()])

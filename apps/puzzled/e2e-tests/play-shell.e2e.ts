@@ -1155,7 +1155,7 @@ for (const [width, height] of [
 		await expect
 			.poll(() =>
 				page.evaluate(() =>
-					Object.keys(sessionStorage).some((key) => key.startsWith('puzzled:play-draft:v2:')),
+					Object.keys(sessionStorage).some((key) => key.startsWith('tryit:play-draft:v2:')),
 				),
 			)
 			.toBe(true)
@@ -1209,8 +1209,8 @@ for (const [width, height] of [
 			idb: (await indexedDB.databases()).map(({ name }) => name),
 		}))
 		expect(storage).toEqual({
-			local: ['puzzled:pwa:first-finish-day'],
-			session: ['puzzled:daily-level:sudoku', 'puzzled:play-draft-tab'],
+			local: ['tryit:pwa:first-finish-day'],
+			session: ['tryit:daily-level:sudoku', 'tryit:play-draft-tab'],
 			idb: [],
 		})
 	})
@@ -1443,7 +1443,7 @@ for (const width of [1440, 390]) {
 					await expect
 						.poll(() =>
 							page.evaluate(() =>
-								Object.keys(sessionStorage).some((key) => key.startsWith('puzzled:play-draft:v2:')),
+								Object.keys(sessionStorage).some((key) => key.startsWith('tryit:play-draft:v2:')),
 							),
 						)
 						.toBe(true)

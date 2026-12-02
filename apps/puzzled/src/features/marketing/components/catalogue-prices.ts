@@ -7,19 +7,18 @@ import catalogue from '../../../../../../config/commercial/catalogue.json'
  * carries a second price list, so a price change reaches every page at once.
  */
 export type ListedPriceKey =
-	| 'puzzled_starter_unlock'
-	| 'plus_individual_monthly'
-	| 'plus_individual_yearly'
-	| 'plus_family_monthly'
-	| 'plus_family_yearly'
+	| 'individual_once'
+	| 'individual_monthly'
+	| 'individual_yearly'
+	| 'family_monthly'
+	| 'family_yearly'
 
 export type ListedCurrency = 'usd' | 'gbp'
 
 /** Catalogue amount in minor units (cents, pence). */
 export function listPriceMinor(key: ListedPriceKey, currency: ListedCurrency = 'usd'): number {
-	const productPlan = catalogue.plans.find((entry) => entry.price_key === key)?.plan_id
 	const plan = catalogue.plans.find(
-		(entry) => entry.plan_id === productPlan && Object.hasOwn(entry.unit_amounts, currency),
+		(entry) => entry.plan_id === key && Object.hasOwn(entry.unit_amounts, currency),
 	)
 	const amount = plan?.unit_amounts[currency]
 	if (amount === undefined) throw new Error(`catalogue has no ${currency} price for ${key}`)
@@ -43,5 +42,5 @@ export function offerPrice(key: ListedPriceKey, currency: ListedCurrency = 'usd'
 
 /** People one family plan covers, the plan owner included. */
 export const FAMILY_SEATS = Number(
-	catalogue.plans.find((entry) => entry.price_key === 'plus_family_monthly')?.grants.seats,
+	catalogue.plans.find((entry) => entry.plan_id === 'family_monthly')?.grants.seats,
 )

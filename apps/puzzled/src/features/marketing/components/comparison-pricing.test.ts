@@ -5,7 +5,7 @@ import { ListPlansResponseSchema } from '@/gen/connect/puzzled/v1/billing_pb'
 import { comparisonPricing } from './comparison-pricing'
 
 test('closed and unavailable catalogues never advertise prices or a selector', () => {
-	const headers = new Headers({ cookie: 'puzzled_currency=jpy', 'cf-ipcountry': 'HK' })
+	const headers = new Headers({ cookie: 'tryit_currency=jpy', 'cf-ipcountry': 'HK' })
 	const closed = create(ListPlansResponseSchema, {
 		salesOpen: false,
 		plans: [{ id: 'individual_once', prices: [{ currency: 'jpy', unitAmountMinor: 479n }] }],

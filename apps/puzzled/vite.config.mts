@@ -1,15 +1,19 @@
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import type catalogue from '../../config/commercial/catalogue.json'
 import { solidStart } from '@solidjs/start/config'
 import tailwindcss from '@tailwindcss/vite'
 import { nitro } from 'nitro/vite'
 import { defineConfig } from 'vite'
+
+const commercialCatalogue = fileURLToPath(new URL('../../config/commercial/catalogue.json', import.meta.url))
 
 export default defineConfig({
 	resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
 	build: { target: 'es2022' },
 	plugins: [
 		{
-			name: 'puzzled:browser-message-catalogue',
+			name: 'tryit:browser-message-catalogue',
 			enforce: 'pre',
 			resolveId(source, importer) {
 				// Keep the complete server registry out of the browser graph even
@@ -17,6 +21,22 @@ export default defineConfig({
 				if (this.environment.config.consumer !== 'client' || source !== './messages') return
 				if (!importer?.endsWith('/src/lib/i18n/translate.ts')) return
 				return fileURLToPath(new URL('./src/lib/i18n/browser-catalogue.ts', import.meta.url))
+			},
+		},
+		{
+			name: 'tryit:public-price-catalogue',
+			enforce: 'pre',
+			async load(id) {
+				if (this.environment.config.consumer !== 'client' || id !== commercialCatalogue) return
+				// Marketing needs list prices and family size, not the underlying Money catalogue.
+				const { plans } = JSON.parse(await readFile(id, 'utf8')) as typeof catalogue
+				return JSON.stringify({
+					plans: plans.map(({ plan_id, unit_amounts, grants }) => ({
+						plan_id,
+						unit_amounts,
+						grants: { seats: grants.seats },
+					})),
+				})
 			},
 		},
 		tailwindcss(),

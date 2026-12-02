@@ -39,18 +39,18 @@ const useCases = Object.values(USE_CASE_SPECS)
 	.map((spec) => `- [${spec.metaTitle}](${SITE}${spec.path}): ${spec.llmsSummary}`)
 	.join('\n')
 const usd = {
-	pass: listPrice('puzzled_starter_unlock'),
-	month: listPrice('plus_individual_monthly'),
-	year: listPrice('plus_individual_yearly'),
-	familyMonth: listPrice('plus_family_monthly'),
-	familyYear: listPrice('plus_family_yearly'),
+	pass: listPrice('individual_once'),
+	month: listPrice('individual_monthly'),
+	year: listPrice('individual_yearly'),
+	familyMonth: listPrice('family_monthly'),
+	familyYear: listPrice('family_yearly'),
 }
 const gbp = {
-	pass: listPrice('puzzled_starter_unlock', 'gbp'),
-	month: listPrice('plus_individual_monthly', 'gbp'),
-	year: listPrice('plus_individual_yearly', 'gbp'),
-	familyMonth: listPrice('plus_family_monthly', 'gbp'),
-	familyYear: listPrice('plus_family_yearly', 'gbp'),
+	pass: listPrice('individual_once', 'gbp'),
+	month: listPrice('individual_monthly', 'gbp'),
+	year: listPrice('individual_yearly', 'gbp'),
+	familyMonth: listPrice('family_monthly', 'gbp'),
+	familyYear: listPrice('family_yearly', 'gbp'),
 }
 
 const document = `# Tryit

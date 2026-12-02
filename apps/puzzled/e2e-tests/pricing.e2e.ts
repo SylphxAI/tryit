@@ -953,9 +953,9 @@ test('zh-TW pricing starts in TWD despite geo and preserves the currency switche
 	await reloaded
 	await expect(select).toHaveValue('jpy')
 	await expect(pass).toContainText('¥480')
-	expect(
-		(await context.cookies()).find((cookie) => cookie.name === 'puzzled_currency')?.value,
-	).toBe('jpy')
+	expect((await context.cookies()).find((cookie) => cookie.name === 'tryit_currency')?.value).toBe(
+		'jpy',
+	)
 })
 
 for (const [locale, path, label] of [

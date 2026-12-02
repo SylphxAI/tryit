@@ -9,7 +9,7 @@
  * theme and language choices.
  */
 
-export const DISMISSED_COOKIE = 'puzzled_dismissed_notices'
+export const DISMISSED_COOKIE = 'tryit_dismissed_notices'
 
 /** A year: long enough that a dismissed notice stays away, short enough to expire with it. */
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 365

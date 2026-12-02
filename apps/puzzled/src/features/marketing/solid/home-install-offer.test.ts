@@ -34,8 +34,8 @@ async function loadFixture(): Promise<Fixture> {
 	return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 }
 
-const FIRST_FINISH = 'puzzled:pwa:first-finish-day'
-const DISMISSED = 'puzzled:pwa:prompt-dismissed'
+const FIRST_FINISH = 'tryit:pwa:first-finish-day'
+const DISMISSED = 'tryit:pwa:prompt-dismissed'
 // Served on 2026-10-03 in Hong Kong, an hour before its reset (device clock agrees).
 const resetAt = Date.now() + 3_600_000
 const today = { dayKey: '2026-10-03', servedAt: resetAt - 3_600_000, resetAt }

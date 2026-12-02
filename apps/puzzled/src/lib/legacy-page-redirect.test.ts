@@ -26,6 +26,7 @@ describe('legacy public page redirects', () => {
 		['/games/spellbee', '/games/word-hive'],
 		['/games/mini', '/games/crossword'],
 		['/compare', '/vs'],
+		['/cookies', '/privacy#cookies'],
 		['/leaderboard', '/stats'],
 	])('permanently redirects %s to %s', (path, target) => {
 		const response = legacyPageRedirect(new Request(origin + path))
@@ -86,6 +87,11 @@ describe('legacy public page redirects', () => {
 		'/en-US//compare',
 	])('leaves %s unchanged', (path) => {
 		expect(legacyPageRedirect(new Request(origin + path))).toBeUndefined()
+	})
+
+	test('links to the localized cookie disclosure without dropping the query', () => {
+		const response = legacyPageRedirect(new Request(`${origin}/ja/cookies?embed=app`))
+		expect(response?.headers.get('location')).toBe('/ja/privacy?embed=app#cookies')
 	})
 
 	test('leaves writes to their owning endpoints', () => {

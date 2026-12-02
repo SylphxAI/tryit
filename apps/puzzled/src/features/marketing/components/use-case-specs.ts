@@ -110,22 +110,20 @@ const nameList = (games: readonly GameMetadata[]) =>
 
 const QUICKEST = ALL_GAMES.filter((game) => minutes(game) <= 3)
 
-const PASS = listPrice('puzzled_starter_unlock')
-const PASS_GBP = listPrice('puzzled_starter_unlock', 'gbp')
-const PLUS_MONTH = listPrice('plus_individual_monthly')
-const PLUS_YEAR = listPrice('plus_individual_yearly')
-const PLUS_MONTH_GBP = listPrice('plus_individual_monthly', 'gbp')
-const PLUS_YEAR_GBP = listPrice('plus_individual_yearly', 'gbp')
-const FAMILY_MONTH = listPrice('plus_family_monthly')
-const FAMILY_YEAR = listPrice('plus_family_yearly')
-const FAMILY_MONTH_GBP = listPrice('plus_family_monthly', 'gbp')
-const FAMILY_YEAR_GBP = listPrice('plus_family_yearly', 'gbp')
+const PASS = listPrice('individual_once')
+const PASS_GBP = listPrice('individual_once', 'gbp')
+const PLUS_MONTH = listPrice('individual_monthly')
+const PLUS_YEAR = listPrice('individual_yearly')
+const PLUS_MONTH_GBP = listPrice('individual_monthly', 'gbp')
+const PLUS_YEAR_GBP = listPrice('individual_yearly', 'gbp')
+const FAMILY_MONTH = listPrice('family_monthly')
+const FAMILY_YEAR = listPrice('family_yearly')
+const FAMILY_MONTH_GBP = listPrice('family_monthly', 'gbp')
+const FAMILY_YEAR_GBP = listPrice('family_yearly', 'gbp')
 const FAMILY_YEAR_PER_PERSON_MONTH = formatListPrice(
-	Math.round(listPriceMinor('plus_family_yearly') / 12 / FAMILY_SEATS),
+	Math.round(listPriceMinor('family_yearly') / 12 / FAMILY_SEATS),
 )
-const PLUS_MONTH_TIMES_SEATS = formatListPrice(
-	listPriceMinor('plus_individual_monthly') * FAMILY_SEATS,
-)
+const PLUS_MONTH_TIMES_SEATS = formatListPrice(listPriceMinor('individual_monthly') * FAMILY_SEATS)
 
 export const USE_CASE_SPECS = {
 	'daily-word-and-logic-puzzles-online': {
@@ -256,15 +254,15 @@ export const USE_CASE_SPECS = {
 		softwareDescription: `${TOTAL_GAMES} daily word, logic, number, and spatial puzzles in one web suite with a shared daily reset at 16:00 UTC, server-verified streaks, and full past-day archive access.`,
 		offers: [
 			{ name: 'Free (any 3 games a day)', price: '0', priceCurrency: 'USD' },
-			{ name: '3-Day Pass', price: offerPrice('puzzled_starter_unlock'), priceCurrency: 'USD' },
+			{ name: '3-Day Pass', price: offerPrice('individual_once'), priceCurrency: 'USD' },
 			{
 				name: 'Tryit Plus (Monthly)',
-				price: offerPrice('plus_individual_monthly'),
+				price: offerPrice('individual_monthly'),
 				priceCurrency: 'USD',
 			},
 			{
 				name: 'Tryit Plus (Yearly)',
-				price: offerPrice('plus_individual_yearly'),
+				price: offerPrice('individual_yearly'),
 				priceCurrency: 'USD',
 			},
 		],
@@ -384,17 +382,17 @@ export const USE_CASE_SPECS = {
 		offers: [
 			{
 				name: 'Tryit Family (Monthly, 4 seats)',
-				price: offerPrice('plus_family_monthly'),
+				price: offerPrice('family_monthly'),
 				priceCurrency: 'USD',
 			},
 			{
 				name: 'Tryit Family (Yearly, 4 seats)',
-				price: offerPrice('plus_family_yearly'),
+				price: offerPrice('family_yearly'),
 				priceCurrency: 'USD',
 			},
 			{
 				name: 'Tryit Family (Yearly GBP, 4 seats)',
-				price: offerPrice('plus_family_yearly', 'gbp'),
+				price: offerPrice('family_yearly', 'gbp'),
 				priceCurrency: 'GBP',
 			},
 		],
