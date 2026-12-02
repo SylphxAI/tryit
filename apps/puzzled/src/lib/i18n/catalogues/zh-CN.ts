@@ -24,7 +24,6 @@ import zhCNCalendar from '@/messages/zh-CN/calendar.json'
 import zhCNCatalog from '@/messages/zh-CN/catalog.json'
 import zhCNCommon from '@/messages/zh-CN/common.json'
 import zhCNConsent from '@/messages/zh-CN/consent.json'
-import zhCNCrossPromo from '@/messages/zh-CN/cross-promo.json'
 import zhCNDaily from '@/messages/zh-CN/daily.json'
 import zhCNFooter from '@/messages/zh-CN/footer.json'
 import zhCNGameResult from '@/messages/zh-CN/game-result.json'
@@ -51,7 +50,6 @@ export const messages = {
 	calendar: zhCNCalendar,
 	catalog: zhCNCatalog,
 	consent: zhCNConsent,
-	crossPromo: zhCNCrossPromo,
 	daily: zhCNDaily,
 	practice: zhCNPractice,
 	footer: zhCNFooter,

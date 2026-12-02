@@ -24,7 +24,6 @@ import jaCalendar from '@/messages/ja/calendar.json'
 import jaCatalog from '@/messages/ja/catalog.json'
 import jaCommon from '@/messages/ja/common.json'
 import jaConsent from '@/messages/ja/consent.json'
-import jaCrossPromo from '@/messages/ja/cross-promo.json'
 import jaDaily from '@/messages/ja/daily.json'
 import jaFooter from '@/messages/ja/footer.json'
 import jaGameResult from '@/messages/ja/game-result.json'
@@ -47,7 +46,6 @@ export const messages = {
 	catalog: jaCatalog,
 	common: jaCommon,
 	consent: jaConsent,
-	crossPromo: jaCrossPromo,
 	daily: jaDaily,
 	practice: jaPractice,
 	footer: jaFooter,

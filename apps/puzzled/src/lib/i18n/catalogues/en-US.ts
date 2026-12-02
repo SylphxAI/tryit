@@ -22,7 +22,6 @@ import enUSAnnouncements from '@/messages/en-US/announcements.json'
 import enUSArchive from '@/messages/en-US/archive.json'
 import enUSCalendar from '@/messages/en-US/calendar.json'
 import enUSConsent from '@/messages/en-US/consent.json'
-import enUSCrossPromo from '@/messages/en-US/cross-promo.json'
 import enUSFooter from '@/messages/en-US/footer.json'
 import enUSModes from '@/messages/en-US/modes.json'
 import enUSNav from '@/messages/en-US/nav.json'
@@ -43,7 +42,6 @@ export const messages = {
 	announcements: enUSAnnouncements,
 	calendar: enUSCalendar,
 	consent: enUSConsent,
-	crossPromo: enUSCrossPromo,
 	practice: enUSPractice,
 	footer: enUSFooter,
 	modes: enUSModes,
