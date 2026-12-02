@@ -644,9 +644,14 @@ async function main(): Promise<void> {
 			app.releaseNotes === 'https://tryit.fun/changelog',
 			'releaseNotes must point at the public changelog',
 		)
+		// The navigation repeats the dates; the release stories define the archive order.
 		const dates = Array.from(
-			html.matchAll(/<time[^>]*datetime="(\d{4}-\d{2}-\d{2})"/g),
-			(match) => match[1],
+			html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/gi),
+			([, story]) => {
+				const times = [...story.matchAll(/<time\b[^>]*\bdatetime="(\d{4}-\d{2}-\d{2})"/gi)]
+				assert(times.length === 1, 'each release story must publish exactly one date')
+				return times[0][1]
+			},
 		)
 		assert(
 			dates.length > 0 && dates[0] === app.dateModified,
