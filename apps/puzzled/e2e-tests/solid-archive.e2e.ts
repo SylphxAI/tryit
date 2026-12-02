@@ -2,7 +2,10 @@ import { readdir, readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { archiveDayKeys } from '../src/features/daily/lib/archive-days'
+import { locales } from '../src/lib/i18n/config'
+import { createTranslator } from '../src/lib/i18n/translate'
 import { productDayKey } from '../src/lib/product-day'
+import { localizedPath } from '../src/lib/seo/urls'
 import { CONSENT_KEY } from '../src/lib/storage-keys'
 import { settle, WCAG_TAGS } from './a11y-support'
 
@@ -54,7 +57,7 @@ test('archive calendar and category link to the chosen past day without starting
 	await expect(games).toHaveCount(19)
 	await expect(games.locator('svg.lucide-lock-keyhole[aria-hidden="true"]')).toHaveCount(19)
 	await expect(page.getByText('Plus to play', { exact: true })).toHaveCount(0)
-	await expect(games.first()).toHaveAccessibleDescription('Requires Tryit Plus')
+	await expect(games.first()).toHaveAccessibleDescription('Requires archive access')
 	const original = await page.locator('#archive-day-title time').getAttribute('datetime')
 	await dates.nth(1).click()
 	await expect(dates.nth(1)).toHaveAttribute('aria-pressed', 'true')
@@ -95,43 +98,155 @@ test('archive calendar and category link to the chosen past day without starting
 	expect(progressRequests).toEqual([{}])
 })
 
-for (const viewport of [
-	{ width: 1440, height: 900 },
-	{ width: 390, height: 844 },
-]) {
-	test(`archive unlock is visible above the calendar at ${viewport.width}px and preserves attribution`, async ({
+for (const [width, height, country, currency, price, locale] of [
+	[1440, 900, 'FR', 'usd', '$3', 'en-US'],
+	[390, 844, 'DE', 'eur', '€3', 'en-GB'],
+] as const) {
+	test(`Unlock opens direct ${currency.toUpperCase()} archive checkout at ${width}×${height}`, async ({
 		page,
+		baseURL,
 	}) => {
-		await page.setViewportSize(viewport)
-		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE' })
-		await page.goto('/archive')
+		const archive = localizedPath(locale, '/archive')
+		const writes: { body: unknown; returnTo: string | null }[] = []
+		const errors: string[] = []
+		page.on('pageerror', (error) => errors.push(error.message))
+		page.on('console', (message) => {
+			if (message.type() === 'error') errors.push(`${message.location().url}: ${message.text()}`)
+		})
+		await page.setViewportSize({ width, height })
+		await page.setExtraHTTPHeaders({ 'CF-IPCountry': country })
+		await page.context().addCookies([{ name: 'puzzled_currency', value: currency, url: baseURL! }])
+		await page.route('**/v1/guest/session', (route) => route.fulfill({ json: { issued: true } }))
+		await page.route('https://checkout.stripe.com/**', (route) =>
+			route.fulfill({ body: 'Hosted payment fixture' }),
+		)
+		await page.route('**/puzzled.v1.BillingService/CreateCheckout', async (route) => {
+			writes.push({
+				body: route.request().postDataJSON(),
+				returnTo: await route.request().headerValue('x-puzzled-return-to'),
+			})
+			await route.fulfill({ json: { url: 'https://checkout.stripe.com/c/pay/fixture' } })
+		})
+		await page.goto(archive)
 		await expect(page.locator('[data-consent-banner]')).toBeVisible()
 		await page.evaluate(() => document.fonts.ready)
-		const offer = page.getByRole('complementary', { name: 'Unlock all 30 past days' })
-		const cta = offer.getByRole('link', { name: 'Unlock archive' })
-		await expect(offer).toHaveCount(1)
-		await expect(page.locator('[data-archive-unlock]')).toHaveCount(1)
-		await expect(offer).toBeInViewport({ ratio: 1 })
-		await expect(cta).toHaveAttribute(
-			'href',
-			'/pricing?callbackUrl=%2Farchive&trigger=archive_banner',
-		)
-		await expect(offer.getByRole('checkbox')).toHaveCount(0)
-		const box = await offer.boundingBox()
-		const calendar = await page.locator('[data-archive-almanac]').boundingBox()
-		const dock = await page.locator('[data-consent-banner]').boundingBox()
-		expect(box!.y + box!.height).toBeLessThanOrEqual(Math.min(calendar!.y, dock!.y))
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
+		const banner = page.getByRole('complementary', { name: 'Unlock all 30 past days' })
+		const unlock = banner.getByRole('button', { name: 'Unlock archive' })
+		await expect(banner).toBeInViewport({ ratio: 1 })
+		const box = (await banner.boundingBox())!
+		const calendar = (await page.locator('[data-archive-almanac]').boundingBox())!
+		const dock = (await page.locator('[data-consent-banner]').boundingBox())!
+		expect(box.y + box.height).toBeLessThanOrEqual(Math.min(calendar.y, dock.y))
+		await expect(banner.getByRole('checkbox')).toHaveCount(0)
 		await settle(page)
 		expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([])
-		await cta.click()
-		await expect(page).toHaveURL(
-			(url) =>
-				url.pathname === '/pricing' &&
-				url.search === '?callbackUrl=%2Farchive&trigger=archive_banner',
+
+		await page.getByRole('group', { name: 'Pick a day' }).getByRole('button').nth(1).click()
+		const day = await page.locator('#archive-day-title time').getAttribute('datetime')
+		const callback = `${archive}?date=${day}`
+		await unlock.click()
+		await expect(page).toHaveURL((url) => url.pathname === archive)
+		const sheet = page.getByRole('dialog', { name: '3-Day Archive Pass' })
+		await expect(sheet.locator('[data-archive-pass-quote]')).toHaveText(
+			`${price} once · no renewal`,
 		)
+		await expect(sheet).toContainText('Get instant access to all 19 games from the past 30 days.')
+		const compare = sheet.getByRole('link', {
+			name: 'Compare Tryit Plus and Family for year-round play',
+		})
+		await expect(compare).toHaveAttribute(
+			'href',
+			`${localizedPath(locale, '/pricing')}?callbackUrl=${encodeURIComponent(callback)}&trigger=archive_banner`,
+		)
+		const pay = sheet.getByRole('button', { name: 'Continue to payment' })
+		await expect(pay).toBeDisabled()
+		await expect(pay).toBeInViewport({ ratio: 1 })
+		await expect(sheet).toBeInViewport({ ratio: 1 })
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+		expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+		expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([])
+		expect(writes).toEqual([])
+		await page.keyboard.press('Escape')
+		await expect(sheet).toBeHidden()
+		await expect(unlock).toBeFocused()
+		await unlock.click()
+		await sheet.getByRole('checkbox').check()
+		await pay.click()
+		await expect(page).toHaveURL('https://checkout.stripe.com/c/pay/fixture')
+		expect(writes).toEqual([
+			{
+				body: { planId: 'individual_once', locale, currency, immediateSupplyConsent: true },
+				returnTo: callback,
+			},
+		])
+
+		await page.goto(`${callback}&checkout=cancelled`)
+		await expect(page.getByText('Checkout was cancelled. You have not been charged.')).toBeVisible()
+		await expect(page.locator('#archive-day-title time')).toHaveAttribute('datetime', day!)
+		await expect(sheet).toBeHidden()
+		expect(errors).toEqual([])
 	})
 }
+
+for (const locale of locales.filter((locale) => locale !== 'en-US' && locale !== 'en-GB')) {
+	test(`${locale} archive uses localized Pass copy and the EUR quote without overflow`, async ({
+		page,
+		baseURL,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE' })
+		await page.context().addCookies([{ name: 'puzzled_currency', value: 'eur', url: baseURL! }])
+		const t = createTranslator(locale)
+		await page.goto(localizedPath(locale, '/archive'))
+		await page
+			.locator('[data-archive-unlock]')
+			.getByRole('button', { name: t('archive.mobileUnlockCta') })
+			.click()
+		const sheet = page.getByRole('dialog', { name: t('archive.passTitle', { days: 3 }) })
+		await expect(sheet).toBeVisible()
+		await expect(sheet.locator('[data-archive-pass-quote]')).toHaveText(
+			t('plus.passOffer.price', {
+				price: new Intl.NumberFormat(locale, {
+					style: 'currency',
+					currency: 'EUR',
+					maximumFractionDigits: 0,
+				}).format(3),
+			}),
+		)
+		await expect(
+			sheet.getByRole('button', { name: t('plus.pricing.continueToPayment') }),
+		).toBeInViewport({ ratio: 1 })
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+		expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+	})
+}
+
+test('no advertised pass price or payment action when the catalogue has no Pass', async ({
+	context,
+	page,
+	baseURL,
+}) => {
+	await context.addCookies([
+		{
+			name: '__Host-puzzled_guest',
+			value: 'archive-no-pass',
+			domain: new URL(baseURL!).hostname,
+			path: '/',
+			secure: true,
+			httpOnly: true,
+		},
+	])
+	await page.goto('/archive')
+	await page
+		.locator('[data-archive-unlock]')
+		.getByRole('button', { name: 'Unlock archive' })
+		.click()
+	const sheet = page.getByRole('dialog', { name: 'Archive Pass unavailable' })
+	await expect(sheet).toBeVisible()
+	await expect(sheet.locator('[data-archive-pass-quote]')).toHaveCount(0)
+	await expect(sheet.getByRole('button', { name: 'Continue to payment' })).toHaveCount(0)
+	await expect(sheet.getByRole('link', { name: /Compare Tryit Plus and Family/ })).toBeVisible()
+})
 
 // Use the actual SolidStart serialization and Connect catalogue projection on the happy path.
 async function unlockPriceReference() {

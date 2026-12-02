@@ -1,6 +1,8 @@
 use serde_json::json;
 
-use super::super::checkout::{create_session, session_body, CheckoutError, Consent};
+use super::super::checkout::{
+    create_session, guest_session_body, session_body, CheckoutError, Consent,
+};
 use super::super::Money;
 use super::{catalog_fixture, fake_money, granted, parsed, USER};
 
@@ -43,6 +45,41 @@ async fn checkout_creates_a_money_session_and_returns_its_url() {
         body["cancel_url"],
         "https://puzzled.test/en-GB/pricing?checkout=cancelled"
     );
+}
+
+#[tokio::test]
+async fn archive_pass_returns_to_the_selected_locale_and_day() {
+    let (money, _) = fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
+    let start = |path| {
+        guest_session_body(
+            &money,
+            "individual_once",
+            "weekend_once",
+            "en-GB",
+            Some("gbp"),
+            None,
+            Some(path),
+            Consent::OneOffDigitalWaiver,
+        )
+    };
+    let dated = start("/en-GB/archive?date=2026-11-30");
+    assert_eq!(
+        dated["cancel_url"],
+        "https://puzzled.test/en-GB/archive?date=2026-11-30&checkout=cancelled"
+    );
+    assert_eq!(dated["success_url"], "https://puzzled.test/en-GB/settings/subscription?checkout=success&s={CHECKOUT_SESSION_ID}&callbackUrl=%2Fen-GB%2Farchive%3Fdate%3D2026-11-30");
+    assert_eq!(dated["currency_code"], "GBP");
+    assert!(dated.get("subject").is_none());
+    for invalid in [
+        "/archive?date=2026-11-30",
+        "/en-GB/archive?date=2026-11-31",
+        "/en-GB/archive?date=2026-11-30&next=other",
+    ] {
+        assert!(start(invalid)["cancel_url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://puzzled.test/en-GB/pricing?checkout=cancelled&callbackUrl="));
+    }
 }
 
 #[tokio::test]

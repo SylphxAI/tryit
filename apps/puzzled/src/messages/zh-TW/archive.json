@@ -11,5 +11,12 @@
 	"filterLabel": "依類別篩選",
 	"yesterday": "昨天",
 	"mobileUnlockTitle": "解鎖過去 {days} 天完整題庫",
-	"mobileUnlockBody": "使用 3 天通行證或 Tryit Plus，暢玩過去 {count} 天的全部 {games} 款遊戲。"
+	"unlockBody": "選擇適合你的方式，暢玩過往全部 {games} 款遊戲。",
+	"requiresAccess": "需要解鎖題庫",
+	"passTitle": "{days} 天題庫通行證",
+	"passBenefit": "付款後立即暢玩過去 {count} 天的全部 {games} 款遊戲。",
+	"passUnavailable": "題庫通行證暫時無法購買",
+	"passRetry": "目前無法顯示價格，請稍後再試。",
+	"compareMemberships": "比較 Tryit Plus 和 Family，全年暢玩",
+	"mobileUnlockCta": "解鎖題庫"
 }

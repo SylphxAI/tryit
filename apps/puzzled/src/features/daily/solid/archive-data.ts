@@ -1,6 +1,5 @@
 import { CATALOG_CATEGORIES } from '@/features/catalog/lib/catalog'
 import { buildCheckoutOffer } from '@/features/plus/solid/checkout-offer-data'
-import { selectOfferPrices } from '@/features/plus-offer/lib/plus-offer'
 import { getAllGameMetadata } from '@/games/registry'
 import { adsConfig, adsFor } from '@/lib/ads'
 import { requestBilling } from '@/lib/api/request-billing'
@@ -25,7 +24,7 @@ export async function readArchivePage(locale: Locale, request: Request, now = ne
 	const locked = access.salesOpen && !access.entitled
 	const plans = locked ? await withPresentationDeadline(billing.listPlans(), null) : null
 	const offer = buildCheckoutOffer(locale, request.headers, plans)
-	const prices = selectOfferPrices(offer.cards, offer.currency, locale)
+	const pass = offer.cards.find((card) => card.id === 'individual_once') ?? null
 	const title = t('archive.metaTitle')
 	const description = t('archive.metaDescription', { days: ARCHIVE_WINDOW_DAYS })
 	const games = getAllGameMetadata().map((game) => ({
@@ -43,7 +42,7 @@ export async function readArchivePage(locale: Locale, request: Request, now = ne
 		).map((value) => ({ value, label: t(`catalog.category.${value}`) })),
 		days: archiveDayKeys(productDayKey(now)),
 		locked,
-		prices,
+		pass,
 		ads: adsFor(adsConfig(env), access.entitled),
 		shell: siteShellData(locale, '/archive', t, now),
 		meta: pageMetadata({

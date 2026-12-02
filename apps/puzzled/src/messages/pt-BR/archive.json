@@ -4,7 +4,6 @@
 	"eyebrow": "Arquivo",
 	"title": "Seu arquivo de puzzles",
 	"yesterdayIntro": "Comece por ontem ({date}) ou escolha qualquer um dos últimos {count} dias.",
-	"requiresPlus": "Requer Tryit Plus",
 	"body": "Mais dos seus jogos favoritos. Explore todos os jogos dos últimos 30 dias e escolha um puzzle para jogar com Plus.",
 	"playFreeToday": "Jogar {game} (3 de 19 grátis por dia)",
 	"listTitle": "Últimos {days} dias · todos os 19 jogos",
@@ -19,6 +18,12 @@
 	"yesterday": "Ontem",
 	"dayCount": "{count} desafios",
 	"mobileUnlockTitle": "Desbloqueie os últimos {days} dias",
-	"mobileUnlockBody": "Jogue todos os {games} jogos dos últimos {count} dias com um passe de 3 dias ou Tryit Plus.",
+	"unlockBody": "Escolha como jogar todos os {games} jogos dos dias anteriores.",
+	"requiresAccess": "Requer acesso ao arquivo",
+	"passTitle": "Passe de {days} dias para o arquivo",
+	"passBenefit": "Acesse na hora todos os {games} jogos dos últimos {count} dias.",
+	"passUnavailable": "Passe para o arquivo indisponível",
+	"passRetry": "Não foi possível mostrar o preço. Tente novamente em instantes.",
+	"compareMemberships": "Compare Tryit Plus e Family para jogar o ano todo",
 	"mobileUnlockCta": "Desbloquear arquivo"
 }

@@ -18,19 +18,28 @@ fn build_session_body(
     return_to: Option<&str>,
     consent: Consent,
 ) -> Value {
-    let base = format!("{}{}", money.public_url(), locale_prefix(locale));
-    let encoded_return = return_to
-        .and_then(safe_return_to)
-        .map(|path| percent_encode_component(&path));
+    let prefix = locale_prefix(locale);
+    let base = format!("{}{prefix}", money.public_url());
+    let return_path = return_to.and_then(safe_return_to);
+    let encoded_return = return_path.as_deref().map(percent_encode_component);
     let success_url = match &encoded_return {
         Some(encoded) => format!(
             "{base}/settings/subscription?checkout=success&s={{CHECKOUT_SESSION_ID}}&callbackUrl={encoded}"
         ),
         None => format!("{base}/settings/subscription?checkout=success&s={{CHECKOUT_SESSION_ID}}"),
     };
-    let cancel_url = match &encoded_return {
-        Some(encoded) => format!("{base}/pricing?checkout=cancelled&callbackUrl={encoded}"),
-        None => format!("{base}/pricing?checkout=cancelled"),
+    let archive_day = return_path.as_deref().and_then(|path| {
+        if !consent.is_one_time_pass() || plan_id != "individual_once" {
+            return None;
+        }
+        let date = path.strip_prefix(prefix)?.strip_prefix("/archive?date=")?;
+        let parsed = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?;
+        (parsed.format("%Y-%m-%d").to_string() == date).then_some(date)
+    });
+    let cancel_url = match (archive_day, &encoded_return) {
+        (Some(day), _) => format!("{base}/archive?date={day}&checkout=cancelled"),
+        (None, Some(encoded)) => format!("{base}/pricing?checkout=cancelled&callbackUrl={encoded}"),
+        (None, None) => format!("{base}/pricing?checkout=cancelled"),
     };
     let mut metadata = Map::new();
     metadata.insert("plan_id".into(), json!(plan_id));
