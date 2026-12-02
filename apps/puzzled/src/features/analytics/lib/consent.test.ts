@@ -457,7 +457,7 @@ test('Signal CSP and context admit only a publishable key at a configured HTTPS 
 	})
 	expect(config).toEqual(stream)
 	expect(buildCsp(undefined, { signalOrigin: config?.baseUrl })).toContain(
-		"connect-src 'self' https://signal.example.test;",
+		"connect-src 'self' https://sylphx.com https://signal.example.test;",
 	)
 	expect(buildCsp(undefined)).not.toContain('signal.example.test')
 })

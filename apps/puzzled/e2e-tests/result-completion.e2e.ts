@@ -31,8 +31,11 @@ async function playFixture(page: Page, slug: 'number-path' | 'sudoku' | 'word-gu
 			? pathPuzzle.puzzleData
 			: sudokuPuzzle
 	await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE' })
-	await page.route('**/api/cross-promo', (route) =>
-		route.fulfill({ json: [{ slug: 'luzzy', name: 'Luzzy Live', href: meshHref }] }),
+	await page.route('https://sylphx.com/apps/index.json', (route) =>
+		route.fulfill({
+			headers: { 'Access-Control-Allow-Origin': '*' },
+			json: [{ slug: 'luzzy', name: 'Luzzy Live', url: 'https://luzzy.chat' }],
+		}),
 	)
 	await page.route('**/v1/guest/session', (route) => route.fulfill({ json: { issued: true } }))
 	await page.route('**/puzzled.v1.BillingService/GetSubscription', (route) =>
@@ -196,8 +199,11 @@ for (const viewport of [
 		test('the storefront footer updates to the mesh and wraps clear of the mobile dock', async ({
 			page,
 		}) => {
-			await page.route('**/api/cross-promo', (route) =>
-				route.fulfill({ json: [{ slug: 'luzzy', name: 'Luzzy Live', href: meshHref }] }),
+			await page.route('https://sylphx.com/apps/index.json', (route) =>
+				route.fulfill({
+					headers: { 'Access-Control-Allow-Origin': '*' },
+					json: [{ slug: 'luzzy', name: 'Luzzy Live', url: 'https://luzzy.chat' }],
+				}),
 			)
 			await page.goto('/')
 			const strip = page.locator('footer [data-cross-promo="footer"]')

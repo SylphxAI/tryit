@@ -1,25 +1,14 @@
 /** @jsxImportSource solid-js */
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js'
 import { trackSignalEvent } from '@/features/analytics/lib/consent'
-import { CROSS_PROMO_PATH, type CrossPromoApp, fallbackApps } from '../lib/catalogue'
+import { type CrossPromoApp, fallbackApps, fetchCatalogue } from '../lib/catalogue'
 
 let pending: Promise<readonly CrossPromoApp[]> | undefined
 
 function readCatalogue() {
-	pending ??= fetch(CROSS_PROMO_PATH, {
-		credentials: 'omit',
-		redirect: 'error',
-		signal: AbortSignal.timeout(2500),
+	pending ??= fetchCatalogue().finally(() => {
+		pending = undefined
 	})
-		.then(async (response) => {
-			if (!response.ok) return fallbackApps
-			const apps: unknown = await response.json()
-			return Array.isArray(apps) ? apps : fallbackApps
-		})
-		.catch(() => fallbackApps)
-		.finally(() => {
-			pending = undefined
-		})
 	return pending
 }
 

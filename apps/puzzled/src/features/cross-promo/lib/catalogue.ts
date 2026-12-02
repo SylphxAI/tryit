@@ -1,5 +1,4 @@
 export const CATALOGUE_URL = 'https://sylphx.com/apps/index.json'
-export const CROSS_PROMO_PATH = '/api/cross-promo'
 
 const liveApps = {
 	luzzy: { name: 'Luzzy', origin: 'https://luzzy.chat' },
@@ -76,4 +75,25 @@ export function filterCatalogue(entries: unknown[]): CrossPromoApp[] {
 		apps.set(slug, { slug, name: name.trim(), href: crossPromoHref(destination.origin) })
 	}
 	return [...apps.values()]
+}
+
+/** Fetch only the public catalogue; an intentional empty list is not an outage. */
+export async function fetchCatalogue(
+	read: (url: string, init: RequestInit) => Promise<Response> = fetch,
+): Promise<readonly CrossPromoApp[]> {
+	try {
+		const response = await read(CATALOGUE_URL, {
+			credentials: 'omit',
+			redirect: 'error',
+			referrerPolicy: 'no-referrer',
+			signal: AbortSignal.timeout(2500),
+		})
+		if (response.ok) {
+			const entries: unknown = await response.json()
+			if (Array.isArray(entries)) return filterCatalogue(entries)
+		}
+	} catch {
+		// Network and CORS errors must not affect puzzle play.
+	}
+	return fallbackApps
 }

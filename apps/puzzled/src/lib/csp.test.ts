@@ -30,7 +30,7 @@ test('Google tag admits collection and conversion endpoints only when configured
 		'https://td.doubleclick.net',
 	])
 	const noTag = buildCsp('nonce')
-	expect(hosts(noTag, 'connect-src')).toEqual(["'self'"])
+	expect(hosts(noTag, 'connect-src')).toEqual(["'self'", 'https://sylphx.com'])
 	expect(hosts(noTag, 'frame-src')).toEqual(["'self'"])
 	expect(hosts(csp, 'script-src')).toEqual(hosts(noTag, 'script-src'))
 })
@@ -39,7 +39,15 @@ test('Meta Pixel hosts appear only while META_PIXEL_ID is configured', () => {
 	expect(buildCsp('nonce')).not.toContain('facebook')
 	expect(hosts(buildCsp('nonce', { metaPixel: true }), 'connect-src')).toEqual([
 		"'self'",
+		'https://sylphx.com',
 		'https://connect.facebook.net',
 		'https://www.facebook.com',
 	])
+})
+
+test('the publisher is admitted for catalogue fetches, not scripts or frames', () => {
+	const csp = buildCsp('nonce')
+	expect(hosts(csp, 'connect-src')).toContain('https://sylphx.com')
+	expect(hosts(csp, 'script-src')).not.toContain('https://sylphx.com')
+	expect(hosts(csp, 'frame-src')).not.toContain('https://sylphx.com')
 })

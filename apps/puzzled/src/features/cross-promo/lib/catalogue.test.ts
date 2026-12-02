@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test'
-import { CATALOGUE_URL, crossPromoHref, fallbackApps, filterCatalogue } from './catalogue'
-import { catalogueResponse } from './catalogue-server'
+import {
+	CATALOGUE_URL,
+	crossPromoHref,
+	fallbackApps,
+	fetchCatalogue,
+	filterCatalogue,
+} from './catalogue'
 
 const app = (slug: string, url: string, crossPromo?: boolean) => ({
 	slug,
@@ -59,13 +64,12 @@ test('puts only the three mesh tags on a clean landing URL', () => {
 
 test('serves the live catalogue, preserving intentional removals', async () => {
 	for (const entries of [[luzzy], []]) {
-		const response = await catalogueResponse(async (url, init) => {
+		const response = await fetchCatalogue(async (url, init) => {
 			expect(url).toBe(CATALOGUE_URL)
 			expect(init).toMatchObject({ redirect: 'error', credentials: 'omit' })
 			return Response.json(entries)
 		})
-		expect(response.headers.get('cache-control')).toContain('public')
-		expect(await response.json()).toEqual(filterCatalogue(entries))
+		expect(response).toEqual(filterCatalogue(entries))
 	}
 })
 
@@ -79,9 +83,8 @@ test('falls back to the five curated apps on network, HTTP or payload failure', 
 		async () => Response.json({ apps: [] }),
 	]
 	for (const failure of failures) {
-		const response = await catalogueResponse(failure)
-		expect(response.headers.get('cache-control')).toBe('no-store')
-		expect(await response.json()).toEqual(fallbackApps)
+		const response = await fetchCatalogue(failure)
+		expect(response).toEqual(fallbackApps)
 	}
 	expect(fallbackApps.map(({ href }) => new URL(href).origin).sort()).toEqual([
 		'https://karozy.ai',

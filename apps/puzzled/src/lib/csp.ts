@@ -75,8 +75,8 @@ export function buildCsp(
 		`style-src 'self' 'unsafe-inline'`,
 		"img-src 'self' data: blob: https:",
 		`font-src 'self' data:`,
-		// Identity and error reporting are same-origin; Signal is explicitly scoped.
-		`connect-src 'self'${adConnect}${tagConnect}${pixelConnect}${signalOrigin ? ` ${signalOrigin}` : ''}`,
+		// The public cross-promo catalogue is hosted on sylphx.com. Other cross-origin sinks are scoped below.
+		`connect-src 'self' https://sylphx.com${adConnect}${tagConnect}${pixelConnect}${signalOrigin ? ` ${signalOrigin}` : ''}`,
 		`frame-src 'self'${adFrames}${tagFrames}`,
 		"worker-src 'self'",
 		"object-src 'none'",
