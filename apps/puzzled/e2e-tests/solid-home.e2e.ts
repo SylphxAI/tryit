@@ -162,6 +162,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 		await page.locator('.site-header-language summary').click()
 		const tray = page.locator('.site-header-language [data-language-options]')
 		await expect(tray).toBeVisible()
-		await expect(tray).toHaveCSS('animation-duration', reducedMotion === 'reduce' ? '0s' : '0.18s')
+		if (reducedMotion === 'reduce') await expect(tray).toHaveCSS('animation-name', 'none')
+		else await expect(tray).toHaveCSS('animation-duration', '0.18s')
 	})
 }
