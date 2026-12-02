@@ -8,7 +8,7 @@ import { claimedDailyPicks, dailyPickCount } from '@/features/daily/lib/daily-pi
 import { deriveHomeExposure } from '@/features/daily/lib/home-exposure'
 import type { HomePersonalResult } from '@/features/daily/lib/home-play-state'
 import { getPuzzleNumber } from '@/features/daily/lib/puzzle-utils'
-import { HOME_FAQ_KEYS } from '@/features/home/lib/home-faq'
+import { HOME_FAQ_KEYS, HOME_FAQ_NAMESPACE } from '@/features/home/lib/home-faq'
 import { homeOfferSchemas } from '@/features/home/lib/home-offer-schemas'
 import { dueMilestone, seenMilestones } from '@/features/plus-offer/lib/plus-offer'
 import { seasonForInstant } from '@/features/seasons/lib/seasons'
@@ -106,9 +106,8 @@ export function homeDocument(
 		}),
 		schemas: homeOfferSchemas(locale, baseUrl, headers),
 		faqs: HOME_FAQ_KEYS.map((key) => ({
-			question: t(`home.faq.${key}.question`),
-			answer: t(`home.faq.${key}.answer`, { days: ARCHIVE_WINDOW_DAYS }),
-			answerLink: key === 'streak' ? { href: '/games', label: t('home.lineup.seeAll') } : undefined,
+			question: t(`${HOME_FAQ_NAMESPACE}.${key}.question`),
+			answer: t(`${HOME_FAQ_NAMESPACE}.${key}.answer`, { days: ARCHIVE_WINDOW_DAYS }),
 		})),
 	}
 }

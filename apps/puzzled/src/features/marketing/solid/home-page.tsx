@@ -1,10 +1,10 @@
 /** @jsxImportSource solid-js */
-import { type Accessor, createSignal, For, onCleanup, onMount } from 'solid-js'
+import { type Accessor, createSignal, onCleanup, onMount } from 'solid-js'
 import { createTranslator } from '@/lib/i18n/translate'
 import { localizedPath } from '@/lib/seo/urls'
-import { JsonLd } from '@/shared/solid/json-ld'
 import { PageMeta } from '@/shared/solid/page-meta'
 import { SiteShell } from '@/shared/solid/site-shell'
+import { faqSchema } from '../components/marketing-faq-item'
 import { HomeBanners } from './home-banners'
 import { HomeDailySection } from './home-daily-section'
 import type { HomeDocument, HomeFacts } from './home-data'
@@ -27,9 +27,8 @@ export function HomePage(props: { page: HomeDocument; facts: Accessor<HomeFacts 
 	const format = new Intl.NumberFormat(page.locale)
 	return (
 		<SiteShell data={page.shell} signedIn={props.facts()?.member}>
-			<PageMeta value={page.meta} />
+			<PageMeta value={page.meta} schemaNodes={[...page.schemas, faqSchema(page.faqs)]} />
 			<main id="main-content" tabIndex={-1} class="flex-1">
-				<For each={page.schemas}>{(schema) => <JsonLd value={schema} />}</For>
 				<HomeBanners
 					page={page}
 					facts={props.facts}
@@ -52,6 +51,7 @@ export function HomePage(props: { page: HomeDocument; facts: Accessor<HomeFacts 
 					title={t('home.faq.title')}
 					subtitle={t('home.faq.subtitle')}
 					items={page.faqs}
+					emitStructuredData={false}
 				/>
 			</main>
 			<HomeInstallOffer

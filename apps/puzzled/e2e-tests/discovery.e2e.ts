@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import catalogue from '../../../config/commercial/catalogue.json'
+import { defaultLocale, locales } from '../src/lib/i18n/config'
+import { createTranslator } from '../src/lib/i18n/translate'
 
 // /pricing and discovery honor the visitor's currency preference, not just the URL locale.
 for (const { path, locale, language, currency } of [
@@ -15,14 +17,16 @@ for (const { path, locale, language, currency } of [
 		}) => {
 			const response = await page.goto(path)
 			expect(response?.status()).toBe(200)
-			const schemas = (
-				await page.locator('script[type="application/ld+json"]').allTextContents()
-			).map((text) => JSON.parse(text))
-			const apps = schemas.filter((schema) => schema['@type'] === 'WebApplication')
+			const script = page.locator('script[type="application/ld+json"]')
+			await expect(script).toHaveCount(1)
+			const graph = JSON.parse((await script.textContent()) ?? '')
+			expect(graph['@context']).toBe('https://schema.org')
+			const schemas = graph['@graph'] as (typeof graph)[]
+			const apps = schemas.filter((schema) => [schema['@type']].flat().includes('WebApplication'))
 			expect(apps).toHaveLength(1)
 			const app = apps[0]
 			expect(app).toMatchObject({
-				'@context': 'https://schema.org',
+				'@type': ['WebApplication', 'SoftwareApplication'],
 				name: 'Tryit',
 				applicationCategory: 'GameApplication',
 				operatingSystem: 'Any',
@@ -145,26 +149,58 @@ test.describe('Signed-out erasure contact', () => {
 
 const googlebot = { 'User-Agent': 'Googlebot/2.1' }
 
-test('all locale homepages serve an indexable Tryit Plus image in initial HTML', async ({
+test('all locale homepages serve one complete discovery graph and the statutory footer in initial HTML', async ({
 	request,
 	page,
 }) => {
-	const prefixes = ['', '/en-GB', '/zh-HK', '/zh-TW', '/zh-CN', '/ja', '/es', '/pt-BR']
 	let imageUrl: URL | undefined
-	for (const prefix of prefixes) {
+	for (const locale of locales) {
+		const prefix = locale === defaultLocale ? '' : `/${locale}`
 		const home = await request.get(prefix || '/', { maxRedirects: 0, headers: googlebot })
-		expect(home.status(), prefix).toBe(200)
-		const products = await page.evaluate(
+		expect(home.status(), locale).toBe(200)
+		const { scripts, streakAnswer, footer } = await page.evaluate(
 			(html) => {
 				const doc = new DOMParser().parseFromString(html, 'text/html')
-				return [...doc.querySelectorAll('script[type="application/ld+json"]')]
-					.map((script) => JSON.parse(script.textContent ?? ''))
-					.filter((schema) => schema['@type'] === 'Product' && schema.name === 'Tryit Plus')
+				return {
+					scripts: [...doc.querySelectorAll('script[type="application/ld+json"]')].map((script) =>
+						JSON.parse(script.textContent ?? ''),
+					),
+					streakAnswer: doc.querySelectorAll('#home-faq details')[3]?.querySelector('p')
+						?.textContent,
+					footer: doc.querySelector('footer small')?.textContent,
+				}
 			},
 			await home.text(),
 		)
-		expect(products, prefix).toHaveLength(1)
-		const [product] = products
+		expect(scripts, locale).toHaveLength(1)
+		const [script] = scripts
+		expect(script['@context']).toBe('https://schema.org')
+		const nodes = script['@graph'] as (typeof script)[]
+		expect(nodes.map((node) => node['@type'])).toEqual([
+			'Organization',
+			'WebSite',
+			['WebApplication', 'SoftwareApplication'],
+			'Product',
+			'FAQPage',
+		])
+		const faq = nodes.find((node) => node['@type'] === 'FAQPage')
+		const t = createTranslator(locale)
+		expect(faq?.mainEntity).toHaveLength(6)
+		expect(faq?.mainEntity[3]).toMatchObject({
+			name: t('home.faq.streak.question'),
+			acceptedAnswer: { text: t('home.faq.streak.answer') },
+		})
+		expect(streakAnswer?.trim()).toBe(t('home.faq.streak.answer'))
+		expect(footer).toMatch(
+			/Sylphx Limited.*16438428.*128 City Road, London EC1V 2NX.*GB 502 7862 95/,
+		)
+		if (locale === defaultLocale) {
+			expect(footer).toMatch(
+				/^© \d{4} Sylphx Limited\. Registered in England and Wales, company no\. 16438428\. Registered office: 128 City Road, London EC1V 2NX\. UK VAT GB 502 7862 95\.$/,
+			)
+		}
+		const product = nodes.find((node) => node['@type'] === 'Product')
+		expect(product?.name).toBe('Tryit Plus')
 		const image = new URL(product.image)
 		const pricing = new URL(product.url)
 		expect(pricing.href).toBe(new URL(`${prefix}/pricing`, image.origin).href)
