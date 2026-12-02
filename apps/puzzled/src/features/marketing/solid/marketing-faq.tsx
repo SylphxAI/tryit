@@ -3,9 +3,8 @@
 import { clsx } from 'clsx'
 import { For } from 'solid-js'
 import { JsonLd } from '@/shared/solid/json-ld'
-import type { MarketingFaqItem } from '../components/marketing-faq-item'
+import { faqSchema, type MarketingFaqItem } from '../components/marketing-faq-item'
 import { ChevronDown } from './editorial-icons'
-import { EditorialLink } from './editorial-link'
 
 type MarketingFaqProps = {
 	id: string
@@ -44,18 +43,6 @@ export function MarketingFaq({
 	class: className,
 }: MarketingFaqProps) {
 	const headingId = `${id}-heading`
-	const structuredData = {
-		'@context': 'https://schema.org',
-		'@type': 'FAQPage',
-		mainEntity: items.map((item) => ({
-			'@type': 'Question',
-			name: item.question,
-			acceptedAnswer: {
-				'@type': 'Answer',
-				text: item.answerLink ? `${item.answer} ${item.answerLink.label}` : item.answer,
-			},
-		})),
-	}
 
 	return (
 		<section
@@ -90,17 +77,6 @@ export function MarketingFaq({
 								</summary>
 								<p class="pb-4 pr-8 text-[15px] leading-relaxed text-muted-foreground">
 									{item.answer}
-									{item.answerLink && (
-										<>
-											{' '}
-											<EditorialLink
-												href={item.answerLink.href}
-												class="font-semibold underline underline-offset-4"
-											>
-												{item.answerLink.label}
-											</EditorialLink>
-										</>
-									)}
 								</p>
 							</details>
 						)}
@@ -108,7 +84,9 @@ export function MarketingFaq({
 				</div>
 			</div>
 
-			{emitStructuredData && <JsonLd value={structuredData} />}
+			{emitStructuredData && (
+				<JsonLd value={{ '@context': 'https://schema.org', ...faqSchema(items) }} />
+			)}
 		</section>
 	)
 }

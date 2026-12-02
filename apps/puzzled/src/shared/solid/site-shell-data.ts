@@ -2,6 +2,7 @@ import { CHANGELOG_PATH } from '@/features/marketing/changelog-path'
 import { type Locale, localeNames, localeShortNames, locales } from '@/lib/i18n/config'
 import type { Translate } from '@/lib/i18n/translate'
 import { localizedPath } from '@/lib/seo/urls'
+import catalogue from '../../../../../config/commercial/catalogue.json'
 
 const tabs = [
 	{ path: '/', label: 'today' },
@@ -58,7 +59,10 @@ export function siteShellData(locale: Locale, path: string, t: Translate, now: D
 			moreBySylphx: t('footer.moreBySylphx'),
 			tagline: t('footer.tagline'),
 			resetNote: t('footer.resetNote'),
-			copyright: t('footer.copyright', { year: now.getUTCFullYear() }),
+			copyright: t('footer.copyright', {
+				year: now.getUTCFullYear(),
+				vatNumber: catalogue.seller.vat_number,
+			}),
 			links: [
 				{ path: '/games', title: t('footer.allGames') },
 				{ path: '/pricing', title: t('nav.plus') },

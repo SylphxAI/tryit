@@ -23,8 +23,7 @@ export function homeOfferSchemas(locale: Locale, baseUrl: string, headers = new 
 	const fractionDigits = currencyFractionDigits(currency)
 	const nameFor = (names: Record<string, string>) => names[locale] ?? names['en-US']
 	const schema = {
-		'@context': 'https://schema.org',
-		'@type': 'WebApplication',
+		'@type': ['WebApplication', 'SoftwareApplication'],
 		name: 'Tryit',
 		url: baseUrl,
 		description: `Daily word, logic, number and spatial puzzles. Any 3 of ${gameCount} puzzles free every day, no account needed.`,
@@ -78,11 +77,6 @@ export function homeOfferSchemas(locale: Locale, baseUrl: string, headers = new 
 	return [
 		schema,
 		{
-			...schema,
-			'@type': 'SoftwareApplication',
-		},
-		{
-			'@context': 'https://schema.org',
 			'@type': 'Product',
 			name: 'Tryit Plus',
 			// The static card is indexable; the dynamic /og renderer sends noindex.
@@ -91,5 +85,5 @@ export function homeOfferSchemas(locale: Locale, baseUrl: string, headers = new 
 			brand: { '@type': 'Brand', name: 'Tryit' },
 			offers: schema.offers.slice(1),
 		},
-	]
+	] as const
 }

@@ -8,15 +8,15 @@ test.each([
 ] as const)(
 	'publishes the Tryit Plus product and localized offers on %s',
 	(locale, origin, pricing, currency) => {
-		const product = homeOfferSchemas(locale, origin).find((schema) => schema['@type'] === 'Product')
+		const [, product] = homeOfferSchemas(locale, origin)
 		expect(product).toMatchObject({
 			'@type': 'Product',
 			name: 'Tryit Plus',
 			image: `${origin}/brand/tryit-plus.png`,
 			url: pricing,
 		})
-		expect(product?.offers.length).toBeGreaterThan(0)
-		for (const offer of product?.offers ?? []) {
+		expect(product.offers.length).toBeGreaterThan(0)
+		for (const offer of product.offers) {
 			expect(offer).toMatchObject({ '@type': 'Offer', priceCurrency: currency })
 			expect(Number(offer.price)).toBeGreaterThan(0)
 			expect(offer.url.split('?')[0]).toBe(pricing)

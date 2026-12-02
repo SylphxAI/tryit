@@ -4,10 +4,12 @@ import {
 	type PageMetaLink,
 	PageMeta as SharedPageMeta,
 } from '@sylphx/solid-web/meta'
+import { For } from 'solid-js'
 import type { PageMetadata } from '@/lib/seo/page-metadata'
-import { SiteSchema } from './site-schema'
+import { JsonLd } from './json-ld'
+import { siteSchemaNodes } from './site-schema'
 
-export function PageMeta(props: { value: PageMetadata }) {
+export function PageMeta(props: { value: PageMetadata; schemaNodes?: readonly object[] }) {
 	const value = () => props.value
 	const metadata = (): PageMetaDescriptor[] => {
 		const { description, robots, openGraph: og, twitter } = value()
@@ -46,9 +48,16 @@ export function PageMeta(props: { value: PageMetadata }) {
 			})),
 		]
 	}
+	const structuredData = () => {
+		const site = siteSchemaNodes(new URL(value().alternates.canonical).origin)
+		const context = { '@context': 'https://schema.org' }
+		return props.schemaNodes
+			? [{ ...context, '@graph': [...site, ...props.schemaNodes] }]
+			: site.map((node) => ({ ...context, ...node }))
+	}
 	return (
 		<>
-			<SiteSchema origin={new URL(value().alternates.canonical).origin} />
+			<For each={structuredData()}>{(schema) => <JsonLd value={schema} />}</For>
 			<SharedPageMeta title={value().documentTitle} meta={metadata()} links={links()} />
 		</>
 	)

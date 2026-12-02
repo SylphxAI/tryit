@@ -30,15 +30,24 @@ test('Google tag admits collection and conversion endpoints only when configured
 		'https://td.doubleclick.net',
 	])
 	const noTag = buildCsp('nonce')
-	expect(hosts(noTag, 'connect-src')).toEqual(["'self'"])
+	expect(hosts(noTag, 'connect-src')).toEqual(["'self'", 'https://sylphx.com'])
 	expect(hosts(noTag, 'frame-src')).toEqual(["'self'"])
 	expect(hosts(csp, 'script-src')).toEqual(hosts(noTag, 'script-src'))
+})
+
+test('Sylphx is allowed only for connections, even when it also hosts Signal', () => {
+	const csp = buildCsp('nonce', { signalOrigin: 'https://sylphx.com' })
+	expect(hosts(csp, 'connect-src')).toEqual(["'self'", 'https://sylphx.com'])
+	for (const directive of ['script-src', 'frame-src', 'default-src']) {
+		expect(hosts(csp, directive)).not.toContain('https://sylphx.com')
+	}
 })
 
 test('Meta Pixel hosts appear only while META_PIXEL_ID is configured', () => {
 	expect(buildCsp('nonce')).not.toContain('facebook')
 	expect(hosts(buildCsp('nonce', { metaPixel: true }), 'connect-src')).toEqual([
 		"'self'",
+		'https://sylphx.com',
 		'https://connect.facebook.net',
 		'https://www.facebook.com',
 	])

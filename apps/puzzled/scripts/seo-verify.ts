@@ -158,7 +158,7 @@ function jsonLdOf(html: string): unknown[] {
 function jsonLdNodes(html: string): Record<string, unknown>[] {
 	const nodes: Record<string, unknown>[] = []
 	for (const block of jsonLdOf(html)) {
-		if (block !== null && typeof block === 'object' && !('@graph' in block)) {
+		if (block !== null && typeof block === 'object' && !Array.isArray(block)) {
 			// A top-level block must declare its vocabulary itself.
 			const context = (block as { '@context'?: unknown })['@context']
 			if (context !== 'https://schema.org') {
@@ -589,8 +589,12 @@ async function main(): Promise<void> {
 			for (const block of blocks) {
 				// Nodes inside an `@graph` inherit the wrapper's context, so only a
 				// top-level block carries `@context` (asserted by jsonLdOf callers).
-				assert(typeof block['@type'] === 'string', `${path} has a block without @type`)
-				types.add(String(block['@type']))
+				const nodeTypes = [block['@type']].flat()
+				assert(
+					nodeTypes.length > 0 && nodeTypes.every((type) => typeof type === 'string' && type),
+					`${path} has a block without valid @type`,
+				)
+				for (const type of nodeTypes) types.add(String(type))
 			}
 			const website = blocks.find((block) => block['@type'] === 'WebSite')
 			assert(website !== undefined, `${path} is missing the WebSite block`)

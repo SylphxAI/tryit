@@ -42,13 +42,7 @@ test('home serves the localized daily lineup, canonical metadata and FAQ without
 			expect(game.hash).toBe('#play')
 			const faq = page.locator('#home-faq')
 			await expect(faq.locator('details')).toHaveCount(6)
-			const schema = await page.locator('main script[type="application/ld+json"]').allTextContents()
-			expect(schema.map((value) => JSON.parse(value)['@type'])).toEqual([
-				'WebApplication',
-				'SoftwareApplication',
-				'Product',
-				'FAQPage',
-			])
+			await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1)
 			await faq.locator('summary').first().focus()
 			await page.keyboard.press('Enter')
 			await expect(faq.locator('details[open]')).toHaveCount(1)

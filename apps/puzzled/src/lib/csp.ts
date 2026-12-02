@@ -68,6 +68,8 @@ export function buildCsp(
 	const pixelConnect = metaPixel ? ` ${META_PIXEL_CONNECT_HOSTS.join(' ')}` : ''
 	const adFrames = ads ? ` ${AD_CSP_HOSTS.frame.join(' ')}` : ''
 	const adConnect = ads ? ` ${AD_CSP_HOSTS.connect.join(' ')}` : ''
+	const sylphxOrigin = 'https://sylphx.com'
+	const signalConnect = signalOrigin && signalOrigin !== sylphxOrigin ? ` ${signalOrigin}` : ''
 	return [
 		"default-src 'self'",
 		// Dev only: Keep development allowances separate from production.
@@ -75,8 +77,8 @@ export function buildCsp(
 		`style-src 'self' 'unsafe-inline'`,
 		"img-src 'self' data: blob: https:",
 		`font-src 'self' data:`,
-		// Identity and error reporting are same-origin; Signal is explicitly scoped.
-		`connect-src 'self'${adConnect}${tagConnect}${pixelConnect}${signalOrigin ? ` ${signalOrigin}` : ''}`,
+		// Keep browser connections to the first-party and configured vendor origins.
+		`connect-src 'self' ${sylphxOrigin}${adConnect}${tagConnect}${pixelConnect}${signalConnect}`,
 		`frame-src 'self'${adFrames}${tagFrames}`,
 		"worker-src 'self'",
 		"object-src 'none'",
