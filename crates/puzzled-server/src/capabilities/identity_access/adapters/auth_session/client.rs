@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sqlx::PgPool;
 
-use crate::shared::dest_http::dest_identity_origin;
+use crate::shared::dest_http::{dest_current_session_origin, dest_identity_origin};
 
 use super::super::auth_subjects;
 use super::super::platform_jwt::VerifiedIdentity;
@@ -28,7 +28,8 @@ type Cache = HashMap<[u8; 32], (Instant, Option<VerifiedIdentity>)>;
 #[derive(Clone)]
 pub struct AuthSessions {
     http: reqwest::Client,
-    pub(super) auth_url: String,
+    auth_url: String,
+    pub(super) current_session_origin: String,
     /// Puzzled's own Auth instance; empty means no session is accepted.
     organization_id: String,
     /// The product's publishable key (scope auth:public), sent as `x-sylphx-caller-key`; empty
@@ -53,6 +54,7 @@ impl AuthSessions {
                 .build()
                 .unwrap_or_default(),
             auth_url: auth_url.trim_end_matches('/').to_string(),
+            current_session_origin: auth_url.trim_end_matches('/').to_string(),
             organization_id: organization_id.trim().to_string(),
             caller_key: caller_key.trim().to_string(),
             cache: Arc::new(Mutex::new(HashMap::new())),
@@ -104,11 +106,13 @@ impl AuthSessions {
             );
             String::new()
         });
+        let bound_auth_url = read("SYLPHX_AUTH_URL");
         let mut sessions = Self::new(
-            dest_identity_origin(read("SYLPHX_AUTH_URL").as_deref()),
+            dest_identity_origin(bound_auth_url.as_deref()),
             organization_id,
             caller_key,
         );
+        sessions.current_session_origin = dest_current_session_origin(bound_auth_url.as_deref());
         sessions.admin_customer_organization =
             read("PUZZLED_ADMIN_CUSTOMER_ORGANIZATION_ID").filter(|org| !org.trim().is_empty());
         sessions.metrics_customer_organization = read("PUZZLED_METRICS_CUSTOMER_ORGANIZATION_ID")
@@ -228,7 +232,10 @@ impl AuthSessions {
         user_agent: &str,
     ) -> reqwest::RequestBuilder {
         self.session_request(
-            http.get(format!("{}/v1/sessions/current", self.auth_url)),
+            http.get(format!(
+                "{}/v1/sessions/current",
+                self.current_session_origin
+            )),
             token,
             user_agent,
         )

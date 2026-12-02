@@ -77,6 +77,11 @@ export function destIdentityOrigin(raw?: string | null): string {
 	return destPeelOrigin(DEST_PEELS.identity, raw)
 }
 
+/** Only the current-session read has been cut over to the canonical default. */
+export function destCurrentSessionOrigin(raw?: string | null): string {
+	return destPeelOrigin('https://api.sylphx.com', raw)
+}
+
 export function destEventsOrigin(raw?: string | null): string {
 	return destPeelOrigin(DEST_PEELS.events, raw)
 }

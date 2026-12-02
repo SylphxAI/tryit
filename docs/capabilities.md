@@ -38,17 +38,13 @@ Cite the ID column.
 
 ## Boundaries
 
-- **Auth service binding (2026-11-04):** every end-user Auth caller in web and
-  api uses the existing Enable Auth `SYLPHX_AUTH_URL` binding, with
-  `https://api.identity.sylphx.com` as the unbound default. A same-session,
-  same-caller-key, same-User-Agent read from the live web pod at 12:13:20–24 UTC
-  returned 401 `unsupported_credential` from the canonical gateway's
-  `/v1/sessions/current`, but 200 with the same principal from the bound Auth
-  service. Login alone had returned 200 while the app session and profile
-  remained signed out. The earlier canonical-Auth rule was incorrect: its
-  management session route does not establish end-user Auth admission.
-  Product-scoped credentials, instance checks, subject mapping and cookies
-  are unchanged; this is not an Auth organization or configuration migration.
+- **Auth service binding:** `GET /v1/sessions/current` in web and api defaults
+  to `https://api.sylphx.com` when Enable Auth does not supply
+  `SYLPHX_AUTH_URL`. The supplied binding remains authoritative. Other Auth
+  routes keep their existing origin, including the metrics permission check
+  (`POST /v1/sessions/current/organizations/{org}:check`), which the canonical
+  gateway does not yet route to Auth. Credentials, instance checks, subject
+  mapping and cookies are unchanged.
 
 - **Model and Events gateways (2026-11-02):** models use
   `https://api.sylphx.ai/v1` (`/responses`, `/models`); retired model URL
@@ -71,9 +67,8 @@ Cite the ID column.
   header), and confirm the current cookie keeps the browser signed in between
   requests and is cleared on sign-out. The passkey, code, agent and
   accessibility lines are blocked on the platform items above and do not pass
-  yet. Still platform-blocked for names: the bound Auth origin `api.identity.sylphx.com`
-  (server-side only) and the Google consent and email branding, until the
-  same-origin Auth proxy ships.
+  yet. The Auth origin is server-side only; Google consent and email branding
+  still depend on the platform.
 
 - **Live check:** on `https://puzzled.gg` a guest finishes a puzzle of their
   choice without payment or account through Connect `PuzzleService`, then

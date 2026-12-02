@@ -38,6 +38,10 @@ pub(crate) fn dest_identity_origin(raw: Option<&str>) -> String {
     dest_peel_origin(DEST_IDENTITY_ORIGIN, raw)
 }
 
+pub(crate) fn dest_current_session_origin(raw: Option<&str>) -> String {
+    dest_peel_origin("https://api.sylphx.com", raw)
+}
+
 pub(crate) fn dest_events_origin() -> String {
     dest_peel_origin(
         DEST_EVENTS_ORIGIN,
