@@ -1,6 +1,12 @@
 {
 	"name": "Tryit Plus",
 	"pricing": {
+		"craft": {
+			"active": "Atualizações frequentes",
+			"link": "Veja as novidades",
+			"verified": "Conferimos os resultados antes de registrar as pontuações.",
+			"sharing": "Compartilhe seu resultado sem revelar a resposta."
+		},
 		"twoMonthsFree": "2 meses grátis",
 		"taxExclusive": "Mais os impostos aplicáveis.",
 		"taxInclusive": "Impostos incluídos.",

@@ -1,6 +1,12 @@
 {
 	"name": "Tryit Plus",
 	"pricing": {
+		"craft": {
+			"active": "持續更新",
+			"link": "睇最新更新",
+			"verified": "我哋會先核對遊戲結果，再記錄分數。",
+			"sharing": "分享成績都唔會劇透答案。"
+		},
 		"twoMonthsFree": "免費 2 個月",
 		"taxExclusive": "另加適用稅項。",
 		"taxInclusive": "已含稅。",

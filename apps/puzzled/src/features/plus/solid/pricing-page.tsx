@@ -7,6 +7,7 @@ import {
 	usePricingOfferVisibility,
 } from '@/features/analytics/solid/pricing-offer-visit'
 import { ARCHIVE_WINDOW_DAYS } from '@/features/daily/lib/archive-days'
+import { CHANGELOG_PATH } from '@/features/marketing/changelog-path'
 import { MarketingFaq } from '@/features/marketing/solid/marketing-faq'
 import { MarketingHero } from '@/features/marketing/solid/marketing-hero'
 import { MarketingSection } from '@/features/marketing/solid/marketing-section'
@@ -140,6 +141,26 @@ function PricingBody({ data }: { data: PricingData }) {
 		'underline underline-offset-4 hover:text-foreground',
 	].join(' ')
 
+	const craftProof = (
+		<MarketingSection id="tryit-craft" class="pt-0 md:pt-0">
+			<div class="border-t border-hairline pt-3 text-sm text-muted-foreground">
+				<p class="flex flex-wrap items-baseline gap-x-1.5">
+					<span class="font-semibold text-foreground">{t('craft.active')}</span>
+					<span aria-hidden="true">·</span>
+					<a
+						href={href(CHANGELOG_PATH)}
+						class="inline-flex min-h-11 items-center gap-1 underline underline-offset-4 hover:text-foreground"
+					>
+						{t('craft.link')} <span aria-hidden="true">→</span>
+					</a>
+				</p>
+				<ul class="grid list-disc gap-x-8 gap-y-2 pl-5 md:grid-cols-3">
+					<li>{translate('footer.tagline')}</li>
+					<For each={['verified', 'sharing']}>{(key) => <li>{t(`craft.${key}`)}</li>}</For>
+				</ul>
+			</div>
+		</MarketingSection>
+	)
 	const buyerFaq = <MarketingFaq id="buyer-faq" {...data.buyerFaq} class={styles.faq} />
 	const everydayBenefitList = (
 		<ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
@@ -213,6 +234,7 @@ function PricingBody({ data }: { data: PricingData }) {
 						</ul>
 					</div>
 				</MarketingSection>
+				{craftProof}
 				{buyerFaq}
 			</main>
 		)
@@ -394,6 +416,7 @@ function PricingBody({ data }: { data: PricingData }) {
 					<span aria-hidden="true">→</span>
 				</a>
 			</MarketingSection>
+			{craftProof}
 			{buyerFaq}
 		</main>
 	)

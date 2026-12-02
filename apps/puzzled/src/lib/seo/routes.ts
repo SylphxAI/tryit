@@ -11,6 +11,7 @@
  * `/zh-CN`, `/ja`, `/es`, `/pt-BR` (exact casing, no trailing slash).
  */
 
+import { CHANGELOG_PATH } from '@/features/marketing/changelog-path'
 import {
 	COMPARISON_HUB_PATH,
 	COMPARISON_SLUGS,
@@ -47,6 +48,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
 	// Shared archive calendar; account state only controls access to dated play.
 	{ path: '/archive', changeFrequency: 'daily', priority: 0.8 },
 	{ path: '/pricing', changeFrequency: 'weekly', priority: 0.7 },
+	{ path: CHANGELOG_PATH, changeFrequency: 'weekly', priority: 0.6 },
 	...USE_CASE_SLUGS.map(
 		(slug): PublicRoute => ({
 			path: useCasePath(slug),

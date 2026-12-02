@@ -79,6 +79,7 @@ const PAGES: readonly PageCase[] = [
 		],
 	},
 	{ name: 'games', path: '/games', shell: true },
+	{ name: 'changelog', path: '/changelog', shell: true },
 	{
 		name: 'challenge',
 		path: '/challenge',

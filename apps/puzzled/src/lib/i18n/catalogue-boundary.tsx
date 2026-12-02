@@ -1,6 +1,7 @@
 /** @jsxImportSource solid-js */
 import { useLocation } from '@solidjs/router'
 import { type Component, createMemo, lazy, type ParentProps, Show } from 'solid-js'
+import { CHANGELOG_PATH } from '@/features/marketing/changelog-path'
 import {
 	prepareBrowserMessages,
 	prepareExtendedBrowserMessages,
@@ -39,7 +40,8 @@ export function CatalogueBoundary(props: ParentProps) {
 		const prefix = localeFromPathname(pathname)
 		const locale = prefix ?? defaultLocale
 		const section = pathname.split('/')[prefix ? 2 : 1]?.toLowerCase()
-		if (!section && locale === defaultLocale) return ready
+		// Changelog's route data already includes its localized shell and editorial copy.
+		if (`/${section}` === CHANGELOG_PATH || (!section && locale === defaultLocale)) return ready
 		return localeBoundary(locale, !section ? 'home' : section === 'games' ? 'core' : 'extended')
 	})
 	return (

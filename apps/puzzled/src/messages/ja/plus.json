@@ -1,6 +1,12 @@
 {
 	"name": "Tryit Plus",
 	"pricing": {
+		"craft": {
+			"active": "継続的に更新中",
+			"link": "最新情報を見る",
+			"verified": "結果を確認してからスコアを記録します。",
+			"sharing": "答えを明かさずに結果をシェアできます。"
+		},
 		"twoMonthsFree": "2か月分無料",
 		"taxExclusive": "適用される税金は別途かかります。",
 		"taxInclusive": "税込。",

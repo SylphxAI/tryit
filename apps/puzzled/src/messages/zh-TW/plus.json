@@ -1,5 +1,11 @@
 {
 	"pricing": {
+		"craft": {
+			"active": "持續更新中",
+			"link": "查看最新消息",
+			"verified": "我們會先驗證遊戲結果，再記錄分數。",
+			"sharing": "分享成績，不會透露答案。"
+		},
 		"taxExclusive": "另加適用稅費。",
 		"taxNone": "不加收增值稅或商品及服務稅。",
 		"unavailableTitle": "Tryit Plus 方案暫時無法顯示",

@@ -61,6 +61,7 @@ describe('route truth table', () => {
 			'/games',
 			'/archive',
 			'/pricing',
+			'/changelog',
 			'/use-cases/daily-word-and-logic-puzzles-online',
 			'/use-cases/family-brain-games-no-ads',
 			'/use-cases/quick-brain-break-no-sign-up',
