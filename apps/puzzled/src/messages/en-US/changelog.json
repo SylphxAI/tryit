@@ -1,23 +1,26 @@
 {
-	"title": "What's New & Craft Notes",
-	"intro": "Recent changes to how you start, solve, and share your daily puzzles, with a look at how they work.",
-	"gamesLink": "Explore today's puzzles",
-	"craftLabel": "Under the hood",
+	"intro": "New ways to start, solve and share your daily puzzles.",
+	"gamesLink": "Explore today’s puzzles",
+	"timeline": "Timeline",
+	"playToday": "Play today’s puzzles",
 	"releases": {
 		"daily-progress": {
-			"title": "Pick up where you left off",
-			"improvement": "Open a link to today’s puzzle and go straight to the board. If your saved progress doesn’t load, you can retry from the board.",
-			"craft": "The link carries your choice to play. The game checks what you’ve already picked for the day before opening the board, and a failed progress check gives you a retry rather than an empty board."
+			"title": "Open a link, land on the board",
+			"lead": "Tap a link to today’s puzzle and you go straight to the board, ready to play.",
+			"detail": "If your saved progress doesn’t load the first time, you can retry right there instead of facing an empty board.",
+			"alt": "A shared Tryit link beside a blank Five board, ready for the first guess."
 		},
 		"board-controls": {
-			"title": "Clearer clues when a move conflicts",
-			"improvement": "Cage Sudoku now tells you why a move doesn’t fit. In Sudoku, moving keyboard focus to a square selects it for your next entry.",
-			"craft": "Cage Sudoku checks both the usual Sudoku rules and the sum for each outlined group. Feedback distinguishes those checks so you know what to look at next."
+			"title": "Know why a move doesn’t fit",
+			"lead": "Cage Sudoku now tells you what’s wrong with a move: whether it breaks the usual Sudoku rules or the sum of its cage. You know where to look next.",
+			"detail": "In Sudoku, moving to a square with the keyboard now selects it, ready for your next number.",
+			"alt": "Cage Sudoku highlights a repeated number and explains what to change."
 		},
 		"share-results": {
-			"title": "Share the result, not the answer",
-			"improvement": "Share directly from the finish screen. In Hive, your result shows a tile for each word you found without giving away the words.",
-			"craft": "The Hive pattern is built from accepted words at the moment you finish. It leaves out both the letters and the word lengths so friends can still solve it themselves."
+			"title": "Share your result, not the answer",
+			"lead": "Finished a puzzle? Share straight from the finish screen.",
+			"detail": "In Hive, your result shows one tile for every word you found, with no letters and no word lengths. Friends see how you did and can still solve it themselves.",
+			"alt": "A Hive result card with one tile per word found and no letters revealed."
 		}
 	}
 }
