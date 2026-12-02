@@ -9,8 +9,8 @@ esac
 shift
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-if [[ $(keel --version) != 'keel 0.1.7208' ]]; then
-  echo "Install the matching packer: cargo install sylphx-keel-cli --version '=0.1.7208' --locked" >&2
+if [[ $(keel --version) != 'keel 0.1.7322' ]]; then
+  echo "Install the matching packer: cargo install sylphx-keel-cli --version '=0.1.7322' --locked" >&2
   exit 1
 fi
 has_out=false
