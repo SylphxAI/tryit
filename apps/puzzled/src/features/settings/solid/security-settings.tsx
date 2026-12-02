@@ -112,8 +112,14 @@ export function SecuritySettings(props: { locale: Locale; t: Translate }) {
 			>
 				<div aria-live="polite" aria-busy={sessions.loading || sessions.latest === undefined}>
 					<Switch>
-						<Match when={sessions.loading || sessions.latest === undefined}>
-							<p class="text-sm text-muted-foreground">{t('settings.security.sessionsLoading')}</p>
+						<Match when={sessions.latest === undefined}>
+							<p class="sr-only" role="status">
+								{t('settings.security.sessionsLoading')}
+							</p>
+							<div class="grid gap-2 border-b border-hairline py-4" aria-hidden="true">
+								<div class="h-4 w-36 rounded bg-muted" />
+								<div class="h-3 w-24 rounded bg-muted" />
+							</div>
 						</Match>
 						<Match when={sessions.latest} keyed>
 							{(page) => (
@@ -147,7 +153,7 @@ export function SecuritySettings(props: { locale: Locale; t: Translate }) {
 														</div>
 														<Show when={session.state === 'active'}>
 															<SettingsButton
-																disabled={!!busy()}
+																disabled={!!busy() || sessions.loading}
 																onClick={() => void submit('revoke', session.session_id)}
 															>
 																{t(
@@ -170,7 +176,7 @@ export function SecuritySettings(props: { locale: Locale; t: Translate }) {
 										</Show>
 										<Show when={page.nextCursor}>
 											<SettingsButton
-												disabled={!!busy()}
+												disabled={!!busy() || sessions.loading}
 												onClick={() => setCursor(page.nextCursor)}
 											>
 												{t('settings.sessions.nextPage')}
@@ -195,12 +201,8 @@ export function SecuritySettings(props: { locale: Locale; t: Translate }) {
 				</Show>
 				<div class="mt-4 flex flex-wrap gap-2">
 					<SettingsButton onClick={() => void refetch()} disabled={!!busy() || sessions.loading}>
-						<RefreshCw
-							class="h-4 w-4"
-							classList={{ 'animate-spin': sessions.loading }}
-							aria-hidden="true"
-						/>
-						{t('settings.sessions.retry')}
+						<RefreshCw class="h-4 w-4" aria-hidden="true" />
+						{t(sessions.loading ? 'settings.security.sessionsLoading' : 'settings.sessions.retry')}
 					</SettingsButton>
 					<SettingsButton tone="danger" disabled={!!busy()} onClick={() => void submit('signout')}>
 						<LogOut class="h-4 w-4" aria-hidden="true" />

@@ -93,7 +93,7 @@ for (const viewport of [
 		expect(consoleErrors).toEqual([])
 		const footerLink = page.getByRole('contentinfo').getByRole('link', { name: "What's new" })
 		await expect(footerLink).toHaveAttribute('href', '/changelog')
-		if (viewport.width === 390) await expect(page.locator('.site-tab-bar')).toBeVisible()
+		if (viewport.width === 390) await expect(page.locator('.site-tab-bar')).toBeHidden()
 		await footerLink.evaluate((element) => element.scrollIntoView({ block: 'center' }))
 		await expect(footerLink).toBeInViewport({ ratio: 1 })
 		expect(

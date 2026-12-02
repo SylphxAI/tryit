@@ -210,7 +210,7 @@ for (const viewport of [
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
 			if (mobile) {
 				const stripBox = (await strip.boundingBox())!
-				const dock = (await page.locator('.site-tab-bar').boundingBox())!
+				const dock = (await page.locator('[data-consent-banner]').boundingBox())!
 				expect(stripBox.y + stripBox.height).toBeLessThanOrEqual(dock.y)
 			}
 		})

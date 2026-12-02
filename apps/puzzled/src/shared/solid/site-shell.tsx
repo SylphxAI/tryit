@@ -1,11 +1,20 @@
 /** @jsxImportSource solid-js */
-import { CalendarDays, ChartNoAxesColumn, CircleUserRound, LayoutGrid, Sun } from 'lucide-solid'
+import { useIsRouting } from '@solidjs/router'
+import {
+	CalendarDays,
+	ChartNoAxesColumn,
+	CircleUserRound,
+	LayoutGrid,
+	Menu,
+	Sun,
+} from 'lucide-solid'
 import { For, type ParentProps, Show } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 import { CrossPromo } from '@/features/cross-promo/solid/cross-promo'
 import wordmark from '../../../../../brand/wordmark.json'
 import { ConsentBanner, CookieSettings } from './consent-banner'
 import { LanguageMenu } from './language-menu'
+import './site-dock.css'
 import type { SiteShellData } from './site-shell-data'
 
 const icons = {
@@ -17,8 +26,9 @@ const icons = {
 }
 
 export function SiteShell(props: ParentProps<{ data: SiteShellData; signedIn?: boolean }>) {
+	const routing = useIsRouting()
 	return (
-		<div class="site-shell flex min-h-dvh flex-col">
+		<div class="site-shell flex min-h-dvh flex-col" data-route-pending={routing() || undefined}>
 			<a
 				href="#main-content"
 				rel="external"
@@ -30,7 +40,7 @@ export function SiteShell(props: ParentProps<{ data: SiteShellData; signedIn?: b
 				<div class="page-shell-wide flex h-14 items-center gap-2 md:h-16">
 					<a
 						href={props.data.home}
-						class="pressable flex min-h-11 items-center gap-2"
+						class="site-brand pressable flex min-h-11 shrink-0 items-center gap-2"
 						aria-label="Tryit"
 					>
 						{/* biome-ignore lint/performance/noImgElement: static SVG with intrinsic size */}
@@ -39,6 +49,36 @@ export function SiteShell(props: ParentProps<{ data: SiteShellData; signedIn?: b
 							<path d={wordmark.path} fill="currentColor" />
 						</svg>
 					</a>
+					<nav class="site-consent-menu relative" aria-label={props.data.mainNav}>
+						<details
+							onKeyDown={(event) => {
+								if (event.key !== 'Escape' || !event.currentTarget.open) return
+								event.preventDefault()
+								event.currentTarget.open = false
+								event.currentTarget.querySelector('summary')?.focus()
+							}}
+						>
+							<summary
+								class="chrome-control grid min-h-11 min-w-11 cursor-pointer list-none place-items-center rounded-lg"
+								aria-label={props.data.mainNav}
+							>
+								<Menu size={21} aria-hidden="true" />
+							</summary>
+							<div class="absolute top-full left-0 z-10 min-w-40 rounded-xl border border-hairline bg-background p-1.5 shadow-md">
+								<For each={props.data.tabs}>
+									{(tab) => (
+										<a
+											class="chrome-control flex px-3 text-sm"
+											href={tab.href}
+											aria-current={tab.active ? 'page' : undefined}
+										>
+											{tab.title}
+										</a>
+									)}
+								</For>
+							</div>
+						</details>
+					</nav>
 					<nav class="ml-6 hidden items-center gap-1 md:flex" aria-label={props.data.mainNav}>
 						<For each={props.data.tabs.slice(0, 4)}>
 							{(tab) => (
@@ -86,6 +126,7 @@ export function SiteShell(props: ParentProps<{ data: SiteShellData; signedIn?: b
 					</div>
 				</div>
 			</header>
+			<div class="site-route-pending" aria-hidden="true" />
 			{props.children}
 			<footer class="site-footer border-t border-hairline">
 				<div class="page-shell-wide space-y-4 py-8 text-sm text-muted-foreground">

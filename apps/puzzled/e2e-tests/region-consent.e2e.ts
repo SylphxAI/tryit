@@ -120,7 +120,7 @@ for (const viewport of [
 			expect((await page.request.get('/manifest.webmanifest')).status()).toBe(200)
 			const metric = await banner(page).evaluate((el) => {
 				const buttons = [...el.querySelectorAll('[data-consent-choices] button')]
-				const nav = document.querySelector('nav.fixed')?.getBoundingClientRect()
+				const nav = document.querySelector('.site-tab-bar')?.getBoundingClientRect()
 				const bar = el.getBoundingClientRect()
 				const boxes = buttons.map((button) => button.getBoundingClientRect())
 				return {
@@ -139,9 +139,8 @@ for (const viewport of [
 			})
 			const mobile = viewport.width < 768
 			expect(metric.height).toBeLessThanOrEqual(mobile ? 83 : 60)
-			if (mobile) expect(metric.navTop).not.toBeNull()
-			else expect(metric.navTop).toBeNull()
-			expect(metric.bottom).toBeCloseTo(metric.navTop ?? metric.viewportBottom, 0)
+			expect(metric.navTop).toBeNull()
+			expect(metric.bottom).toBeCloseTo(metric.viewportBottom, 0)
 			expect(metric.choices).toEqual(['Decline', 'Accept', 'Analytics only'])
 			expect(metric.equalStyle).toBe(true)
 			expect(metric.buttonHeight).toBeGreaterThanOrEqual(44)

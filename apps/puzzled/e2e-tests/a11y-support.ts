@@ -162,7 +162,7 @@ export async function targetOffenders(page: Page, selector: string): Promise<Tar
 export const SHELL_TARGET_SELECTOR =
 	'header a[href], header button, header summary, nav[aria-label] a[href], nav[aria-label] button, footer a[href]'
 
-export const languageTrigger = (page: Page) => page.locator('header details > summary')
+export const languageTrigger = (page: Page) => page.locator('.site-header-language summary')
 export const languageOptions = (page: Page) => page.locator('header [data-language-options]')
 
 /**

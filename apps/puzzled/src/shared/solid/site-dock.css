@@ -1,0 +1,48 @@
+.site-consent-menu {
+	display: none;
+}
+
+/* The privacy prompt ends at the safe area, whether fixed or in the play flex layout. */
+.site-shell > .consent-bar {
+	padding-bottom: var(--spacing-safe-bottom);
+}
+
+@media (width < 768px) {
+	/* Only one bottom surface at a time. On browse pages keep navigation in
+	   reach from the header; the full-screen board already has its own exit. */
+	html:has(.site-shell > .consent-bar) {
+		--mobile-tab-clearance: 0px;
+	}
+
+	.site-shell:has(> .consent-bar) > .site-tab-bar {
+		display: none;
+	}
+
+	.site-shell:has(> .consent-bar):not(:has([data-play-canvas])) .site-consent-menu {
+		display: block;
+	}
+
+	.site-shell:has(> .consent-bar) .site-brand svg {
+		display: none;
+	}
+
+	.site-shell {
+		--play-tab-budget: calc(var(--spacing-bottom-nav-height) + 1px + var(--spacing-safe-bottom));
+	}
+}
+
+/* While the router waits, keep the current page visible and acknowledge the tap
+   without simulating progress or adding layout-affecting chrome. */
+.site-route-pending {
+	position: fixed;
+	inset: env(safe-area-inset-top, 0px) 0 auto;
+	z-index: calc(var(--z-index-header) + 1);
+	block-size: 2px;
+	background: var(--color-accent-warm);
+	pointer-events: none;
+	visibility: hidden;
+}
+
+.site-shell[data-route-pending] > .site-route-pending {
+	visibility: visible;
+}
