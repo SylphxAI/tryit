@@ -29,7 +29,6 @@
 		"individualBody": "For one player.",
 		"family": "Tryit Family",
 		"familyBody": "Up to {count} people, each with their own stats and streaks.",
-
 		"monthly": "Monthly",
 		"yearly": "Yearly",
 		"weekendPass": "{days}-day pass",
@@ -38,7 +37,6 @@
 		"perMonth": "per month",
 		"currencyLabel": "Currency",
 		"perYear": "per year",
-
 		"includesAllGames": "All {count} daily games",
 		"includesPractice": "Unlimited practice in {practiceCount} games",
 		"includesArchive": "Puzzles from the past {days} days",
@@ -52,7 +50,6 @@
 		"subscribing": "Opening checkout...",
 		"currentPlan": "You have Tryit Plus",
 		"manage": "Manage your subscription",
-
 		"checkoutCancelled": "Checkout was cancelled. You have not been charged.",
 		"alreadySubscribed": "You already have Tryit Plus.",
 		"immediateSupplyConsent": "I want access now and understand I lose the 14-day cancellation right.",
@@ -60,10 +57,8 @@
 		"consentRequired": "Please tick the box to continue.",
 		"offerLead": "Play all {count} games, revisit puzzles from the past {days} days, and track your progress in each.",
 		"planChoice": "Choose a plan",
-
 		"billedMonthly": "billed monthly",
 		"billedYearly": "billed yearly",
-
 		"continueToPayment": "Continue to payment",
 		"startPlus": "Start Tryit Plus",
 		"renewsYearly": "Renews every year at {price} until you cancel. Cancel any time in Settings.",
@@ -113,6 +108,7 @@
 		"title": "Every game for {days} days",
 		"price": "{price} once · no renewal",
 		"cta": "See the {days}-day pass",
+		"free": "Keep playing free",
 		"tomorrow": "Come back tomorrow"
 	},
 	"offer": {
@@ -131,6 +127,7 @@
 	"subscription": {
 		"title": "Subscription",
 		"description": "Your Tryit Plus plan, payments and family.",
+		"free": "You are on the free plan: any 3 of 19 puzzles, every day.",
 		"closed": "Tryit Plus is not on sale yet. Every game is free for now.",
 		"checkoutPending": "Confirming your subscription. This page will update automatically. If it takes longer, refresh this page.",
 		"checkoutSuccess": "Welcome to Tryit Plus. Every game and the archive are open.",

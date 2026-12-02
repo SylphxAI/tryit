@@ -29,7 +29,6 @@
 		"individualBody": "1人用です。",
 		"family": "Tryit Plus ファミリー",
 		"familyBody": "最大{count}人まで。それぞれ自分の統計と連続記録を持てます。",
-
 		"monthly": "月額",
 		"yearly": "年額",
 		"weekendPass": "{days}日間パス",
@@ -38,7 +37,6 @@
 		"perMonth": "月あたり",
 		"currencyLabel": "通貨",
 		"perYear": "年あたり",
-
 		"includesAllGames": "全{count}種類の日替わりゲーム",
 		"includesPractice": "{practiceCount}種類のゲームで練習し放題",
 		"includesArchive": "過去{days}日分のパズル",
@@ -52,7 +50,6 @@
 		"subscribing": "お支払い画面を開いています...",
 		"currentPlan": "Tryit Plusをご利用中です",
 		"manage": "サブスクリプションを管理",
-
 		"checkoutCancelled": "お支払いはキャンセルされました。料金は請求されていません。",
 		"alreadySubscribed": "すでにTryit Plusをご利用中です。",
 		"immediateSupplyConsent": "すぐに利用を開始したいため、14日間の解約権を失うことを理解しました。",
@@ -60,10 +57,8 @@
 		"consentRequired": "続けるには、チェックボックスにチェックを入れてください。",
 		"offerLead": "全{count}ゲームと過去{days}日分のパズルを楽しみながら、ゲームごとの上達を確認できます。",
 		"planChoice": "プランを選ぶ",
-
 		"billedMonthly": "毎月請求",
 		"billedYearly": "年1回請求",
-
 		"continueToPayment": "お支払いへ進む",
 		"startPlus": "Tryit Plusを始める",
 		"renewsYearly": "解約するまで、毎年{price}で自動更新されます。設定からいつでも解約できます。",
@@ -113,6 +108,7 @@
 		"title": "{days}日間すべてのゲーム",
 		"price": "{price}・1回払い・自動更新なし",
 		"cta": "{days}日間パスを見る",
+		"free": "無料で遊び続ける",
 		"tomorrow": "また明日"
 	},
 	"offer": {
@@ -131,6 +127,7 @@
 	"subscription": {
 		"title": "サブスクリプション",
 		"description": "Tryit Plusのプラン、お支払い、ファミリーの設定です。",
+		"free": "無料プランをご利用中です。19種から毎日好きな3つのパズルを遊べます。",
 		"closed": "Tryit Plusはまだ販売前です。今のところ、すべてのゲームが無料です。",
 		"checkoutPending": "サブスクリプションを確認しています。このページは自動更新されます。時間がかかる場合は再読み込みしてください。",
 		"checkoutSuccess": "Tryit Plusへようこそ。すべてのゲームとアーカイブをご利用いただけます。",
