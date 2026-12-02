@@ -81,7 +81,9 @@ export function HomeDayLead(props: {
 				</span>
 			</div>
 			<div class="home-featured-content p-3 sm:p-5">
-				<p class="text-xs font-semibold text-muted-foreground">{t('home.lineup.freeToday')}</p>
+				<p class="home-featured-kicker w-fit rounded-md bg-accent px-2 py-1 text-xs font-bold text-foreground">
+					{t('home.lineup.freeToday')}
+				</p>
 				<div class="flex items-baseline justify-between gap-3">
 					<p class="home-featured-title font-display text-[1.5rem] leading-tight font-extrabold sm:text-[2rem]">
 						{page.featured.name}
