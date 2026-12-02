@@ -4,7 +4,6 @@
 		"craft": {
 			"active": "Actively updated",
 			"link": "See what's new",
-			"free": "Pick any three daily puzzles free, no account needed.",
 			"verified": "We check puzzle results before recording scores.",
 			"sharing": "Share your result without giving away the answer."
 		},
@@ -114,7 +113,6 @@
 		"title": "Every game for {days} days",
 		"price": "{price} once · no renewal",
 		"cta": "See the {days}-day pass",
-		"free": "Keep playing free",
 		"tomorrow": "Come back tomorrow"
 	},
 	"offer": {
@@ -133,7 +131,6 @@
 	"subscription": {
 		"title": "Subscription",
 		"description": "Your Tryit Plus plan, payments and family.",
-		"free": "You are on the free plan: any 3 of 19 puzzles, every day.",
 		"closed": "Tryit Plus is not on sale yet. Every game is free for now.",
 		"checkoutPending": "Confirming your subscription. This page will update automatically. If it takes longer, refresh this page.",
 		"checkoutSuccess": "Welcome to Tryit Plus. Every game and the archive are open.",

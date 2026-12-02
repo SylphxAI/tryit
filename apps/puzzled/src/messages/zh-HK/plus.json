@@ -4,7 +4,6 @@
 		"craft": {
 			"active": "持續更新",
 			"link": "睇最新更新",
-			"free": "每日免費任揀三款遊戲，唔使開帳戶。",
 			"verified": "我哋會先核對遊戲結果，再記錄分數。",
 			"sharing": "分享成績都唔會劇透答案。"
 		},
@@ -114,7 +113,6 @@
 		"title": "{days} 日任玩全部遊戲",
 		"price": "{price} 一次性 · 唔會續費",
 		"cta": "睇 {days} 日通行證",
-		"free": "繼續免費玩",
 		"tomorrow": "聽日再嚟"
 	},
 	"offer": {
@@ -133,7 +131,6 @@
 	"subscription": {
 		"title": "訂閱",
 		"description": "你的 Tryit Plus 方案、付款和家庭成員。",
-		"free": "你正使用免費方案：19 款謎題每日任揀 3 款免費。",
 		"closed": "Tryit Plus 尚未開售，現時所有遊戲免費。",
 		"checkoutPending": "正在確認你的訂閱。此頁面將自動更新；如等候較久，請重新整理。",
 		"checkoutSuccess": "歡迎加入 Tryit Plus。全部遊戲和往日題庫已經開放。",

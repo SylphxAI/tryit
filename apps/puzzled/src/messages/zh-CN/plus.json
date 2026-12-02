@@ -4,7 +4,6 @@
 		"craft": {
 			"active": "持续更新",
 			"link": "查看最新动态",
-			"free": "每天任选三款游戏免费玩，无需注册。",
 			"verified": "我们会先验证游戏结果，再记录分数。",
 			"sharing": "分享成绩，不会透露答案。"
 		},
@@ -114,7 +113,6 @@
 		"title": "{days} 天畅玩全部游戏",
 		"price": "{price} 一次性 · 不会续费",
 		"cta": "查看 {days} 天通行证",
-		"free": "继续免费玩",
 		"tomorrow": "明天再来"
 	},
 	"offer": {
@@ -133,7 +131,6 @@
 	"subscription": {
 		"title": "订阅",
 		"description": "你的 Tryit Plus 方案、付款和家庭成员。",
-		"free": "你正在使用免费方案：19 款谜题每天任选 3 款免费。",
 		"closed": "Tryit Plus 尚未开售，目前所有游戏免费。",
 		"checkoutPending": "正在确认你的订阅。此页面将自动更新；如等待较久，请刷新页面。",
 		"checkoutSuccess": "欢迎加入 Tryit Plus。全部游戏和往日题库已开放。",

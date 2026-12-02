@@ -1,5 +1,6 @@
 import { APP_NAME } from '@/lib/config/app'
 import type { Locale } from '@/lib/i18n/config'
+import type { Translate } from '@/lib/i18n/translate'
 import { PRODUCTION_SITE_ORIGIN } from '@/lib/site-origin'
 
 import { CHANGELOG_PATH } from '../changelog-path'
@@ -11,37 +12,20 @@ const releases = [
 	{ id: 'share-results', date: '2026-11-27' },
 ] as const
 
-type ReleaseId = (typeof releases)[number]['id']
-type ChangelogCopy = {
-	title: string
-	intro: string
-	gamesLink: string
-	craftLabel: string
-	releases: Record<ReleaseId, { title: string; improvement: string; craft: string }>
-}
-
-// Keep release copy in the route's server data, out of shared player bundles.
-const loadCopy = {
-	'en-US': () => import('@/messages/en-US/changelog.json'),
-	'zh-HK': () => import('@/messages/zh-HK/changelog.json'),
-	'zh-TW': () => import('@/messages/zh-TW/changelog.json'),
-	'zh-CN': () => import('@/messages/zh-CN/changelog.json'),
-	ja: () => import('@/messages/ja/changelog.json'),
-	es: () => import('@/messages/es/changelog.json'),
-	'pt-BR': () => import('@/messages/pt-BR/changelog.json'),
-} satisfies Record<Exclude<Locale, 'en-GB'>, () => Promise<{ default: ChangelogCopy }>>
-
-export async function readChangelog(locale: Locale) {
-	const { default: copy } = await loadCopy[locale === 'en-GB' ? 'en-US' : locale]()
+export function changelogNotes(locale: Locale, translate: Translate) {
 	const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' })
+	const t = (field: 'title' | 'intro' | 'gamesLink' | 'craftLabel') =>
+		translate(`changelog.${field}`)
 	return {
-		title: copy.title,
-		intro: copy.intro,
-		gamesLink: copy.gamesLink,
-		craftLabel: copy.craftLabel,
+		title: t('title'),
+		intro: t('intro'),
+		gamesLink: t('gamesLink'),
+		craftLabel: t('craftLabel'),
 		releases: releases.map((release) => ({
 			...release,
-			...copy.releases[release.id],
+			title: translate(`changelog.releases.${release.id}.title`),
+			improvement: translate(`changelog.releases.${release.id}.improvement`),
+			craft: translate(`changelog.releases.${release.id}.craft`),
 			dateLabel: date.format(new Date(release.date)),
 		})),
 	}

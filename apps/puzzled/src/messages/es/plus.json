@@ -4,7 +4,6 @@
 		"craft": {
 			"active": "En constante actualización",
 			"link": "Ver las novedades",
-			"free": "Juega gratis a tres juegos diarios a tu elección, sin cuenta.",
 			"verified": "Comprobamos los resultados antes de registrar las puntuaciones.",
 			"sharing": "Comparte tu resultado sin desvelar la solución."
 		},
@@ -114,7 +113,6 @@
 		"title": "Todos los juegos durante {days} días",
 		"price": "{price} una vez · sin renovación",
 		"cta": "Ver el pase de {days} días",
-		"free": "Seguir jugando gratis",
 		"tomorrow": "Vuelve mañana"
 	},
 	"offer": {
@@ -133,7 +131,6 @@
 	"subscription": {
 		"title": "Suscripción",
 		"description": "Tu plan de Tryit Plus, pagos y familia.",
-		"free": "Estás en el plan gratuito: 3 de los 19 puzzles a tu elección, todos los días.",
 		"closed": "Tryit Plus todavía no está a la venta. Por ahora todos los juegos son gratis.",
 		"checkoutPending": "Estamos confirmando tu suscripción. Esta página se actualizará automáticamente. Si tarda más, actualiza la página.",
 		"checkoutSuccess": "Te damos la bienvenida a Tryit Plus. Todos los juegos y el archivo están abiertos.",

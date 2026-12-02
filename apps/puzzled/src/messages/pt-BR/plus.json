@@ -4,7 +4,6 @@
 		"craft": {
 			"active": "Atualizações frequentes",
 			"link": "Veja as novidades",
-			"free": "Escolha três desafios diários grátis, sem criar conta.",
 			"verified": "Conferimos os resultados antes de registrar as pontuações.",
 			"sharing": "Compartilhe seu resultado sem revelar a resposta."
 		},
@@ -114,7 +113,6 @@
 		"title": "Todos os jogos por {days} dias",
 		"price": "{price} uma vez · sem renovação",
 		"cta": "Ver o passe de {days} dias",
-		"free": "Continuar jogando grátis",
 		"tomorrow": "Volte amanhã"
 	},
 	"offer": {
@@ -133,7 +131,6 @@
 	"subscription": {
 		"title": "Assinatura",
 		"description": "Seu plano Tryit Plus, pagamentos e família.",
-		"free": "Você está no plano grátis: 3 dos 19 desafios à sua escolha, todos os dias.",
 		"closed": "O Tryit Plus ainda não está à venda. Por enquanto, todos os jogos são grátis.",
 		"checkoutPending": "Estamos confirmando sua assinatura. Esta página será atualizada automaticamente. Se demorar mais, atualize a página.",
 		"checkoutSuccess": "Boas-vindas ao Tryit Plus. Todos os jogos e o arquivo estão liberados.",

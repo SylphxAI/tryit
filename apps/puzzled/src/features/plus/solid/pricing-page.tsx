@@ -155,7 +155,8 @@ function PricingBody({ data }: { data: PricingData }) {
 					</a>
 				</p>
 				<ul class="grid list-disc gap-x-8 gap-y-2 pl-5 md:grid-cols-3">
-					<For each={['free', 'verified', 'sharing']}>{(key) => <li>{t(`craft.${key}`)}</li>}</For>
+					<li>{translate('footer.tagline')}</li>
+					<For each={['verified', 'sharing']}>{(key) => <li>{t(`craft.${key}`)}</li>}</For>
 				</ul>
 			</div>
 		</MarketingSection>

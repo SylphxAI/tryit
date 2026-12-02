@@ -3,7 +3,6 @@
 		"craft": {
 			"active": "持續更新中",
 			"link": "查看最新消息",
-			"free": "每天任選三款遊戲免費玩，不需要帳號。",
 			"verified": "我們會先驗證遊戲結果，再記錄分數。",
 			"sharing": "分享成績，不會透露答案。"
 		},
@@ -94,7 +93,6 @@
 		"milestoneBody": "Tryit Plus 開放全部 {count} 款遊戲、過往題庫以及每款遊戲的統計。每天任選 3 款謎題繼續免費。"
 	},
 	"subscription": {
-		"free": "你正在使用免費方案：19 款謎題每天任選 3 款免費。",
 		"closed": "Tryit Plus 尚未開賣，目前所有遊戲免費。",
 		"checkoutPending": "正在確認你的訂閱。此頁面將自動更新；如等候較久，請重新整理頁面。",
 		"checkoutSuccess": "歡迎加入 Tryit Plus。全部遊戲和過往題庫已經開放。",

@@ -19,20 +19,21 @@ const readPage = query(async (localeParam: string) => {
 	if (!event) throw new Error('Changelog needs a request')
 	const { request } = event
 	event.response.headers.set('Cache-Control', 'private, no-store')
-	const [{ changelogApplication, readChangelog }, { canonicalSiteOrigin }, { readSignedIn }] =
+	const [{ changelogApplication, changelogNotes }, { canonicalSiteOrigin }, { readSignedIn }] =
 		await Promise.all([
 			import('@/features/marketing/lib/changelog'),
 			import('@/lib/site-origin-request'),
 			import('@/lib/identity/signed-in'),
 		])
 	const locale = isValidLocale(localeParam) ? localeParam : defaultLocale
-	const [notes, signedIn] = await Promise.all([readChangelog(locale), readSignedIn(request)])
+	const t = createTranslator(locale)
+	const notes = changelogNotes(locale, t)
 	return {
 		notes,
-		signedIn,
+		signedIn: await readSignedIn(request),
 		application: changelogApplication,
 		gamesHref: localizedPath(locale, '/games'),
-		shell: siteShellData(locale, CHANGELOG_PATH, createTranslator(locale), new Date()),
+		shell: siteShellData(locale, CHANGELOG_PATH, t, new Date()),
 		meta: pageMetadata({
 			locale,
 			path: CHANGELOG_PATH,
