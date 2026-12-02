@@ -13,14 +13,15 @@ describe('Sylphx Auth client', () => {
 	test('config needs both keys and honors the bound Auth origin', () => {
 		expect(authConfig(env)).toEqual({
 			url: 'https://auth.example',
+			currentSessionOrigin: 'https://auth.example',
 			publishableKey: 'sylphx_pk_test_1',
 			secretKey: 'identity_org_key_1',
 			instanceId: `organization-${instanceId}`,
 		})
 		expect(authConfig({ SYLPHX_PUBLISHABLE_KEY: 'pk' })).toBeNull()
-		expect(authConfig({ SYLPHX_PUBLISHABLE_KEY: 'pk', SYLPHX_AUTH_SECRET_KEY: 'sk' })?.url).toBe(
-			'https://api.identity.sylphx.com',
-		)
+		const unbound = authConfig({ SYLPHX_PUBLISHABLE_KEY: 'pk', SYLPHX_AUTH_SECRET_KEY: 'sk' })
+		expect(unbound?.currentSessionOrigin).toBe('https://api.sylphx.com')
+		expect(unbound?.url).not.toBe(unbound?.currentSessionOrigin)
 	})
 
 	test("Auth's new-user flag wins; otherwise a just-created account is new", () => {
@@ -42,8 +43,9 @@ describe('Sylphx Auth client', () => {
 		})
 		const own = 'organization-0199aa10-7b2c-7d3e-8f00-00000000c0de'
 		const answer = (project?: string) => {
-			globalThis.fetch = (async (_url: string, init?: RequestInit) =>
+			globalThis.fetch = (async (url: string, init?: RequestInit) =>
 				// The fake Auth requires the product's own caller key.
+				url !== 'https://session.example/v1/sessions/current' ||
 				(init?.headers as Record<string, string>)?.['x-sylphx-caller-key'] !== 'pk'
 					? new Response('{}', { status: 401 })
 					: new Response(
@@ -55,7 +57,12 @@ describe('Sylphx Auth client', () => {
 							}),
 						)) as unknown as typeof fetch
 		}
-		const config = { url: 'https://auth.example', publishableKey: 'pk', secretKey: 'sk' }
+		const config = {
+			url: 'https://auth.example',
+			currentSessionOrigin: 'https://session.example',
+			publishableKey: 'pk',
+			secretKey: 'sk',
+		}
 
 		test("reads the times of a session of this product's own Auth instance", async () => {
 			answer(own)

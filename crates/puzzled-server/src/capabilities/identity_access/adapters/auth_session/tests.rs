@@ -16,10 +16,10 @@ fn runtime_auth_honors_the_bound_origin() {
         "SYLPHX_PUBLISHABLE_KEY" => Some("pk-test".to_string()),
         _ => None,
     });
-    assert_eq!(auth.auth_url, "https://bound-auth.example");
+    assert_eq!(auth.current_session_origin, "https://bound-auth.example");
     assert_eq!(
-        AuthSessions::from_settings(|_| None).auth_url,
-        "https://api.identity.sylphx.com"
+        AuthSessions::from_settings(|_| None).current_session_origin,
+        "https://api.sylphx.com"
     );
 }
 

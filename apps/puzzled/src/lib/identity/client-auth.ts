@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { destIdentityProjectId } from './credentials'
-import { authIdValue, destIdentityOrigin } from './dest'
+import { authIdValue, destCurrentSessionOrigin, destIdentityOrigin } from './dest'
 
 /**
  * Tryit's players are end users of its own Sylphx Auth instance, reached
@@ -24,6 +24,7 @@ export const NEW_USER_WINDOW_SECONDS = 600
 
 export type AuthConfig = {
 	url: string
+	currentSessionOrigin: string
 	publishableKey: string
 	secretKey: string
 	instanceId?: string
@@ -46,6 +47,7 @@ export function authConfig(
 	if (!publishableKey || !secretKey) return null
 	return {
 		url: destIdentityOrigin(env.SYLPHX_AUTH_URL),
+		currentSessionOrigin: destCurrentSessionOrigin(env.SYLPHX_AUTH_URL),
 		publishableKey,
 		secretKey,
 		instanceId: destIdentityProjectId(env),
@@ -63,7 +65,7 @@ export class AuthCallError extends Error {
 }
 
 async function call<T>(
-	config: AuthConfig,
+	config: Pick<AuthConfig, 'url'>,
 	path: string,
 	init: {
 		method?: string
@@ -177,7 +179,7 @@ export async function sessionTimes(
 				projectId?: string
 			}
 		}
-	}>(config, '/v1/sessions/current', {
+	}>({ url: config.currentSessionOrigin }, '/v1/sessions/current', {
 		method: 'GET',
 		bearer: token,
 		userAgent,

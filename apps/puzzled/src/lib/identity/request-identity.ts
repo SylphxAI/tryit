@@ -2,7 +2,13 @@ import 'server-only'
 
 import { env } from '../env'
 import { destIdentityCredential, destIdentityProjectId, destProductCredential } from './credentials'
-import { destIdentityJson, destIdentityOrigin, destIdentityUser, type IdentityUser } from './dest'
+import {
+	destCurrentSessionOrigin,
+	destIdentityJson,
+	destIdentityOrigin,
+	destIdentityUser,
+	type IdentityUser,
+} from './dest'
 import { readSessionToken } from './session-cookie'
 
 export { readSessionToken as requestSessionToken }
@@ -27,7 +33,7 @@ export async function resolveUser(
 	if (!callerKey) return null
 	try {
 		const current = await destIdentityJson(
-			destIdentityOrigin(env.SYLPHX_AUTH_URL),
+			destCurrentSessionOrigin(env.SYLPHX_AUTH_URL),
 			'/v1/sessions/current',
 			{
 				credential: token,
