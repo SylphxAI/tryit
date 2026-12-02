@@ -29,6 +29,7 @@
 		"individualBody": "供一位玩家使用。",
 		"family": "Tryit Plus 家庭方案",
 		"familyBody": "最多 {count} 人使用，各自保留統計和連續紀錄。",
+
 		"monthly": "按月",
 		"yearly": "按年",
 		"weekendPass": "{days} 日通行證",
@@ -37,6 +38,7 @@
 		"perMonth": "每月",
 		"currencyLabel": "貨幣",
 		"perYear": "每年",
+
 		"includesAllGames": "玩齊每日 {count} 款遊戲",
 		"includesPractice": "{practiceCount} 款遊戲，想練幾多次都得",
 		"includesArchive": "過去 {days} 日的題目",
@@ -50,6 +52,7 @@
 		"subscribing": "正在開啟付款頁面⋯⋯",
 		"currentPlan": "你已訂閱 Tryit Plus",
 		"manage": "管理訂閱",
+
 		"checkoutCancelled": "已取消付款，你沒有被收費。",
 		"alreadySubscribed": "你已訂閱 Tryit Plus。",
 		"immediateSupplyConsent": "我要即時使用，並明白我會失去 14 日取消權。",
@@ -57,8 +60,10 @@
 		"consentRequired": "請剔選方格以繼續。",
 		"offerLead": "玩齊全部 {count} 款遊戲，重玩過去 {days} 日的謎題，睇返自己每款遊戲的進度。",
 		"planChoice": "選擇方案",
+
 		"billedMonthly": "每月收費",
 		"billedYearly": "每年收費",
+
 		"continueToPayment": "繼續付款",
 		"startPlus": "開始使用 Tryit Plus",
 		"renewsYearly": "每年以 {price} 自動續期，直至你取消。可隨時在「設定」中取消。",

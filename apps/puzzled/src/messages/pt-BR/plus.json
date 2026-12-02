@@ -29,6 +29,7 @@
 		"individualBody": "Para um jogador.",
 		"family": "Tryit Plus Família",
 		"familyBody": "Até {count} pessoas, cada uma com suas próprias estatísticas e sequências.",
+
 		"monthly": "Mensal",
 		"yearly": "Anual",
 		"weekendPass": "Passe de {days} dias",
@@ -37,6 +38,7 @@
 		"perMonth": "por mês",
 		"currencyLabel": "Moeda",
 		"perYear": "por ano",
+
 		"includesAllGames": "Todos os {count} jogos diários",
 		"includesPractice": "Prática ilimitada em {practiceCount} jogos",
 		"includesArchive": "Desafios dos últimos {days} dias",
@@ -50,6 +52,7 @@
 		"subscribing": "Abrindo o pagamento...",
 		"currentPlan": "Você tem o Tryit Plus",
 		"manage": "Gerenciar sua assinatura",
+
 		"checkoutCancelled": "O pagamento foi cancelado. Você não foi cobrado.",
 		"alreadySubscribed": "Você já tem o Tryit Plus.",
 		"immediateSupplyConsent": "Quero acesso imediato e entendo que perco o direito de arrependimento de 14 dias.",
@@ -57,8 +60,10 @@
 		"consentRequired": "Marque a caixa para continuar.",
 		"offerLead": "Jogue os {count} jogos, volte aos desafios dos últimos {days} dias e acompanhe seu progresso em cada jogo.",
 		"planChoice": "Escolha um plano",
+
 		"billedMonthly": "cobrança mensal",
 		"billedYearly": "cobrança anual",
+
 		"continueToPayment": "Continuar para o pagamento",
 		"startPlus": "Começar com o Tryit Plus",
 		"renewsYearly": "Renova todo ano por {price} até você cancelar. Cancele quando quiser em Configurações.",

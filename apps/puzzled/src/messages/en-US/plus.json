@@ -29,6 +29,7 @@
 		"individualBody": "For one player.",
 		"family": "Tryit Family",
 		"familyBody": "Up to {count} people, each with their own stats and streaks.",
+
 		"monthly": "Monthly",
 		"yearly": "Yearly",
 		"weekendPass": "{days}-day pass",
@@ -37,6 +38,7 @@
 		"perMonth": "per month",
 		"currencyLabel": "Currency",
 		"perYear": "per year",
+
 		"includesAllGames": "All {count} daily games",
 		"includesPractice": "Unlimited practice in {practiceCount} games",
 		"includesArchive": "Puzzles from the past {days} days",
@@ -50,6 +52,7 @@
 		"subscribing": "Opening checkout...",
 		"currentPlan": "You have Tryit Plus",
 		"manage": "Manage your subscription",
+
 		"checkoutCancelled": "Checkout was cancelled. You have not been charged.",
 		"alreadySubscribed": "You already have Tryit Plus.",
 		"immediateSupplyConsent": "I want access now and understand I lose the 14-day cancellation right.",
@@ -57,8 +60,10 @@
 		"consentRequired": "Please tick the box to continue.",
 		"offerLead": "Play all {count} games, revisit puzzles from the past {days} days, and track your progress in each.",
 		"planChoice": "Choose a plan",
+
 		"billedMonthly": "billed monthly",
 		"billedYearly": "billed yearly",
+
 		"continueToPayment": "Continue to payment",
 		"startPlus": "Start Tryit Plus",
 		"renewsYearly": "Renews every year at {price} until you cancel. Cancel any time in Settings.",
