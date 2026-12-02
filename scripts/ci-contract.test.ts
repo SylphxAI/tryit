@@ -28,7 +28,8 @@ const reusable = new Set([
 	'SylphxAI/.github/.github/workflows/rust-check.yml@main',
 	'./.github/workflows/verify.yml',
 ])
-const mobileReleaseRunner = ['self-hosted', 'macos', 'standard', 'sylphx'] as const
+const publicMain =
+	"github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'"
 const browserJobs = new Set(['a11y', 'lighthouse', 'vitals', 'craft', 'capture'])
 const mergeLaneSelector =
 	/^\$\{\{\s*github\.event_name\s*==\s*'merge_group'\s*&&\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)-merge'\s*\|\|\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)'\s*\}\}$/
@@ -48,15 +49,16 @@ const hasMergeGroup = (parsed: Workflow) => {
 }
 const allowedRunner = (
 	job: Job,
-	options: { readonly mergeGroup?: boolean; readonly browser?: boolean; readonly manualIos?: boolean } = {},
+	options: {
+		readonly mergeGroup?: boolean
+		readonly browser?: boolean
+		readonly manualIos?: boolean
+	} = {},
 ) => {
 	if (job.uses) return reusable.has(job.uses)
 	const runsOn = job['runs-on']
-	if (options.manualIos && !options.mergeGroup && Array.isArray(runsOn)) {
-		return (
-			runsOn.length === mobileReleaseRunner.length &&
-			mobileReleaseRunner.every((label) => runsOn.includes(label))
-		)
+	if (options.manualIos) {
+		return !options.mergeGroup && runsOn === 'macos-15' && job.if === publicMain
 	}
 	if (typeof runsOn !== 'string') return false
 	if (options.browser) {
@@ -103,13 +105,17 @@ describe('self-hosted CI contract', () => {
 		}
 	})
 
-	test('the exact macOS fleet is accepted only for the manual iOS release', () => {
-		const release = { 'runs-on': mobileReleaseRunner }
+	test('macos-15 is accepted only for the manual public-main iOS release', () => {
+		const release = { 'runs-on': 'macos-15', if: publicMain }
 		expect(allowedRunner(release, { manualIos: true })).toBe(true)
 		expect(allowedRunner(release)).toBe(false)
 		expect(allowedRunner(release, { manualIos: true, mergeGroup: true })).toBe(false)
-		expect(allowedRunner({ 'runs-on': ['self-hosted', 'macos'] }, { manualIos: true })).toBe(false)
-		expect(allowedRunner({ 'runs-on': 'macos-latest' }, { manualIos: true })).toBe(false)
+		expect(
+			allowedRunner({ ...release, if: "github.ref == 'refs/heads/main'" }, { manualIos: true }),
+		).toBe(false)
+		expect(allowedRunner({ ...release, 'runs-on': 'macos-latest' }, { manualIos: true })).toBe(
+			false,
+		)
 	})
 
 	test('hosted selectors, fallbacks, unrouted merge_group, and unaudited reusables fail closed', () => {
@@ -436,9 +442,7 @@ describe('causal CI selection and verdicts', () => {
 						return [name, patterns.join(':').trim()]
 					}),
 			)
-		expect(caller?.uses).toBe(
-			'SylphxAI/.github/.github/actions/ci-range@main',
-		)
+		expect(caller?.uses).toBe('SylphxAI/.github/.github/actions/ci-range@main')
 		expect(standalone?.uses).toBe(caller?.uses)
 		expect(caller?.with?.['global-patterns']).toBe('')
 		expect(standalone?.with?.['global-patterns']).toBe('')
