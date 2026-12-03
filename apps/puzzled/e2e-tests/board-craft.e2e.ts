@@ -1,5 +1,6 @@
 import { devices, expect, type Locator, type Page, test } from '@playwright/test'
 import sudokuGoldens from '../../../crates/puzzled-core/tests/fixtures/generate/sudoku.json'
+import { SIGNUP_ATTRIBUTION_COOKIE } from '../src/features/analytics/lib/referral'
 import { isPracticeSupported } from '../src/features/practice/lib/practice'
 import { productDayKey } from '../src/lib/product-day'
 import { SAVE_STREAK_DISMISSED_DAY_KEY, SOUND_ENABLED_KEY } from '../src/lib/storage-keys'
@@ -108,7 +109,7 @@ test.describe('browser Signal regional consent', () => {
 			.poll(() => eventNames.filter((name) => name === 'core_action'))
 			.toEqual(['core_action'])
 		const signupCookie = async () =>
-			(await page.context().cookies()).find(({ name }) => name === 'puzzled_signup_attr')?.value
+			(await page.context().cookies()).find(({ name }) => name === SIGNUP_ATTRIBUTION_COOKIE)?.value
 		expect(await signupCookie()).toBeUndefined()
 		// The immersive play view omits the footer. Keep the same qualification
 		// and referral on the homepage, then exercise the real settings control.
