@@ -1,8 +1,7 @@
 /**
- * Content Security Policy: a strict policy built per request in
- * `proxy.ts` (docs/reference/csp.md).
+ * Content Security Policy: a strict policy built per request in middleware.
  *
- * - Private scripts require this request's nonce; shared home scripts get exact
+ * - Private scripts require this request's nonce; shared document scripts get exact
  *   hashes/SRI after completion. `'strict-dynamic'` lets an authorized
  *   script load the chunks it needs, and makes browsers ignore host
  *   allowlists, so none are listed. No `'unsafe-inline'`, no `'unsafe-eval'`.
@@ -18,8 +17,6 @@ export function createNonce(): string {
 	crypto.getRandomValues(bytes)
 	return btoa(String.fromCharCode(...bytes))
 }
-
-export const NONCE_HEADER = 'x-nonce'
 
 /** Hosts the Google tag reports to, added to connect-src only while it is configured. */
 export const GOOGLE_TAG_CONNECT_HOSTS = [

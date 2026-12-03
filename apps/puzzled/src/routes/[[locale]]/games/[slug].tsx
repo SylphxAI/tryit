@@ -40,7 +40,6 @@ const getGamePage = query(
 		const event = getRequestEvent()
 		if (!event) throw new Error('Game page requires a request')
 		const { request } = event
-		event.response.headers.set('Cache-Control', 'private, no-store')
 		const now = new Date()
 		const data = buildGamePage(
 			isValidLocale(locale) ? locale : defaultLocale,
