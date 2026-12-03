@@ -72,7 +72,7 @@ jobs:
       checks: read
       id-token: write
     name: Build (SolidStart / Nitro)
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: plan
     if: always() && !cancelled() && (inputs.run != '' || needs.plan.result == 'success') && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build
@@ -154,7 +154,7 @@ jobs:
     name: Rust API (full, database-backed)
     needs: plan
     if: always() && !cancelled() && (inputs.run != '' || needs.plan.result == 'success') && fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     env:
       PUZZLED_REQUIRE_DB_TESTS: "1"
@@ -232,7 +232,7 @@ jobs:
       checks: read
       id-token: write
     name: SEO Contract
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: [plan, build]
     if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build
@@ -343,7 +343,7 @@ jobs:
     name: Accessibility (WCAG 2.2 AA)
     # Browser infrastructure changes are verified before merge as well as on trunk.
     if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 40
     needs: [plan, build]
 
@@ -524,7 +524,7 @@ jobs:
     name: Lighthouse Budgets
     # Match the a11y acceptance lane, including browser infrastructure PRs.
     if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: [plan, build]
 
@@ -676,7 +676,7 @@ jobs:
     name: Seeded-play Web Vitals
     # Match the a11y acceptance lane, including browser infrastructure PRs.
     if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: [plan, build]
 
@@ -758,7 +758,7 @@ jobs:
     name: Fixture craft (board, home, phone, pricing)
     # Match the a11y acceptance lane, including browser infrastructure PRs.
     if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: [plan, build]
 

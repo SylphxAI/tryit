@@ -31,15 +31,12 @@ const reusable = new Set([
 const publicMain =
 	"github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'"
 const browserJobs = new Set(['a11y', 'lighthouse', 'vitals', 'craft', 'capture'])
-const mergeLaneSelector =
-	/^\$\{\{\s*github\.event_name\s*==\s*'merge_group'\s*&&\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)-merge'\s*\|\|\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)'\s*\}\}$/
 const visibilityGuardedControl =
 	/^\$\{\{\s*github\.event\.repository\.visibility\s*==\s*'public'\s*&&\s*'ubuntu-latest'\s*\|\|\s*'sylphx-linux-control'\s*\}\}$/
 const visibilityGuardedPlain =
 	/^\$\{\{\s*github\.event\.repository\.visibility\s*==\s*'public'\s*&&\s*'ubuntu-latest'\s*\|\|\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)'\s*\}\}$/
 const visibilityGuardedMergeLane =
 	/^\$\{\{\s*github\.event\.repository\.visibility\s*==\s*'public'\s*&&\s*'ubuntu-latest'\s*\|\|\s*\(\s*github\.event_name\s*==\s*'merge_group'\s*&&\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)-merge'\s*\|\|\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)'\s*\)\s*\}\}$/
-const selfHostedStatic = /^sylphx-linux-(?:control|(?:standard|large|xlarge|2xlarge)(?:-merge)?)$/
 const hasMergeGroup = (parsed: Workflow) => {
 	const on = parsed.on
 	if (!on) return false
@@ -61,28 +58,19 @@ const allowedRunner = (
 		return !options.mergeGroup && runsOn === 'macos-15' && job.if === publicMain
 	}
 	if (typeof runsOn !== 'string') return false
-	if (options.browser) {
-		return runsOn === 'sylphx-linux-standard'
-	}
+	if (options.browser) return visibilityGuardedPlain.test(runsOn)
 	if (options.mergeGroup) {
-		return (
-			runsOn === 'sylphx-linux-control' ||
-			mergeLaneSelector.test(runsOn) ||
-			visibilityGuardedControl.test(runsOn) ||
-			visibilityGuardedMergeLane.test(runsOn)
-		)
+		return visibilityGuardedControl.test(runsOn) || visibilityGuardedMergeLane.test(runsOn)
 	}
 	return (
-		selfHostedStatic.test(runsOn) ||
-		mergeLaneSelector.test(runsOn) ||
 		visibilityGuardedControl.test(runsOn) ||
 		visibilityGuardedPlain.test(runsOn) ||
 		visibilityGuardedMergeLane.test(runsOn)
 	)
 }
 
-describe('self-hosted CI contract', () => {
-	test('every job uses an allowed self-hosted, merge-lane, or visibility-guarded selector', () => {
+describe('public CI runner contract', () => {
+	test('every local Linux job selects hosted Ubuntu only for public repositories', () => {
 		for (const file of readdirSync(join(root, '.github/workflows'))) {
 			if (!file.endsWith('.yml')) continue
 			const parsed = Bun.YAML.parse(read(`.github/workflows/${file}`)) as Workflow
@@ -136,12 +124,7 @@ describe('self-hosted CI contract', () => {
 				},
 				{ mergeGroup: true },
 			],
-			[
-				{
-					'runs-on': `\${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}`,
-				},
-				{ browser: true },
-			],
+			[{ 'runs-on': 'sylphx-linux-standard' }, { browser: true }],
 			[{ uses: 'example/workflows/test.yml@main' }, {}],
 			[{}, {}],
 		] as const)
