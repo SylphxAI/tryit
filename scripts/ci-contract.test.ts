@@ -307,6 +307,7 @@ describe('causal CI selection and verdicts', () => {
 			expect(required(ci['ci-ok'], ctx)).toEqual(
 				[
 					'fast-gate',
+					'stack',
 					...(suite ? ['suite'] : []),
 					...(rust ? ['rust-api'] : []),
 					...(main ? ['main-state'] : []),
@@ -314,6 +315,15 @@ describe('causal CI selection and verdicts', () => {
 				].sort(),
 			)
 		}
+	})
+
+	test('main-push ci-ok requires Stack conformance without rerunning Verify lanes', () => {
+		const ctx = context('push')
+		expect(enabled(ci['fast-gate'], ctx)).toBe(false)
+		ctx.needs['fast-gate'] = { result: 'skipped', outputs: { run: '' } }
+		expect(enabled(ci.stack, ctx)).toBe(true)
+		expect(ci['ci-ok'].needs).toContain('stack')
+		expect(required(ci['ci-ok'], ctx)).toEqual(['stack'])
 	})
 
 	test('supplied lanes skip Plan without skipping selected jobs or build consumers', () => {
@@ -393,7 +403,7 @@ describe('causal CI selection and verdicts', () => {
 			expect(required(verify.verified, supplied)).toContain('build')
 			supplied.needs['fast-gate'] = { result, outputs: { run: '' } }
 			expect(enabled(ci.suite, supplied)).toBe(false)
-			expect(required(ci['ci-ok'], supplied)).toEqual(['fast-gate', 'suite'])
+			expect(required(ci['ci-ok'], supplied)).toEqual(['fast-gate', 'stack', 'suite'])
 		}
 	})
 
