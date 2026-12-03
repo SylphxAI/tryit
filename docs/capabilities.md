@@ -46,8 +46,8 @@ Cite the ID column.
   gateway does not yet route to Auth. Credentials, instance checks, subject
   mapping and cookies are unchanged.
 
-- **Model and Events gateways (2026-11-02):** models use
-  `https://api.sylphx.ai/v1` (`/responses`, `/models`); retired model URL
+- **Model and Events gateways (2026-12-03):** models use
+  `https://api.sylphx.com/v1` (`/responses`, `/models`); retired model URL
   overrides are ignored. Events still uses its service origin and
   `EVENTS_API_ORIGIN`: replacing
   its host would send device, inbox and delivery calls to different APIs.

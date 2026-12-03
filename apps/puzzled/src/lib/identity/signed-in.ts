@@ -1,5 +1,3 @@
-import 'server-only'
-
 import { requestUser } from './request-identity'
 import { readSessionToken } from './session-cookie'
 

@@ -3,7 +3,7 @@ export const DEST_PEELS = {
 	// Keep Events until canonical Notify serves devices/inbox/deliveries. The
 	// gateway's /v1/devices is Compute; /v1/inbox is not Events. See docs/capabilities.md.
 	events: 'https://api.events.sylphx.com',
-	ai: 'https://api.sylphx.ai/v1',
+	ai: 'https://api.sylphx.com/v1',
 } as const
 
 export const DEST_CONSENT_PURPOSES = [

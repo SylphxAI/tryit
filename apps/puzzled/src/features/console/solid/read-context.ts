@@ -1,4 +1,3 @@
-import 'server-only'
 import type { Locale } from '@/lib/i18n/config'
 import type { Translate } from '@/lib/i18n/translate'
 import { ogImagePath, pageMetadata } from '@/lib/seo/page-metadata'

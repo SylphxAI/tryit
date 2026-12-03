@@ -1,5 +1,3 @@
-import 'server-only'
-
 import { uuidv7 } from '@sylphx/sdk/runtime'
 import { destIdentityCall } from './http'
 import type { PolicyAcceptance } from './policy-consent'

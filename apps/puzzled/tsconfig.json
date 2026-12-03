@@ -14,8 +14,7 @@
 		"jsx": "preserve",
 		"incremental": true,
 		"paths": {
-			"@/*": ["./src/*"],
-			"server-only": ["./scripts/shims/server-only.ts"]
+			"@/*": ["./src/*"]
 		},
 		"jsxImportSource": "solid-js"
 	},

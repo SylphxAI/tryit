@@ -2,8 +2,7 @@
 	"extends": "../tsconfig.json",
 	"compilerOptions": {
 		"paths": {
-			"@/*": ["../src/*"],
-			"server-only": ["./shims/server-only.ts"]
+			"@/*": ["../src/*"]
 		}
 	},
 	"include": ["./**/*.ts", "../src/games/**/*.ts", "../src/lib/connect/**/*.ts"]

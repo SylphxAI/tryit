@@ -1,4 +1,3 @@
-import 'server-only'
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError, createClient } from '@connectrpc/connect'
 import { getGameConfig } from '@/games/registry'

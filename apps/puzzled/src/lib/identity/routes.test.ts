@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { destIdentityJson } from './dest'
+import { DEST_PEELS, destIdentityJson, destPeelOrigin } from './dest'
 
 const originalFetch = globalThis.fetch
 
@@ -94,5 +94,16 @@ describe('Identity dest login and recovery doors', () => {
 		expect(
 			(calls[0]?.[1].headers as Record<string, string> | undefined)?.Authorization,
 		).toBeUndefined()
+	})
+
+	test('DEST_PEELS uses canonical api.sylphx.com/v1 for AI while preserving identity and events', () => {
+		expect(DEST_PEELS.ai).toBe('https://api.sylphx.com/v1')
+		expect(DEST_PEELS.identity).toBe('https://api.identity.sylphx.com')
+		expect(DEST_PEELS.events).toBe('https://api.events.sylphx.com')
+		expect(destPeelOrigin(DEST_PEELS.ai, 'https://puzzled.api.sylphx.com/v1')).toBe(
+			'https://api.sylphx.com/v1',
+		)
+		expect(destPeelOrigin(DEST_PEELS.ai, 'not-a-url')).toBe('https://api.sylphx.com/v1')
+		expect(destPeelOrigin(DEST_PEELS.ai, undefined)).toBe('https://api.sylphx.com/v1')
 	})
 })
