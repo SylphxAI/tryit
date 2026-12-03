@@ -1,5 +1,5 @@
 /** @jsxImportSource solid-js */
-import { createAsync, query, type RouteDefinition, useParams } from '@solidjs/router'
+import { createAsync, query, type RouteDefinition, useLocation, useParams } from '@solidjs/router'
 import { HttpHeader } from '@solidjs/start'
 import { Show } from 'solid-js'
 import { getRequestEvent } from 'solid-js/web'
@@ -21,12 +21,13 @@ export const route = {
 
 export default function Archive() {
 	const params = useParams()
+	const location = useLocation()
 	const data = createAsync(() => getArchive(params.locale ?? defaultLocale), { deferStream: true })
 	return (
 		<>
 			<HttpHeader name="Cache-Control" value="private, no-store" />
 			<Show when={data()} keyed>
-				{(page) => <ArchivePage data={page} />}
+				{(page) => <ArchivePage data={page} search={location.search} />}
 			</Show>
 		</>
 	)

@@ -4,7 +4,6 @@
 	"eyebrow": "檔案庫",
 	"title": "你的往日題庫",
 	"yesterdayIntro": "不妨由昨日（{date}）開始，或揀過去 {count} 日的任何一日。",
-	"requiresPlus": "需要 Tryit Plus",
 	"body": "喜歡的遊戲，還有更多。瀏覽過去 30 天的全部遊戲，用 Plus 挑一道往日謎題慢慢玩。",
 	"playFreeToday": "玩 {game}（每日 19 款任揀 3 款免費）",
 	"listTitle": "過去 {days} 天・全部 19 款遊戲",
@@ -19,6 +18,12 @@
 	"yesterday": "琴日",
 	"dayCount": "{count} 款謎題",
 	"mobileUnlockTitle": "解鎖過去 {days} 日完整題庫",
-	"mobileUnlockBody": "使用 3 日通行證或 Tryit Plus，暢玩過去 {count} 日嘅全部 {games} 款遊戲。",
+	"unlockBody": "揀個方式，暢玩過往全部 {games} 款遊戲。",
+	"requiresAccess": "需要解鎖題庫",
+	"passTitle": "{days} 日題庫通行證",
+	"passBenefit": "付款後即玩過去 {count} 日全部 {games} 款遊戲。",
+	"passUnavailable": "暫時未能購買題庫通行證",
+	"passRetry": "暫時未能顯示價格，請稍後再試。",
+	"compareMemberships": "比較 Tryit Plus 同 Family，全年暢玩",
 	"mobileUnlockCta": "解鎖題庫"
 }

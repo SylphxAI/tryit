@@ -4,7 +4,6 @@
 	"eyebrow": "Archive",
 	"title": "Your puzzle archive",
 	"yesterdayIntro": "Yesterday, {date}, is a good place to start. Pick any of the past {count} days.",
-	"requiresPlus": "Requires Tryit Plus",
 	"body": "Browse every game from the past 30 days, then pick a puzzle to play with Plus.",
 	"playFreeToday": "Play {game} (3 of 19 free daily)",
 	"listTitle": "Past {days} days · all 19 games",
@@ -19,6 +18,12 @@
 	"yesterday": "Yesterday",
 	"dayCount": "{count} puzzles",
 	"mobileUnlockTitle": "Unlock all {days} past days",
-	"mobileUnlockBody": "Play all {games} games from the past {count} days with a 3-day pass or Tryit Plus.",
+	"unlockBody": "Choose how to play all {games} games from past days.",
+	"requiresAccess": "Requires archive access",
+	"passTitle": "{days}-Day Archive Pass",
+	"passBenefit": "Get instant access to all {games} games from the past {count} days.",
+	"passUnavailable": "Archive Pass unavailable",
+	"passRetry": "We can’t show a price right now. Try again in a moment.",
+	"compareMemberships": "Compare Tryit Plus and Family for year-round play",
 	"mobileUnlockCta": "Unlock archive"
 }

@@ -1,18 +1,19 @@
 /** @jsxImportSource solid-js */
 import { ArrowRight, Crown } from 'lucide-solid'
-import { Show } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { AdSlot } from '@/features/ads/solid/ad-slot'
 import { createTranslator } from '@/lib/i18n/translate'
-import { localizedPath } from '@/lib/seo/urls'
 import { PageMeta } from '@/shared/solid/page-meta'
 import { SiteShell } from '@/shared/solid/site-shell'
+import { selectArchiveDay } from '../lib/archive-checkout'
 import { ARCHIVE_WINDOW_DAYS } from '../lib/archive-days'
 import { ArchiveAlmanac } from './archive-almanac'
+import { ArchiveCheckout } from './archive-checkout'
 import type { ArchivePageData } from './archive-data'
 
-export function ArchivePage(props: { data: ArchivePageData }) {
+export function ArchivePage(props: { data: ArchivePageData; search: string }) {
 	// The route keys this view by request snapshot (including locale and entitlement).
-	const { locale, locked, prices: offerPrices, ads, games, days, categories } = props.data
+	const { locale, locked, pass, ads, games, days, categories } = props.data
 	const translate = createTranslator(locale)
 	const t = (key: string, values?: Record<string, string | number>) =>
 		translate(`archive.${key}`, values)
@@ -21,12 +22,9 @@ export function ArchivePage(props: { data: ArchivePageData }) {
 		timeZone: 'UTC',
 	}).format(new Date(`${days[0]}T00:00:00Z`))
 	const tCatalog = (key: string) => translate(`catalog.${key}`)
-	const pricingQuery = { callbackUrl: localizedPath(locale, '/archive'), trigger: 'archive_banner' }
-	const pricingHref = localizedPath(locale, `/pricing?${new URLSearchParams(pricingQuery)}`)
-	const passHref = localizedPath(
-		locale,
-		`/pricing?${new URLSearchParams({ ...pricingQuery, plan: 'individual_once' })}#pass`,
-	)
+	const query = new URLSearchParams(props.search)
+	const [selectedDay, setSelectedDay] = createSignal(selectArchiveDay(days, query.get('date')))
+	let dialog!: HTMLDialogElement
 
 	return (
 		<SiteShell data={props.data.shell} signedIn={props.data.signedIn}>
@@ -48,6 +46,11 @@ export function ArchivePage(props: { data: ArchivePageData }) {
 							</p>
 						</div>
 					</div>
+					<Show when={query.get('checkout') === 'cancelled'}>
+						<p role="status" class="mb-4 rounded-xl border border-border bg-card p-3 text-sm">
+							{translate('plus.pricing.checkoutCancelled')}
+						</p>
+					</Show>
 					<Show when={locked}>
 						<aside
 							aria-labelledby="archive-unlock-title"
@@ -69,32 +72,29 @@ export function ArchivePage(props: { data: ArchivePageData }) {
 										{t('mobileUnlockTitle', { days: ARCHIVE_WINDOW_DAYS })}
 									</h2>
 									<p class="mt-1 text-sm leading-relaxed text-muted-foreground tabular-nums">
-										{t('mobileUnlockBody', { count: ARCHIVE_WINDOW_DAYS, games: games.length })}
+										{t('unlockBody', { games: games.length })}
 									</p>
 								</div>
 							</div>
-							<div class="flex flex-wrap items-center gap-2">
-								<a
-									href={pricingHref}
-									class="chrome-control chrome-primary min-h-12 px-5 text-sm font-bold"
-								>
-									{t('mobileUnlockCta')} <ArrowRight size={16} aria-hidden="true" />
-								</a>
-								<Show when={offerPrices.passPrice && offerPrices.passDays}>
-									<a
-										href={passHref}
-										class="chrome-control min-h-12 flex-col items-start justify-center rounded-xl border border-border px-3 py-1 text-sm"
-									>
-										<span class="font-semibold">
-											{translate('plus.pricing.weekendPass', { days: offerPrices.passDays ?? 3 })}
-										</span>
-										<span class="text-xs text-muted-foreground">
-											{translate('plus.passOffer.price', { price: offerPrices.passPrice ?? '' })}
-										</span>
-									</a>
-								</Show>
-							</div>
+							<button
+								type="button"
+								aria-haspopup="dialog"
+								class="chrome-control chrome-primary min-h-12 justify-center px-5 text-sm font-bold"
+								onClick={() => dialog.showModal()}
+							>
+								{t('mobileUnlockCta')} <ArrowRight size={16} aria-hidden="true" />
+							</button>
 						</aside>
+						<ArchiveCheckout
+							ref={(element) => {
+								dialog = element
+							}}
+							locale={locale}
+							signedIn={props.data.signedIn}
+							selectedDay={selectedDay()}
+							pass={pass}
+							games={games.length}
+						/>
 					</Show>
 					<section aria-labelledby="archive-list-title">
 						<h2 id="archive-list-title" class="sr-only">
@@ -102,6 +102,8 @@ export function ArchivePage(props: { data: ArchivePageData }) {
 						</h2>
 						<ArchiveAlmanac
 							days={days}
+							selected={selectedDay()}
+							onSelect={setSelectedDay}
 							games={games}
 							locale={locale}
 							locked={locked}
@@ -113,7 +115,7 @@ export function ArchivePage(props: { data: ArchivePageData }) {
 								yesterday: t('yesterday'),
 								dayCount: String(translate.raw('archive.dayCount')),
 								play: t('play'),
-								locked: t('requiresPlus'),
+								locked: t('requiresAccess'),
 							}}
 						/>
 					</section>

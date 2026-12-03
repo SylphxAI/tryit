@@ -4,7 +4,6 @@
 	"eyebrow": "アーカイブ",
 	"title": "パズルアーカイブ",
 	"yesterdayIntro": "まずは昨日（{date}）のパズルから。過去{count}日間から好きな日を選べます。",
-	"requiresPlus": "Tryit Plusが必要です",
 	"body": "お気に入りのゲームをもっと。過去30日分の全ゲームから、Plusで遊びたいパズルを選びましょう。",
 	"playFreeToday": "{game}を遊ぶ（毎日19種から3つ無料）",
 	"listTitle": "過去{days}日分・全19ゲーム",
@@ -19,6 +18,12 @@
 	"yesterday": "昨日",
 	"dayCount": "{count}問",
 	"mobileUnlockTitle": "過去{days}日間のアーカイブを解放",
-	"mobileUnlockBody": "3日間パスまたはTryit Plusで、過去{count}日間の全{games}ゲームを遊べます。",
+	"unlockBody": "過去の全{games}ゲームを遊ぶ方法を選べます。",
+	"requiresAccess": "アーカイブへのアクセスが必要です",
+	"passTitle": "アーカイブ{days}日間パス",
+	"passBenefit": "お支払い後すぐに、過去{count}日間の全{games}ゲームを遊べます。",
+	"passUnavailable": "アーカイブパスは現在ご利用いただけません",
+	"passRetry": "現在、価格を表示できません。しばらくしてからもう一度お試しください。",
+	"compareMemberships": "1年中遊べるTryit PlusとFamilyを比較",
 	"mobileUnlockCta": "アーカイブを解放"
 }

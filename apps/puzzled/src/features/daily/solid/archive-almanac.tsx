@@ -18,9 +18,11 @@ export type AlmanacGame = {
 type ArchiveAlmanacProps = {
 	/** Past product days, newest first (`archiveDayKeys`). */
 	days: readonly string[]
+	selected: string
+	onSelect: (day: string) => void
 	games: readonly AlmanacGame[]
 	locale: string
-	/** Past days need Tryit Plus for this viewer; the preview stays visible. */
+	/** Past days need archive access for this viewer; the preview stays visible. */
 	locked: boolean
 	categories: readonly { value: GameCategory; label: string }[]
 	labels: {
@@ -47,7 +49,6 @@ const FAMILY_TONE: Record<Filter, string> = {
  * fits in one view. Connect alone admits dated play; this only links.
  */
 export function ArchiveAlmanac(props: ArchiveAlmanacProps) {
-	const [selected, setSelected] = createSignal(props.days[0] ?? '')
 	const [filter, setFilter] = createSignal<Filter>('all')
 
 	const formats = createMemo(() => ({
@@ -80,7 +81,7 @@ export function ArchiveAlmanac(props: ArchiveAlmanacProps) {
 						<For each={props.days}>
 							{(dayKey, index) => {
 								const date = asDate(dayKey)
-								const on = () => dayKey === selected()
+								const on = () => dayKey === props.selected
 								const monthStart = dayKey.slice(0, 7) !== props.days[index() - 1]?.slice(0, 7)
 								return (
 									<li class="snap-start">
@@ -88,7 +89,7 @@ export function ArchiveAlmanac(props: ArchiveAlmanacProps) {
 											type="button"
 											aria-pressed={on()}
 											aria-label={formats().long.format(date)}
-											onClick={() => setSelected(dayKey)}
+											onClick={() => props.onSelect(dayKey)}
 											class={cn(
 												'flex min-h-19 min-w-14 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-21 sm:min-w-16',
 												on()
@@ -146,7 +147,7 @@ export function ArchiveAlmanac(props: ArchiveAlmanacProps) {
 						id="archive-day-title"
 						class="font-display text-xl leading-tight tabular-nums sm:text-2xl [&:is(:lang(zh),:lang(ja),:lang(ko))]:tracking-normal"
 					>
-						<time datetime={selected()}>{formats().long.format(asDate(selected()))}</time>
+						<time datetime={props.selected}>{formats().long.format(asDate(props.selected))}</time>
 					</h3>
 					<p class="text-sm font-medium text-muted-foreground tabular-nums">
 						{props.labels.dayCount.replace('{count}', formats().count.format(visible().length))}
@@ -164,7 +165,7 @@ export function ArchiveAlmanac(props: ArchiveAlmanacProps) {
 							return (
 								<li class="min-w-0">
 									<a
-										href={localizedPath(props.locale, archivePlayPath(game.slug, selected()))}
+										href={localizedPath(props.locale, archivePlayPath(game.slug, props.selected))}
 										aria-describedby={props.locked ? 'archive-locked-description' : undefined}
 										class="editorial-surface editorial-interactive flex h-full min-h-17 items-center gap-2 rounded-xl border border-hairline bg-card p-2 shadow-md hover:border-muted-foreground/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:transition-[transform,box-shadow,border-color] motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.99] sm:gap-3 sm:p-2.5"
 									>
