@@ -34,31 +34,23 @@ async fn money_unavailable_fails_closed() {
 }
 
 #[tokio::test]
-async fn a_refunded_grant_is_not_reused_and_failures_back_off() {
+async fn each_access_uses_moneys_current_decision() {
     let (money, fake) = fake_money(200, granted()).await;
     assert!(is_premium(&money, USER).await);
-    fake.lock().unwrap().answer = json!({"entitled": false});
+    {
+        let mut f = fake.lock().unwrap();
+        f.status = 503;
+    }
     assert!(!is_premium(&money, USER).await);
+    {
+        let mut f = fake.lock().unwrap();
+        f.status = 200;
+        f.answer = json!({"entitled": false});
+    }
     assert!(!is_premium(&money, USER).await);
-    assert_eq!(
-        fake.lock().unwrap().checks.len(),
-        2,
-        "only the denial is cached"
-    );
-    assert!(!family_active(&money, USER).await);
-    assert_eq!(fake.lock().unwrap().checks.len(), 3);
-    // A failed call is cached as "not entitled", but only for 5 seconds.
-    let (money, fake) = fake_money(503, json!({})).await;
-    assert!(!is_premium(&money, USER).await);
-    assert!(!is_premium(&money, USER).await);
-    assert_eq!(
-        fake.lock().unwrap().checks.len(),
-        1,
-        "an outage is not retried per request"
-    );
-    // Another feature is its own answer.
-    assert!(!family_active(&money, USER).await);
-    assert_eq!(fake.lock().unwrap().checks.len(), 2);
+    fake.lock().unwrap().answer = granted();
+    assert!(is_premium(&money, USER).await);
+    assert_eq!(fake.lock().unwrap().checks.len(), 4);
 }
 
 #[tokio::test]
@@ -104,23 +96,6 @@ async fn seats_is_a_limit_feature() {
 }
 
 #[tokio::test]
-async fn a_failed_check_is_asked_again_after_five_seconds() {
-    let (money, fake) = fake_money(503, json!({})).await;
-    assert!(!is_premium(&money, USER).await);
-    tokio::time::sleep(super::super::client::FAILED_CACHE_TTL + Duration::from_millis(300)).await;
-    assert!(!is_premium(&money, USER).await);
-    assert_eq!(fake.lock().unwrap().checks.len(), 2);
-    // Money recovers: the next answer after the window is the real one.
-    {
-        let mut f = fake.lock().unwrap();
-        f.status = 200;
-        f.answer = granted();
-    }
-    tokio::time::sleep(super::super::client::FAILED_CACHE_TTL + Duration::from_millis(300)).await;
-    assert!(is_premium(&money, USER).await);
-}
-
-#[tokio::test]
 async fn access_is_money_alone_and_fails_closed() {
     let Some(pool) = crate::test_support::fresh_database().await else {
         return;
@@ -149,38 +124,4 @@ async fn an_empty_check_answer_is_unavailable_not_an_authoritative_denial() {
     let (money, _) = fake_money(200, json!({"decision": "not_entitled"})).await;
     assert!(!money.try_check(USER, "plus").await.unwrap().entitled);
     assert_eq!(super::super::access::seats(&money, USER).await, Ok(None));
-}
-
-#[tokio::test]
-async fn checkout_refresh_rechecks_only_the_buyers_grants_without_granting_access() {
-    let (money, fake) =
-        fake_money(200, json!({"decision": "not_entitled", "entitled": false})).await;
-    let other = "0190a0a0-0000-7000-8000-000000000002";
-    assert!(!is_premium(&money, USER).await);
-    assert!(!is_premium(&money, other).await);
-    fake.lock().unwrap().answer = json!({"decision": "entitled", "entitled": true});
-    assert!(!is_premium(&money, USER).await, "denial is still cached");
-    money.refresh_grants(USER);
-    assert!(
-        is_premium(&money, USER).await,
-        "confirmed Money grant is immediate"
-    );
-    assert!(
-        !is_premium(&money, other).await,
-        "another account keeps its cache"
-    );
-    assert_eq!(fake.lock().unwrap().checks.len(), 3);
-
-    fake.lock().unwrap().answer = json!({"decision": "not_entitled", "entitled": false});
-    money.refresh_grants(USER);
-    assert!(
-        !is_premium(&money, USER).await,
-        "refresh itself grants nothing"
-    );
-    fake.lock().unwrap().status = 503;
-    money.refresh_grants(USER);
-    assert!(
-        !is_premium(&money, USER).await,
-        "failed refresh never invents Plus"
-    );
 }

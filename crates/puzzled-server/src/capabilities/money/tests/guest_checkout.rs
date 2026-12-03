@@ -296,13 +296,12 @@ async fn guest_checkout_and_claim_work_in_both_webhook_orderings_and_verified_em
         "webhook has not arrived yet"
     );
     state.lock().unwrap().webhook_landed = true;
-    money.refresh_grants(USER);
     assert!(
         is_premium(&money, USER).await,
         "once webhook lands on rebound subject, USER is entitled"
     );
 
-    // 3. Ordering B: Webhook-before-claim (with cached denial before claim).
+    // 3. Ordering B: Webhook-before-claim.
     let user_b = "0190a0a0-0000-7000-8000-000000000099";
     state.lock().unwrap().owner = Some("guest:chk_g1".into());
     state.lock().unwrap().webhook_landed = true;

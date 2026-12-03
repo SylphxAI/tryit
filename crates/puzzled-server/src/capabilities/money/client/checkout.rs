@@ -208,12 +208,7 @@ impl Money {
             self.claim_via_server_door(&id, user_id, None).await?
         };
 
-        let claimed = parse_claimed(body, user_id);
-        self.refresh_grants(user_id);
-        if claimed.subject_end_user != user_id {
-            self.refresh_grants(&claimed.subject_end_user);
-        }
-        Ok(claimed)
+        Ok(parse_claimed(body, user_id))
     }
 
     async fn claim_via_server_door(

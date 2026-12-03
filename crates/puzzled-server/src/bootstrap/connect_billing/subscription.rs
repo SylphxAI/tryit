@@ -18,7 +18,7 @@ use crate::proto::puzzled::v1::{
 pub(super) async fn get_subscription(
     billing: &BillingConnectService,
     ctx: RequestContext,
-    request: ServiceRequest<'_, GetSubscriptionRequest>,
+    _request: ServiceRequest<'_, GetSubscriptionRequest>,
 ) -> ServiceResult<GetSubscriptionResponse> {
     let identity = require_identity(&ctx)?;
     let mut response = GetSubscriptionResponse {
@@ -32,13 +32,7 @@ pub(super) async fn get_subscription(
     if !service::is_account_id(&identity.user_id) {
         return Response::ok(response);
     }
-    let request = request.to_owned_message();
     let money = billing.state.money.as_ref();
-    if let Some(money) = money.filter(|_| request.refresh) {
-        for subj in billing.player_subjects(&identity.user_id).await {
-            money.refresh_grants(&subj);
-        }
-    }
     let entitlement = service::access(pool, money, &identity.user_id)
         .await
         .map_err(internal("subscription_unavailable"))?;
