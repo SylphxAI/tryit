@@ -127,8 +127,11 @@ pub async fn join_family(
     // The eraser and adoption use the same ordered player lease. Recheck the
     // invitation after taking it, rather than inserting against a stale group.
     crate::capabilities::identity_access::adapters::guest_credentials::lock_players(
-        &mut tx, vec![owner_id, member_id],
-    ).await.map_err(|e| format!("family lock failed: {e}"))?;
+        &mut tx,
+        vec![owner_id, member_id],
+    )
+    .await
+    .map_err(|e| format!("family lock failed: {e}"))?;
     let live_code: Option<String> = sqlx::query_scalar(
         r#"SELECT "invite_code" FROM "family_groups" WHERE "owner_user_id" = $1 FOR UPDATE"#,
     )
@@ -139,9 +142,15 @@ pub async fn join_family(
     if live_code.as_deref() != Some(invite_code) {
         return Ok(Err(JoinRefused::InviteChanged));
     }
-    if mapped_member && !sqlx::query_scalar::<_, bool>(
-        "SELECT EXISTS (SELECT 1 FROM auth_subjects WHERE user_id = $1)",
-    ).bind(member_id).fetch_one(&mut *tx).await.map_err(|e| format!("member lookup failed: {e}"))? {
+    if mapped_member
+        && !sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM auth_subjects WHERE user_id = $1)",
+        )
+        .bind(member_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| format!("member lookup failed: {e}"))?
+    {
         return Ok(Err(JoinRefused::AccountGone));
     }
     let existing = sqlx::query_scalar::<_, Uuid>(
@@ -259,7 +268,9 @@ mod family_invariants {
 
     #[tokio::test]
     async fn concurrent_joins_never_overfill_and_deleted_invite_cannot_create_a_member() {
-        let Some(pool) = crate::test_support::fresh_database().await else { return; };
+        let Some(pool) = crate::test_support::fresh_database().await else {
+            return;
+        };
         let owner = Uuid::now_v7().to_string();
         let first = Uuid::now_v7().to_string();
         let second = Uuid::now_v7().to_string();
@@ -268,10 +279,25 @@ mod family_invariants {
             join_family(&pool, &owner, &first, 2, "LIVE", false),
             join_family(&pool, &owner, &second, 2, "LIVE", false),
         );
-        let (a,b) = (a.unwrap(), b.unwrap());
-        assert!(matches!((a,b), (Ok(()), Err(JoinRefused::Full)) | (Err(JoinRefused::Full), Ok(()))));
-        crate::capabilities::preferences::adapters::account_deletion::erase_player(&pool, uid(&owner).unwrap(), None, None).await.unwrap();
-        assert_eq!(join_family(&pool, &owner, &first, 2, "LIVE", false).await.unwrap(), Err(JoinRefused::InviteChanged));
+        let (a, b) = (a.unwrap(), b.unwrap());
+        assert!(matches!(
+            (a, b),
+            (Ok(()), Err(JoinRefused::Full)) | (Err(JoinRefused::Full), Ok(()))
+        ));
+        crate::capabilities::preferences::adapters::account_deletion::erase_player(
+            &pool,
+            uid(&owner).unwrap(),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            join_family(&pool, &owner, &first, 2, "LIVE", false)
+                .await
+                .unwrap(),
+            Err(JoinRefused::InviteChanged)
+        );
         assert!(family_members(&pool, &owner).await.unwrap().is_empty());
     }
 }

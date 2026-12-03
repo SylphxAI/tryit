@@ -124,7 +124,10 @@ impl Money {
         if !grant.entitled {
             if let Ok(mut cache) = self.grants.lock() {
                 cache.retain(|_, (until, _)| *until > Instant::now());
-                cache.insert(key, (Instant::now() + DENIED_CACHE_TTL, Some(grant.clone())));
+                cache.insert(
+                    key,
+                    (Instant::now() + DENIED_CACHE_TTL, Some(grant.clone())),
+                );
             }
         }
         Ok(grant)

@@ -38,8 +38,7 @@ pub fn router(state: AppState) -> Router {
         .add_service(jobs_connect_service(state.clone()))
         .add_service(preferences_connect_service(state.clone()))
         .add_service(puzzle_connect_service(state.clone()))
-        .add_service(stats_connect_service(state.clone()))
-        ;
+        .add_service(stats_connect_service(state.clone()));
     let connect = super::write_limits::configure(connect).into_axum_service();
 
     let state_for_public = state.clone();

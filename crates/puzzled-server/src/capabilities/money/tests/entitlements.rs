@@ -40,7 +40,11 @@ async fn a_refunded_grant_is_not_reused_and_failures_back_off() {
     fake.lock().unwrap().answer = json!({"entitled": false});
     assert!(!is_premium(&money, USER).await);
     assert!(!is_premium(&money, USER).await);
-    assert_eq!(fake.lock().unwrap().checks.len(), 2, "only the denial is cached");
+    assert_eq!(
+        fake.lock().unwrap().checks.len(),
+        2,
+        "only the denial is cached"
+    );
     assert!(!family_active(&money, USER).await);
     assert_eq!(fake.lock().unwrap().checks.len(), 3);
     // A failed call is cached as "not entitled", but only for 5 seconds.

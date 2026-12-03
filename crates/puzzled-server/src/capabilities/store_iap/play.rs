@@ -114,7 +114,11 @@ impl Play {
     }
 
     pub(crate) fn provider(&self) -> &'static str {
-        if self.sandbox { "google_sandbox" } else { "google" }
+        if self.sandbox {
+            "google_sandbox"
+        } else {
+            "google"
+        }
     }
 
     pub(crate) async fn authenticate_rtdn(&self, token: &str) -> Result<()> {

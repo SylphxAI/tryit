@@ -258,7 +258,10 @@ pub(super) async fn google_rtdn(
     // publisher snapshot may still report active (or no longer have a token).
     if let Some(voided) = data.get("voidedPurchaseNotification") {
         if voided["productType"].as_u64() == Some(1) && voided["refundType"].as_u64() == Some(1) {
-            let Some(token) = voided["purchaseToken"].as_str().filter(|t| store_iap::play::valid_token(t)) else {
+            let Some(token) = voided["purchaseToken"]
+                .as_str()
+                .filter(|t| store_iap::play::valid_token(t))
+            else {
                 return refusal(StoreError::Invalid);
             };
             return match store_iap::void(pool, verifier.provider(), token).await {
