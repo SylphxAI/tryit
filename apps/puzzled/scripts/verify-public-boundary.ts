@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { locales } from '../src/lib/i18n/config'
 import { localizedPath } from '../src/lib/seo/urls'
+import { ASSET_PATH_PREFIX, BUILD_ASSET_PATH } from '../src/server/browser-assets'
 
 const app = fileURLToPath(new URL('../', import.meta.url))
 const publicDir = join(app, '.output/public')
@@ -191,6 +192,15 @@ async function run(live: string | undefined) {
 				throw new Error(`${path}: health must expose status only`)
 		})
 		if (!live) {
+			for (const entry of await readdir(join(publicDir, '_build/assets'), {
+				withFileTypes: true,
+			})) {
+				if (/\.(?:br|gz)$/.test(entry.name)) continue
+				const path = ASSET_PATH_PREFIX + entry.name
+				if (!entry.isFile() || !BUILD_ASSET_PATH.test(path)) {
+					findings.add(`${path}: build asset violates BUILD_ASSET_PATH`)
+				}
+			}
 			for (const asset of await publicAssetPaths(publicDir)) {
 				if (asset.endsWith('.map')) findings.add(`${asset}: publicly served source map`)
 				scan(asset, await readFile(join(publicDir, asset), 'utf8'))

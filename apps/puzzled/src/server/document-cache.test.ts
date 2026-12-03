@@ -5,6 +5,7 @@ import { gamePath } from '@/lib/game-slug'
 import { locales } from '@/lib/i18n/config'
 import { DOCUMENT_VARY, isSharedDocumentRequest, PRIVATE_CACHE } from '@/lib/public-document'
 import { localizedPath } from '@/lib/seo/urls'
+import { BUILD_ASSET_PATH } from './browser-assets'
 import { documentResponse } from './document-cache'
 
 const origin = 'https://tryit.fun'
@@ -100,4 +101,11 @@ test('retention gaps, partial renders, explicit private verdicts, cookies and ro
 		expect(result.headers.get('set-cookie')).toBe(res.headers.get('set-cookie'))
 		await result.body?.cancel()
 	}
+})
+
+test('BUILD_ASSET_PATH rejects dot-dot segments and accepts sanitized hashed assets', () => {
+	expect(BUILD_ASSET_PATH.test('/_build/assets/_...unported_-DE2mFy5j.js')).toBe(false)
+	expect(BUILD_ASSET_PATH.test('/_build/assets/foo..bar-DE2mFy5j.js')).toBe(false)
+	expect(BUILD_ASSET_PATH.test('/_build/assets/__unported_-DE2mFy5j.js')).toBe(true)
+	expect(BUILD_ASSET_PATH.test('/_build/assets/pricing.module-CTMhHbAp.js')).toBe(true)
 })

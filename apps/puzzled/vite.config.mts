@@ -46,6 +46,23 @@ export default defineConfig({
 		},
 		tailwindcss(),
 		solidStart({ middleware: './src/middleware.ts' }),
+		{
+			name: 'tryit:safe-chunk-filenames',
+			configResolved(config) {
+				// Sylphx Objects rejects keys containing `..` (SolidStart catch-all
+				// routes like `[...unported].tsx` otherwise emit `_...unported_-<hash>.js`).
+				for (const env of Object.values(config.environments)) {
+					const output = env.build.rolldownOptions?.output
+					const outputs = Array.isArray(output) ? output : output ? [output] : []
+					for (const item of outputs) {
+						const prev =
+							typeof item.sanitizeFileName === 'function' ? item.sanitizeFileName : undefined
+						item.sanitizeFileName = (name: string) =>
+							(prev ? prev(name) : name).replace(/\.{2,}/g, '_')
+					}
+				}
+			},
+		},
 		nitro({
 			preset: 'node-server',
 			plugins: ['./src/server/static-response.ts'],
