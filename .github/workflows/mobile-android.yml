@@ -12,7 +12,7 @@ concurrency:
 jobs:
   android:
     if: github.ref == 'refs/heads/main'
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 60
     env:
       TRYIT_AUTH_PUBLISHABLE_KEY: ${{ vars.TRYIT_AUTH_PUBLISHABLE_KEY }}

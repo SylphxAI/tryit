@@ -1,23 +1,26 @@
 {
-	"title": "Novedades y cómo las hicimos",
-	"intro": "Los últimos cambios para empezar, resolver y compartir tus juegos diarios, y cómo funcionan.",
-	"gamesLink": "Explora los juegos de hoy",
-	"craftLabel": "Cómo funciona",
+	"intro": "Nuevas formas de empezar, resolver y compartir tus retos diarios.",
+	"gamesLink": "Descubre los retos de hoy",
+	"timeline": "Cronología",
+	"playToday": "Juega a los retos de hoy",
 	"releases": {
 		"daily-progress": {
-			"title": "Retoma la partida donde la dejaste",
-			"improvement": "Abre un enlace al juego de hoy para ir directamente al tablero. Si no se carga tu progreso guardado, puedes volver a intentarlo desde allí.",
-			"craft": "El enlace indica que quieres jugar. Antes de abrir el tablero, el juego comprueba qué has elegido hoy. Si no puede consultar tu progreso, te deja reintentar en vez de mostrar un tablero vacío."
+			"title": "Abre el enlace y empieza a jugar",
+			"lead": "Toca un enlace al reto de hoy y llegarás directamente al tablero, listo para jugar.",
+			"detail": "Si tu partida guardada no carga a la primera, puedes volver a intentarlo desde el tablero.",
+			"alt": "Un enlace de Tryit junto al tablero vacío de Five."
 		},
 		"board-controls": {
-			"title": "Pistas más claras cuando algo no encaja",
-			"improvement": "Sudoku de Sumas ahora te explica por qué no encaja una jugada. En Sudoku, al mover el foco con el teclado se selecciona la casilla en la que escribirás.",
-			"craft": "Sudoku de Sumas comprueba tanto las reglas habituales del sudoku como la suma de cada grupo delimitado. Los avisos distinguen ambas comprobaciones para que sepas qué revisar."
+			"title": "Descubre por qué un número no encaja",
+			"lead": "El sudoku de jaulas te indica si un número incumple una regla del sudoku o no encaja en la suma de su jaula. Así sabes dónde mirar.",
+			"detail": "En el sudoku, al moverte con el teclado se selecciona la casilla de destino, lista para introducir el siguiente número.",
+			"alt": "El sudoku de jaulas resalta un número repetido y explica cómo corregirlo."
 		},
 		"share-results": {
-			"title": "Comparte el resultado, no la solución",
-			"improvement": "Comparte desde la pantalla final. En Panal de Letras, el resultado muestra una ficha por cada palabra encontrada, sin desvelar las palabras.",
-			"craft": "El dibujo del Panal se crea con las palabras aceptadas al terminar la partida. Omite las letras y la longitud de las palabras para que tus amistades puedan resolverlo por su cuenta."
+			"title": "Comparte el resultado sin revelar la solución",
+			"lead": "¿Terminaste el reto? Compártelo desde la pantalla de resultados.",
+			"detail": "En Hive, cada ficha representa una palabra encontrada sin mostrar sus letras ni su longitud. Tus amigos verán cómo te fue y podrán resolver el reto por su cuenta.",
+			"alt": "Una tarjeta de Hive con una ficha por cada palabra encontrada, sin mostrar letras."
 		}
 	}
 }

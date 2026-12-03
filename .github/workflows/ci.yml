@@ -48,7 +48,7 @@ jobs:
   # One checkout, range and install; standards and secret scanning always run.
   fast-gate:
     name: Fast gate
-    runs-on: ${{ github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard' }}
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
     timeout-minutes: 35
     outputs:
       base: ${{ steps.range.outputs.base }}
@@ -219,7 +219,7 @@ jobs:
     name: Native practice
     needs: fast-gate
     if: needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).mobile
-    runs-on: ${{ github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard' }}
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
     timeout-minutes: 12
     permissions:
       contents: read
@@ -243,7 +243,7 @@ jobs:
     name: Rust API
     needs: fast-gate
     if: fromJSON(needs.fast-gate.outputs.run).rust && (github.event_name != 'pull_request' || github.event.pull_request.draft)
-    runs-on: ${{ github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard' }}
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -296,7 +296,7 @@ jobs:
     name: Migration Integrity
     needs: fast-gate
     if: fromJSON(needs.fast-gate.outputs.run).migrations
-    runs-on: ${{ github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard' }}
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
     timeout-minutes: 30
     env:
       PUZZLED_REQUIRE_DB_TESTS: "1"

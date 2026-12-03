@@ -36,7 +36,7 @@ jobs:
   staging:
     name: Apply to staging
     if: github.ref == 'refs/heads/main' && github.event.repository.private == false
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 10
     env:
       ACCESS_ORG: org_fs01afbdccgn8xdk1ghj5y47w0vtph
@@ -56,7 +56,7 @@ jobs:
   preview:
     name: Apply to preview
     if: github.ref == 'refs/heads/main' && github.event.repository.private == false
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 10
     env:
       ACCESS_NAME: puzzled-money-catalogue-preview
@@ -75,7 +75,7 @@ jobs:
     name: Apply to production
     needs: preview
     if: github.ref == 'refs/heads/main' && github.event.repository.private == false
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 10
     env:
       ACCESS_NAME: puzzled-money-catalogue-production

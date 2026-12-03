@@ -28,6 +28,10 @@ while IFS= read -r -d '' workflow; do
     if [[ "$value" =~ ^\$\{\{[[:space:]]*github\.event_name[[:space:]]*==[[:space:]]*\'merge_group\'[[:space:]]*\&\&[[:space:]]*\'sylphx-linux-(standard|large|xlarge|2xlarge)-merge\'[[:space:]]*\|\|[[:space:]]*\'sylphx-linux-(standard|large|xlarge|2xlarge)\'[[:space:]]*\}\}$ ]]; then
       continue
     fi
+    # The locked Playwright distribution supports Noble, not the floating Ubuntu image.
+    if [[ "$value" =~ ^\$\{\{[[:space:]]*github\.event\.repository\.visibility[[:space:]]*==[[:space:]]*\'public\'[[:space:]]*\&\&[[:space:]]*\'ubuntu-24\.04\'[[:space:]]*\|\|[[:space:]]*\'sylphx-linux-standard\'[[:space:]]*\}\}$ ]]; then
+      continue
+    fi
     if [[ "$value" =~ ^\$\{\{[[:space:]]*github\.event\.repository\.visibility[[:space:]]*==[[:space:]]*\'public\'[[:space:]]*\&\&[[:space:]]*\'ubuntu-latest\'[[:space:]]*\|\|[[:space:]]*(\'sylphx-linux-(control|(standard|large|xlarge|2xlarge)(-merge)?)\'|\([[:space:]]*github\.event_name[[:space:]]*==[[:space:]]*\'merge_group\'[[:space:]]*\&\&[[:space:]]*\'sylphx-linux-(standard|large|xlarge|2xlarge)-merge\'[[:space:]]*\|\|[[:space:]]*\'sylphx-linux-(standard|large|xlarge|2xlarge)\'[[:space:]]*\))[[:space:]]*\}\}$ ]]; then
       continue
     fi

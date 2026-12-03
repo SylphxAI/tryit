@@ -1,23 +1,26 @@
 {
-	"title": "Novidades e bastidores",
-	"intro": "Veja o que mudou na hora de começar, resolver e compartilhar seus desafios diários e como essas mudanças funcionam.",
+	"intro": "Novas maneiras de começar, resolver e compartilhar seus desafios diários.",
 	"gamesLink": "Explore os desafios de hoje",
-	"craftLabel": "Nos bastidores",
+	"timeline": "Linha do tempo",
+	"playToday": "Jogue os desafios de hoje",
 	"releases": {
 		"daily-progress": {
-			"title": "Continue de onde parou",
-			"improvement": "Abra um link para o desafio de hoje e vá direto ao tabuleiro. Se o progresso salvo não carregar, você pode tentar de novo ali mesmo.",
-			"craft": "O link indica que você quer jogar. Antes de abrir o tabuleiro, o jogo confere o que você já escolheu para o dia. Se não conseguir ler seu progresso, oferece uma nova tentativa em vez de mostrar um tabuleiro vazio."
+			"title": "Abra o link e vá direto ao tabuleiro",
+			"lead": "Toque no link do desafio de hoje e vá direto ao tabuleiro para jogar.",
+			"detail": "Se o seu progresso salvo não carregar de primeira, você pode tentar de novo ali mesmo.",
+			"alt": "Um link do Tryit ao lado do tabuleiro vazio do Five."
 		},
 		"board-controls": {
-			"title": "Dicas mais claras quando uma jogada não encaixa",
-			"improvement": "O Sudoku de Somas agora explica por que uma jogada não encaixa. No Sudoku, mover o foco com o teclado seleciona a casa para o próximo número.",
-			"craft": "O Sudoku de Somas confere as regras normais do Sudoku e a soma de cada grupo demarcado. O aviso diferencia essas verificações para ajudar você a saber o que revisar."
+			"title": "Saiba por que uma jogada não encaixa",
+			"lead": "O Sudoku de Gaiolas mostra se a jogada contraria uma regra do Sudoku ou a soma da gaiola. Assim fica mais fácil saber onde corrigir.",
+			"detail": "No Sudoku, mover o foco com o teclado já seleciona a nova casa para você digitar o próximo número.",
+			"alt": "O Sudoku de Gaiolas destaca um número repetido e mostra como corrigir a jogada."
 		},
 		"share-results": {
-			"title": "Compartilhe o resultado, não a resposta",
-			"improvement": "Compartilhe direto da tela final. Na Colmeia de Letras, o resultado mostra um quadrado por palavra encontrada sem revelar quais são.",
-			"craft": "O desenho é montado com as palavras aceitas até o fim da partida. Ele não mostra as letras nem o tamanho das palavras, então seus amigos ainda podem resolver o desafio por conta própria."
+			"title": "Compartilhe o resultado sem revelar a resposta",
+			"lead": "Terminou o desafio? Compartilhe direto da tela de conclusão.",
+			"detail": "No Hive, cada quadrado representa uma palavra encontrada, sem mostrar as letras nem o tamanho da palavra. Seus amigos veem como você se saiu e ainda podem resolver o desafio.",
+			"alt": "Um cartão do Hive com um quadrado por palavra encontrada, sem mostrar as letras."
 		}
 	}
 }
