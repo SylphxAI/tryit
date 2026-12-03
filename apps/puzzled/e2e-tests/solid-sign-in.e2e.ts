@@ -439,7 +439,7 @@ for (const [proof, path] of [
 		expect(refused.status()).toBe(502)
 		expect(await refused.json()).toEqual({ error: 'sign_in_unavailable' })
 		expect(refused.headers()['set-cookie']).toBeUndefined()
-		expect(refused.headers()['cache-control']).toBe('no-store')
+		expect(refused.headers()['cache-control']).toBe('private, no-store')
 		expectConsentWriteAfterProof(await fixture(), path)
 	})
 }
