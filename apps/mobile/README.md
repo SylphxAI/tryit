@@ -1,11 +1,11 @@
 # Tryit for iOS and Android
 
-This Keel `0.1.7322` app (`fun.tryit.app`) can play all 19 games in offline practice. Practice boards come from `puzzled-core`; the local journal stores moves, guesses and results, never a practice solution. A daily board uses the server-issued date, puzzle ID and public clues. Daily guesses that need grading require a connection. A started daily can be reopened from its cache; a finish saved offline waits for **Retry sync** and earns no daily result until the server accepts it. Practice has its own streak. The service refuses stale ranked dates rather than converting practice into a ranked finish.
+This Keel `0.1.7347` app (`fun.tryit.app`) can play all 19 games in offline practice. Practice boards come from `puzzled-core`; the local journal stores moves, guesses and results, never a practice solution. A daily board uses the server-issued date, puzzle ID and public clues. Daily guesses that need grading require a connection. A started daily can be reopened from its cache; a finish saved offline waits for **Retry sync** and earns no daily result until the server accepts it. Practice has its own streak. The service refuses stale ranked dates rather than converting practice into a ranked finish.
 
 ## Check the app
 
 ```sh
-cargo install sylphx-keel-cli --version '=0.1.7322' --locked
+cargo install sylphx-keel-cli --version '=0.1.7347' --locked
 cargo test --locked --manifest-path crates/puzzled-mobile/Cargo.toml
 cargo clippy --locked --manifest-path crates/puzzled-mobile/Cargo.toml --all-targets -- -D warnings
 apps/mobile/pack ios --preflight

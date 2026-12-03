@@ -34,7 +34,7 @@ jobs:
         run: apps/mobile/release-config ios
       - name: Install pinned Keel and check title sources
         run: |
-          cargo install sylphx-keel-cli --version '=0.1.7322' --locked
+          cargo install sylphx-keel-cli --version '=0.1.7347' --locked
           apps/mobile/pack ios --preflight
       - name: Build App Store signed IPA
         env:
