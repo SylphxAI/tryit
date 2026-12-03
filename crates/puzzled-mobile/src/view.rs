@@ -29,13 +29,11 @@ struct Store {
     run: Option<Run>,
     prefs: Prefs,
     opened: std::time::Instant,
+    saved: bool,
 }
 
 impl Store {
-    fn open(persistent: bool, initial: Prefs) -> Self {
-        let kv = persistent
-            .then(|| open_default_kv("tryit", "tryit").ok())
-            .flatten();
+    fn open(kv: Option<Box<dyn KvPort>>, initial: Prefs) -> Self {
         let journal = kv
             .as_ref()
             .and_then(|kv| kv.get(JOURNAL).ok().flatten())
@@ -52,6 +50,7 @@ impl Store {
             kv,
             run: None,
             opened: std::time::Instant::now(),
+            saved: false,
         }
     }
 
@@ -94,9 +93,10 @@ impl Store {
             return true;
         };
         self.journal.save(run);
-        self.kv.as_mut().is_some_and(|kv| {
+        self.saved = self.kv.as_mut().is_some_and(|kv| {
             serde_json::to_vec(&self.journal).is_ok_and(|bytes| kv.set(JOURNAL, &bytes).is_ok())
-        })
+        });
+        self.saved
     }
 }
 
@@ -139,7 +139,11 @@ fn install(build: &mut keel::WorldConfig<Service>) {
 }
 
 pub fn app() -> Component {
-    title_surface(true)
+    title_surface_with(
+        || open_default_kv("tryit", "tryit").ok(),
+        Prefs::default(),
+        current_day,
+    )
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -160,6 +164,7 @@ struct BoardUi {
     seen: Signal<u32, Write>,
     failure: Signal<Option<crate::api::Error>, Write>,
     offline: Signal<bool, Read>,
+    connection_failed: Signal<bool, Write>,
     day: fn() -> chrono::NaiveDate,
     rank: Rank,
 }
@@ -171,6 +176,7 @@ impl BoardUi {
         }
         self.note.set(String::new());
         self.failure.set(None);
+        self.connection_failed.set(false);
         self.entry.set(String::new());
         self.selected.set(None);
         self.extra.set(extra::Cursor::default());
@@ -236,7 +242,10 @@ impl BoardUi {
                         }
                     }
                 }
-                Err(Error::Offline) => self.practice(key),
+                Err(Error::Offline) => {
+                    self.connection_failed.set(true);
+                    self.practice(key);
+                }
                 Err(error) => {
                     self.failure.set(Some(error));
                     self.note.set(match error {
@@ -314,15 +323,23 @@ impl BoardUi {
                     .color(p.muted)
             ]
             .flex(1.),
-            text(match &m.run {
-                Some(run) if !run.is_daily() => l.t("Offline", "離線", "离线"),
-                _ => l.t("Daily", "每日", "每日"),
-            })
-            .text_size(12.)
-            .font_weight(800)
-            .pad(SpaceRole::Sm)
-            .radius(14.)
-            .background(p.tray),
+            if self.offline.get() || self.connection_failed.get() {
+                text(l.t("Offline", "離線", "离线"))
+                    .text_size(12.)
+                    .font_weight(800)
+                    .pad(SpaceRole::Sm)
+                    .radius(14.)
+                    .background(p.tray)
+            } else if m.run.as_ref().is_some_and(|r| !r.is_daily()) {
+                text(l.t("Practice", "練習", "练习"))
+                    .text_size(12.)
+                    .font_weight(800)
+                    .pad(SpaceRole::Sm)
+                    .radius(14.)
+                    .background(p.tray)
+            } else {
+                empty()
+            },
         ]
         .gap(SpaceRole::Sm)
         .cross_axis(CrossAxisAlignment::Center);
@@ -381,6 +398,44 @@ impl BoardUi {
             let elapsed = run
                 .time_ms()
                 .or_else(|| status.completion(key.day, game).and_then(|(_, ms)| ms));
+            let save_or_sync = if !m.saved {
+                let again = self.clone();
+                p.control(l.t(
+                    "Retry saving to this device",
+                    "重試儲存到此裝置",
+                    "重试保存到此设备",
+                ))
+                .on_press(move |_| {
+                    let saved = again.rank.model.borrow_mut().write();
+                    again.note.set(if saved {
+                        String::new()
+                    } else {
+                        l.t(
+                            "Couldn't save to this device yet.",
+                            "暫時未能儲存到此裝置。",
+                            "暂时无法保存到此设备。",
+                        )
+                        .into()
+                    });
+                    again.revision.update(|v| *v += 1);
+                })
+            } else if !status.signed_in {
+                let page = self.page;
+                p.control(l.t(
+                    "Saved on this device · Sign in to sync streak →",
+                    "已儲存在此裝置 · 登入同步連勝 →",
+                    "已保存到此设备 · 登录同步连胜 →",
+                ))
+                .text_size(13.)
+                .on_press(move |_| {
+                    page.set(None);
+                    tab.set(Screen::Account);
+                })
+            } else {
+                text(l.t("Saved on this device", "已儲存在此裝置", "已保存到此设备"))
+                    .text_size(13.)
+                    .color(p.muted)
+            };
             return col![
                 header,
                 col![
@@ -432,6 +487,18 @@ impl BoardUi {
                         );
                     }
                 }),
+                save_or_sync,
+                if run.is_daily() {
+                    empty()
+                } else {
+                    text(l.t(
+                        "Practice stays on this device.",
+                        "練習紀錄只留在這部裝置。",
+                        "练习记录只留在此设备。",
+                    ))
+                    .text_size(12.)
+                    .color(p.muted)
+                },
                 inline,
             ]
             .gap(SpaceRole::Md)
@@ -555,19 +622,15 @@ fn status_line(note: Signal<String, Write>, p: editorial::Palette) -> Component 
     })
 }
 
-fn title_surface(persistent: bool) -> Component {
-    title_surface_with(persistent, Prefs::default(), current_day)
-}
-
 fn title_surface_with(
-    persistent: bool,
+    open_storage: impl Fn() -> Option<Box<dyn KvPort>> + 'static,
     initial: Prefs,
     day: fn() -> chrono::NaiveDate,
 ) -> Component {
     runtime(
         |cx| World::create(cx, install),
         move |world| {
-            let model = Rc::new(RefCell::new(Store::open(persistent, initial)));
+            let model = Rc::new(RefCell::new(Store::open(open_storage(), initial)));
             let tab = signal(Screen::Today);
             let prefs = signal(model.borrow().prefs);
             let email = signal(String::new());
@@ -592,6 +655,7 @@ fn title_surface_with(
                 seen: signal(model.borrow().seen()),
                 failure: signal(None),
                 offline,
+                connection_failed: signal(false),
                 day,
                 rank: Rank {
                     world: world.clone(),
@@ -654,6 +718,7 @@ fn title_surface_with(
                 move || offline.get(),
                 move |offline| {
                     if was_offline.replace(offline) && !offline {
+                        reconnect.connection_failed.set(false);
                         reconnect
                             .rank
                             .world
@@ -687,6 +752,8 @@ fn title_surface_with(
                             b.seen.get(),
                             b.failure.get(),
                             b.entry.get(),
+                            b.offline.get(),
+                            b.connection_failed.get(),
                         ),
                     )
                 }
@@ -701,7 +768,7 @@ fn title_surface_with(
                     status,
                     current,
                     picked_day,
-                    (_, _, _, pending, _, _, _, _),
+                    (_, _, _, pending, _, _, _, _, _, _),
                 )| {
                     let l = pref.locale;
                     let p = editorial::Palette::new(match pref.theme {
@@ -774,6 +841,15 @@ fn title_surface_with(
                                 ]
                                 .gap(SpaceRole::Md),
                             ),
+                            Screen::Account => (
+                                "account",
+                                col![
+                                    p.control(l.t("‹ Back to Stats", "‹ 返回紀錄", "‹ 返回记录"))
+                                        .on_press(move |_| tab.set(Screen::Stats)),
+                                    shell::account(tab, l, &status, world.clone(), email, otp),
+                                ]
+                                .gap(SpaceRole::Md),
+                            ),
                             Screen::Delete => {
                                 ("delete", shell::delete(tab, l, &status, world.clone()))
                             }
@@ -781,19 +857,20 @@ fn title_surface_with(
                                 ("plus", shell::paywall(tab, l, &status, world.clone()))
                             }
                         };
-                        let message =
-                            if matches!(route, Screen::Stats | Screen::Paywall | Screen::Delete)
-                                && !status.message.is_empty()
-                            {
-                                text(status.message)
-                                    .role(SemanticRole::Status)
-                                    .text_size(13.)
-                                    .pad(SpaceRole::Sm)
-                                    .background(p.tray)
-                                    .radius(10.)
-                            } else {
-                                empty()
-                            };
+                        let message = if matches!(
+                            route,
+                            Screen::Stats | Screen::Paywall | Screen::Account | Screen::Delete
+                        ) && !status.message.is_empty()
+                        {
+                            text(status.message)
+                                .role(SemanticRole::Status)
+                                .text_size(13.)
+                                .pad(SpaceRole::Sm)
+                                .background(p.tray)
+                                .radius(10.)
+                        } else {
+                            empty()
+                        };
                         col![
                             scroll(
                                 id,
@@ -873,12 +950,8 @@ fn change(
             } else if haptics {
                 DeviceHaptics.preset(HapticPreset::ImpactLight);
             }
-            let saved = model.write();
-            note.set(if saved {
-                String::new()
-            } else {
-                "Progress is only saved for this session.".into()
-            });
+            model.write();
+            note.set(String::new());
             revision.update(|n| *n += 1);
             true
         }

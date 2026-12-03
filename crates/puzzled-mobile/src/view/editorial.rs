@@ -76,6 +76,18 @@ impl Palette {
             .color(self.ink)
             .font_weight(700)
     }
+    pub fn pill(self, label: &str, active: bool) -> Component {
+        let (fill, ink) = match (active, self.dark) {
+            (true, false) => (INK, Srgba::WHITE),
+            (true, true) => (self.ink, INK),
+            (false, _) => (self.tray, self.ink),
+        };
+        self.control(label)
+            .background(fill)
+            .color(ink)
+            .radius(24.)
+            .aria_pressed(keel::ui::Checked::from_bool(active))
+    }
 }
 
 pub(super) fn display(label: impl Into<String>, size: f32) -> Component {
@@ -175,17 +187,25 @@ fn progress_ring(picks: u8, p: Palette) -> Component {
         paint::PaintOp,
         ui::{Alignment, kit::paint_canvas, stack},
     };
-    let ops = (0..60)
+    const SEGMENTS: u32 = 144;
+    let point = |i: u32| {
+        let angle =
+            (i as f32 / SEGMENTS as f32) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+        let (y, x) = angle.sin_cos();
+        (24.5 + 19. * x, 24.5 + 19. * y)
+    };
+    let ops = (0..SEGMENTS)
         .map(|i| {
-            let angle = (i as f32 / 60.) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
-            let (y, x) = angle.sin_cos();
-            PaintOp::FillRect {
-                x: 23. + 19. * x,
-                y: 23. + 19. * y,
-                w: 3.,
-                h: 3.,
-                radius: 1.5,
-                color: if i < u32::from(picks) * 20 {
+            let (x0, y0) = point(i);
+            let (x1, y1) = point(i + 1);
+            PaintOp::Line {
+                x0,
+                y0,
+                x1,
+                y1,
+                width: 3.,
+                dash: Vec::new(),
+                color: if i < u32::from(picks) * SEGMENTS / 3 {
                     AMBER
                 } else {
                     p.line
@@ -351,16 +371,9 @@ pub(super) fn today(v: Today<'_>, l: Locale, p: Palette) -> Component {
         Filter::ALL
             .into_iter()
             .map(|f| {
-                let (fill, ink) = if f == v.current {
-                    (p.ink, p.paper)
-                } else {
-                    (p.tray, p.ink)
-                };
-                p.control(f.label(l))
+                p.pill(f.label(l), f == v.current)
                     .text_size(12.)
                     .flex(1.)
-                    .background(fill)
-                    .color(ink)
                     .on_press(move |_| v.filter.set(f))
             })
             .collect::<Vec<_>>(),
@@ -456,7 +469,8 @@ pub(super) fn tabs(
         keel::ui::row(
             tabs.into_iter()
                 .map(|(key, glyph, label)| {
-                    let selected = current == key;
+                    let selected =
+                        current == key || (key == Screen::Stats && current == Screen::Account);
                     let ink = if selected { p.ink } else { p.muted };
                     col![
                         text(glyph).font_weight(800).text_size(16.).color(ink),
@@ -501,6 +515,20 @@ pub(super) fn archive(view: Archive, l: Locale, p: Palette) -> Component {
         .rev()
         .filter_map(|ago| today.checked_sub_days(chrono::Days::new(ago)))
         .collect::<Vec<_>>();
+    let period = dates
+        .first()
+        .zip(dates.last())
+        .map(|(&from, &to)| match l {
+            Locale::En => format!("{} – {}", from.format("%b %-d"), to.format("%b %-d")),
+            _ => format!(
+                "{}月{}日 – {}月{}日",
+                from.month(),
+                from.day(),
+                to.month(),
+                to.day()
+            ),
+        })
+        .unwrap_or_default();
     let mut cells = vec![];
     if let Some(date) = dates.first() {
         for _ in 0..date.weekday().num_days_from_monday() {
@@ -535,12 +563,17 @@ pub(super) fn archive(view: Archive, l: Locale, p: Palette) -> Component {
             keel::ui::row(cells.by_ref().take(7).collect::<Vec<_>>()).modify_style(|s| s.gap = 4.),
         );
     }
-    let plans = p
-        .control(l.t("Explore Tryit Plus", "探索 Tryit Plus", "探索 Tryit Plus"))
+    let plans = primary(l.t("Explore Tryit Plus", "探索 Tryit Plus", "探索 Tryit Plus"))
         .on_press(move |_| plus());
     col![
         display(l.t("Archive", "檔案", "档案"), 37.),
-        text(l.t("The last 30 days", "過去 30 日", "过去 30 天")).color(p.muted),
+        text(period).font_weight(800).color(p.ink),
+        text(l.t(
+            "Choose a date to play its practice set.",
+            "選擇日期，即可玩當天的練習版。",
+            "选择日期，即可玩当天的练习版。"
+        ))
+        .color(p.muted),
         column(rows).gap(SpaceRole::Xs),
         plans,
         match day {
@@ -561,12 +594,7 @@ pub(super) fn archive(view: Archive, l: Locale, p: Palette) -> Component {
                 )
             ]
             .gap(SpaceRole::Sm),
-            None => text(l.t(
-                "Choose a date to play its practice set.",
-                "選擇日期，即可玩當天的練習版。",
-                "选择日期，即可玩当天的练习版。"
-            ))
-            .color(p.muted),
+            None => empty(),
         }
     ]
     .gap(SpaceRole::Md)

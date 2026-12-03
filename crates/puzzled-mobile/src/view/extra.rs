@@ -593,14 +593,17 @@ fn matrix(
 fn slide_board(
     data: &Value,
     blocks: &[puzzled_core::puzzle_play::block_slide::Block],
-    (width, height): (usize, usize),
-    (exit_x, exit_y): (usize, usize),
     cursor: &Cursor,
     focus: Signal<Cursor, Write>,
-    dark: bool,
+    p: editorial::Palette,
+    input: &Input,
 ) -> Component {
-    use keel::ui::{Alignment, EdgeInsets, stack};
-    let p = editorial::Palette::new(dark);
+    use keel::ui::{Alignment, EdgeInsets, GestureEvent, GestureKind, stack};
+    let (width, height) = (index(&data["gridWidth"]), index(&data["gridHeight"]));
+    let (exit_x, exit_y) = (index(&data["exitX"]), index(&data["exitY"]));
+    let target = blocks.iter().find(|block| block.is_target);
+    let span_x = target.map_or(1., |block| block.width.max(1) as f32);
+    let span_y = target.map_or(1., |block| block.height.max(1) as f32);
     let step = (298. / width.max(height).max(1) as f32).min(60.);
     let (w, h) = (width as f32 * step, height as f32 * step);
     let edge = |child: Component, x: f32, y: f32| {
@@ -608,35 +611,62 @@ fn slide_board(
             .align(Alignment::TopStart)
             .inset(EdgeInsets::only(x, y, 0., 0.))
     };
-    let mut layers = vec![empty().width(w).height(h).radius(15.).background(if dark {
-        editorial::hex(0x252019)
-    } else {
-        editorial::hex(0xDDD1BE)
-    })];
+    let mut layers = vec![
+        empty()
+            .width(w)
+            .height(h)
+            .radius(15.)
+            .background(if p.dark {
+                editorial::hex(0x252019)
+            } else {
+                editorial::hex(0xDDD1BE)
+            }),
+    ];
     for r in 0..height {
         for c in 0..width {
-            let exit = c == exit_x && r == exit_y;
-            let cell = col![if exit {
-                text(if exit_y == height.saturating_sub(1) {
-                    "↓"
-                } else {
-                    "→"
-                })
-                .font_weight(800)
-                .text_size(24.)
-                .color(INK)
-            } else {
-                empty()
-            }]
-            .height(step - 5.)
-            .width(step - 5.)
-            .radius(7.)
-            .cross_axis(CrossAxisAlignment::Center)
-            .main_axis(MainAxisAlignment::Center)
-            .background(if exit { AMBER } else { p.tray });
+            let cell = col![empty()]
+                .height(step - 5.)
+                .width(step - 5.)
+                .radius(7.)
+                .cross_axis(CrossAxisAlignment::Center)
+                .main_axis(MainAxisAlignment::Center)
+                .background(p.tray);
             layers.push(edge(cell, c as f32 * step + 2.5, r as f32 * step + 2.5));
         }
     }
+    // The target wins when its origin reaches the exit; its span determines
+    // the opening at the wall (for example a 2-wide target needs a 2-wide gate).
+    let (glyph, x, y, gate_w, gate_h) = if exit_y as f32 + span_y >= height as f32 {
+        (
+            "↓",
+            exit_x as f32 * step + 3.,
+            h - 9.,
+            step * span_x - 6.,
+            24.,
+        )
+    } else if exit_x as f32 + span_x >= width as f32 {
+        (
+            "→",
+            w - 9.,
+            exit_y as f32 * step + 3.,
+            24.,
+            step * span_y - 6.,
+        )
+    } else if exit_x == 0 {
+        ("←", 0., exit_y as f32 * step + 3., 24., step * span_y - 6.)
+    } else {
+        ("↑", exit_x as f32 * step + 3., 0., step * span_x - 6., 24.)
+    };
+    let gate = col![text(glyph).text_size(18.).font_weight(800).color(INK)]
+        .width(gate_w)
+        .height(gate_h)
+        .radius(6.)
+        .background(AMBER)
+        .main_axis(MainAxisAlignment::Center)
+        .cross_axis(CrossAxisAlignment::Center)
+        .aria_label("Exit gate");
+    let extends_down = glyph == "↓";
+    let extends_right = glyph == "→";
     let colors = [0xD9AA80, 0xD48B77, 0xE7BB65, 0xBD956E, 0xB49B89, 0xDDBFA4];
     let initial = items(&data["blocks"]);
     for (i, b) in blocks.iter().enumerate() {
@@ -651,6 +681,10 @@ fn slide_board(
         } else {
             editorial::hex(colors[slot % colors.len()])
         };
+        let drag_id = id.clone();
+        let drag_input = input.clone();
+        let pan = std::cell::Cell::new(None::<Vec2>);
+        let claimed = std::cell::Cell::new(false);
         let piece = col![if b.is_target {
             text("◆").font_weight(800).text_size(23.).color(INK)
         } else {
@@ -679,10 +713,55 @@ fn slide_board(
         } else {
             format!("Block {}", slot + 1)
         })
-        .on_press(move |_| focus.update(|f| f.block = id.clone()));
+        .on_press(move |_| focus.update(|f| f.block = id.clone()))
+        .on_gesture(&[GestureKind::Pan], move |input| match input.event {
+            GestureEvent::DragStart { x, y } => {
+                pan.set(Some(Vec2::new(x, y)));
+                claimed.set(false);
+            }
+            GestureEvent::DragUpdate { x, y, .. } if !claimed.get() => {
+                let Some(origin) = pan.get() else {
+                    return;
+                };
+                let offset = Vec2::new(x, y) - origin;
+                if offset.x.abs().max(offset.y.abs()) < step * 0.26 {
+                    return;
+                }
+                claimed.set(true);
+                let dir = if offset.x.abs() >= offset.y.abs() {
+                    if offset.x < 0. {
+                        Direction::Left
+                    } else {
+                        Direction::Right
+                    }
+                } else if offset.y < 0. {
+                    Direction::Up
+                } else {
+                    Direction::Down
+                };
+                focus.update(|f| f.block = drag_id.clone());
+                drag_input.act(Action::Move(drag_id.clone(), dir));
+            }
+            GestureEvent::DragEnd { .. } => {
+                pan.set(None);
+                claimed.set(false);
+            }
+            _ => {}
+        });
         layers.push(edge(piece, b.x as f32 * step + 3., b.y as f32 * step + 3.));
     }
-    col![stack(layers).width(w).height(h)].cross_axis(CrossAxisAlignment::Center)
+    layers.push(edge(gate, x, y));
+    // Equal space on both sides preserves the centered board when the gate
+    // protrudes horizontally.
+    let well = stack(layers)
+        .width(w)
+        .height(h + if extends_down { 16. } else { 0. });
+    col![if extends_right {
+        well.margin(EdgeInsets::only(16., 0., 16., 0.))
+    } else {
+        well
+    }]
+    .cross_axis(CrossAxisAlignment::Center)
 }
 
 fn spatial(
@@ -698,23 +777,19 @@ fn spatial(
     let check = match board {
         Spatial::Slide(moves) => {
             let board = blocks(data, moves);
-            let (width, height) = (index(&data["gridWidth"]), index(&data["gridHeight"]));
-            let (exit_x, exit_y) = (index(&data["exitX"]), index(&data["exitY"]));
             parts.push(slide_board(
                 data,
                 &board,
-                (width, height),
-                (exit_x, exit_y),
                 &cursor,
                 focus,
-                dark,
+                editorial::Palette::new(dark),
+                &input,
             ));
-            parts.push(text(format!(
-                "{} moves · Exit at row {}, column {}",
-                moves.len(),
-                exit_y + 1,
-                exit_x + 1
-            )));
+            parts.push(text(if moves.len() == 1 {
+                "1 move".into()
+            } else {
+                format!("{} moves", moves.len())
+            }));
             if active {
                 parts.push(
                     keel::ui::row(

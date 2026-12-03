@@ -55,6 +55,7 @@ pub(super) enum Screen {
     Archive,
     Stats,
     Paywall,
+    Account,
     Delete,
 }
 pub(super) type WorldUi = keel::ui::Binding<keel::World<Service>>;
@@ -85,29 +86,34 @@ pub(super) fn settings(
         super::editorial::display(l.t("Preferences", "設定", "设置"), 23.),
         text(l.t("Appearance", "外觀", "外观")).font_weight(800),
         row![
-            p.control(l.t("System", "跟隨系統", "跟随系统"))
-                .on_press(move |_| prefs.update(|p| p.theme = Theme::System)),
-            p.control(l.t("Light", "淺色", "浅色"))
+            p.pill(
+                l.t("System", "跟隨系統", "跟随系统"),
+                current.theme == Theme::System
+            )
+            .flex(1.)
+            .on_press(move |_| prefs.update(|p| p.theme = Theme::System)),
+            p.pill(l.t("Light", "淺色", "浅色"), current.theme == Theme::Light)
+                .flex(1.)
                 .on_press(move |_| prefs.update(|p| p.theme = Theme::Light)),
-            p.control(l.t("Dark", "深色", "深色"))
+            p.pill(l.t("Dark", "深色", "深色"), current.theme == Theme::Dark)
+                .flex(1.)
                 .on_press(move |_| prefs.update(|p| p.theme = Theme::Dark))
         ]
         .gap(SpaceRole::Xs),
         text(l.t("Language", "語言", "语言")).font_weight(800),
-        row![
-            p.control("English")
-                .text_size(13.)
-                .flex(1.)
-                .on_press(move |_| prefs.update(|p| p.locale = Locale::En)),
-            p.control("繁體中文")
-                .text_size(13.)
-                .flex(1.)
-                .on_press(move |_| prefs.update(|p| p.locale = Locale::Hk)),
-            p.control("简体中文")
-                .text_size(13.)
-                .flex(1.)
-                .on_press(move |_| prefs.update(|p| p.locale = Locale::Cn))
-        ]
+        keel::ui::row(
+            [
+                (Locale::En, "English"),
+                (Locale::Hk, "繁體中文"),
+                (Locale::Cn, "简体中文"),
+            ]
+            .map(|(locale, label)| {
+                p.pill(label, current.locale == locale)
+                    .text_size(13.)
+                    .flex(1.)
+                    .on_press(move |_| prefs.update(|p| p.locale = locale))
+            }),
+        )
         .gap(SpaceRole::Xs),
         p.control(if current.haptics {
             l.t("Haptics: On", "觸感：開", "触感：开")
@@ -130,6 +136,52 @@ pub(super) fn settings(
             "提醒在当地时间晚上 7 点发送。",
         )),
     ];
+    list.push(account(screen, l, snapshot, world.clone(), email, otp));
+    let open = world.clone();
+    list.push(
+        p.control(l.t(
+            "Plans and Restore Purchases",
+            "方案與還原購買項目",
+            "方案与恢复购买",
+        ))
+        .on_press(move |_| {
+            open.intent(Service::Native(Intent::Products));
+            screen.set(Screen::Paywall);
+        }),
+    );
+    list.push(link(
+        &world,
+        l.t("Manage Subscription", "管理訂閱", "管理订阅"),
+        store_management(),
+    ));
+    list.push(link(
+        &world,
+        l.t("Privacy Policy", "私隱政策", "隐私政策"),
+        l.legal(true),
+    ));
+    list.push(link(
+        &world,
+        l.t("Terms of Service", "服務條款", "服务条款"),
+        l.legal(false),
+    ));
+    column(list).gap(SpaceRole::Sm)
+}
+pub(super) fn account(
+    screen: Signal<Screen, Write>,
+    l: Locale,
+    snapshot: &Snapshot,
+    world: WorldUi,
+    email: Signal<String, Write>,
+    otp: Signal<String, Write>,
+) -> Component {
+    let mut list = vec![
+        super::editorial::display(l.t("Account", "帳戶", "账户"), 23.),
+        text(l.t(
+            "Sign in to sync daily streaks across devices. Practice stays on this device.",
+            "登入即可跨裝置同步每日連勝。練習紀錄只留在這部裝置。",
+            "登录即可跨设备同步每日连胜。练习记录只留在此设备。",
+        )),
+    ];
     if snapshot.signed_in {
         list.push(text(l.t("Signed in", "已登入", "已登录")).font_weight(800));
         list.push(send(
@@ -138,7 +190,7 @@ pub(super) fn settings(
             Intent::RetryAdopt,
         ));
         list.push(
-            p.control(l.t("Delete Account", "刪除帳戶", "删除账户"))
+            secondary(l.t("Delete Account", "刪除帳戶", "删除账户"))
                 .on_press(move |_| screen.set(Screen::Delete)),
         );
     } else if snapshot.available {
@@ -168,7 +220,7 @@ pub(super) fn settings(
             email,
         ));
         list.push(
-            p.control(l.t("Send code", "發送驗證碼", "发送验证码"))
+            secondary(l.t("Send code", "發送驗證碼", "发送验证码"))
                 .on_press(move |_| send_email.intent(Service::Native(Intent::Email(email.get())))),
         );
         if snapshot.flow {
@@ -183,34 +235,13 @@ pub(super) fn settings(
                     .on_press(move |_| verify.intent(Service::Native(Intent::Otp(otp.get())))),
             );
         }
+    } else if !snapshot.available {
+        list.push(text(l.t(
+            "Sign-in is unavailable right now. You can keep playing.",
+            "暫時無法登入，你仍然可以玩。",
+            "暂时无法登录，你仍然可以玩。",
+        )));
     }
-    let open = world.clone();
-    list.push(
-        p.control(l.t(
-            "Plans and Restore Purchases",
-            "方案與還原購買項目",
-            "方案与恢复购买",
-        ))
-        .on_press(move |_| {
-            open.intent(Service::Native(Intent::Products));
-            screen.set(Screen::Paywall);
-        }),
-    );
-    list.push(link(
-        &world,
-        l.t("Manage Subscription", "管理訂閱", "管理订阅"),
-        store_management(),
-    ));
-    list.push(link(
-        &world,
-        l.t("Privacy Policy", "私隱政策", "隐私政策"),
-        l.legal(true),
-    ));
-    list.push(link(
-        &world,
-        l.t("Terms of Service", "服務條款", "服务条款"),
-        l.legal(false),
-    ));
     column(list).gap(SpaceRole::Sm)
 }
 fn field(id: &'static str, label: &str, value: Signal<String, Write>) -> Component {
@@ -288,7 +319,7 @@ pub(super) fn paywall(
                 "登入後購買或還原",
                 "登录后购买或恢复",
             ))
-            .on_press(move |_| screen.set(Screen::Stats)),
+            .on_press(move |_| screen.set(Screen::Account)),
         );
     } else {
         for (sku, title, _) in PRODUCTS {

@@ -56,7 +56,7 @@ macro_rules! editions {
 // Four rows of a hand-authored, answer-free miniature. 0 = paper, + = ink,
 // # = soft ink, other characters = a letter, number or symbol on a tile.
 editions! {
-    Five Words 0x9DE0B5 2 ["0 0 0 0", "P L A Y", "# + # +", "_ _ _ _"] ["Find the secret word", "猜出五字母單詞", "猜出五字母单词"];
+    Five Words 0x9DE0B5 2 ["0 0 0 0 0", "T R Y I T", "# + # + #", "_ _ _ _ _"] ["Find the secret word", "猜出五字母單詞", "猜出五字母单词"];
     WordGroups Logic 0xCDBCF6 5 ["+ + # #", "+ + # #", "_ _ 0 0", "_ _ 0 0"] ["Spot the connection", "找出詞語關聯", "找出词语关联"];
     WordHive Words 0xF5CB6D 5 ["0 O N 0", "H + E Y", "0 B E 0", "0 0 0 0"] ["Make words from seven", "用七個字母組詞", "用七个字母组词"];
     Crossword Words 0xAECBF5 5 ["1 _ + 2", "_ + + _", "3 _ _ _", "+ + _ +"] ["Follow the clues", "循提示填字", "循提示填字"];

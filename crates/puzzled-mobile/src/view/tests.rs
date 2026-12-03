@@ -1,7 +1,8 @@
 use super::*;
 use keel::app::{AppHostEvent, LaunchSpec, NativePaintHostSession, SemanticSource};
+use keel::storage::NativeFsKv;
 use keel::ui::{SemanticAction, SemanticActionRequest, SemanticNode};
-use keel_app::HostDisplayMetrics;
+use keel_app::{HostDisplayMetrics, PointerAction, TouchPhase};
 use std::{error::Error, fs::File, path::PathBuf};
 
 type Test = std::result::Result<(), Box<dyn Error>>;
@@ -43,11 +44,20 @@ fn activate(host: &mut NativePaintHostSession, label: &str) -> Test {
     paint(host)
 }
 
-fn session(theme: Theme) -> std::result::Result<NativePaintHostSession, Box<dyn Error>> {
+fn session(
+    theme: Theme,
+    root: &std::path::Path,
+) -> std::result::Result<NativePaintHostSession, Box<dyn Error>> {
+    NativeFsKv::open(root)?;
+    let root = root.to_path_buf();
     let app = LaunchSpec::new("Tryit")
         .with_config(crate::config())
         .try_launch(title_surface_with(
-            false,
+            move || {
+                NativeFsKv::open(&root)
+                    .ok()
+                    .map(|kv| Box::new(kv) as Box<dyn KvPort>)
+            },
             Prefs {
                 theme,
                 ..Prefs::default()
@@ -151,7 +161,8 @@ fn ring_is_centered(host: &NativePaintHostSession) -> Test {
 
 #[test]
 fn native_390x844_3x_guest_journeys() -> Test {
-    let mut host = session(Theme::Light)?;
+    let disk = tempfile::tempdir()?;
+    let mut host = session(Theme::Light, disk.path())?;
     capture(&host, "01-today-light")?;
     for label in ["Today", "The puzzle shelf", "0/3", "Archive", "Stats"] {
         rendered_contrast(&host, label)?;
@@ -160,18 +171,39 @@ fn native_390x844_3x_guest_journeys() -> Test {
     ring_is_centered(&host)?;
     let tab = node(&host, "Archive")?;
     assert!(tab.bounds.height() >= 44. && tab.bounds.width() <= 390. && tab.bounds.max.y <= 810.);
-    let dark = session(Theme::Dark)?;
+    let dark_disk = tempfile::tempdir()?;
+    let dark = session(Theme::Dark, dark_disk.path())?;
     capture(&dark, "02-today-dark")?;
     for label in ["Today", "The puzzle shelf", "0/3", "Archive", "Stats"] {
         rendered_contrast(&dark, label)?;
     }
     ring_is_centered(&dark)?;
     activate(&mut host, "Archive")?;
-    rendered_contrast(&host, "The last 30 days")?;
+    rendered_contrast(&host, "Nov 3 – Dec 2")?;
+    let subtitle = node(&host, "Choose a date to play its practice set.")?;
+    let first = node(&host, "Tue, Nov 3")?;
+    let last = node(&host, "Wed, Dec 2")?;
+    let plus = node(&host, "Explore Tryit Plus")?;
+    assert!(subtitle.bounds.max.y < first.bounds.min.y && last.bounds.max.y < plus.bounds.min.y);
+    rendered_contrast(&host, "Explore Tryit Plus")?;
     capture(&host, "03-archive")?;
     activate(&mut host, "Stats")?;
     rendered_contrast(&host, "Personal bests")?;
     rendered_contrast(&host, "Appearance")?;
+    for (label, active) in [
+        ("System", false),
+        ("Light", true),
+        ("Dark", false),
+        ("English", true),
+        ("繁體中文", false),
+        ("简体中文", false),
+    ] {
+        assert_eq!(
+            node(&host, label)?.pressed,
+            Some(keel::ui::Checked::from_bool(active))
+        );
+        rendered_contrast(&host, label)?;
+    }
     capture(&host, "04-stats")?;
     host.session_mut().dispatch(AppHostEvent::Wheel {
         dx: 0.,
@@ -224,7 +256,18 @@ fn native_390x844_3x_guest_journeys() -> Test {
     rendered_contrast(&host, "Nicely solved.")?;
     node(&host, "Next daily puzzle →")?;
     capture(&host, "09-win-sheet")?;
-    activate(&mut host, "Back to puzzles")?;
+    let sync = "Saved on this device · Sign in to sync streak →";
+    rendered_contrast(&host, sync)?;
+    assert!(node(&host, "Retry saving to this device").is_err());
+    let restarted = Store::open(
+        Some(Box::new(NativeFsKv::open(disk.path())?)),
+        Prefs::default(),
+    );
+    assert_eq!(restarted.journal.played(day(), Game::Five), Some(true));
+    assert_eq!(restarted.journal.streak(day()), 1);
+    activate(&mut host, sync)?;
+    node(&host, "Account")?;
+    activate(&mut host, "Today")?;
     activate(&mut host, "Numbers")?;
     activate(&mut host, "Sudoku · Play")?;
     paint(&mut host)?;
@@ -266,7 +309,8 @@ fn native_390x844_3x_guest_journeys() -> Test {
     activate(&mut host, "Spatial")?;
     activate(&mut host, "Block Slide · Play")?;
     paint(&mut host)?;
-    rendered_contrast(&host, "0 moves · Exit at row 4, column 2")?;
+    rendered_contrast(&host, "0 moves")?;
+    let gate = node(&host, "Exit gate")?;
     let target = node(&host, "Target block")?;
     let render_centered = host.last_paint_ops().iter().any(|op| {
         matches!(op,
@@ -278,13 +322,52 @@ fn native_390x844_3x_guest_journeys() -> Test {
         "Block Slide backdrop is not horizontally centered"
     );
     assert!(target.bounds.width() >= 44. && target.bounds.height() >= 44.);
+    let board_area = host
+        .last_paint_ops()
+        .iter()
+        .find_map(|op| match op {
+            keel::paint::PaintOp::FillRect { y, h, color, .. }
+                if *color == editorial::hex(0xDDD1BE) =>
+            {
+                Some((*y, *h))
+            }
+            _ => None,
+        })
+        .ok_or("Missing Block Slide backing")?;
+    assert!(
+        gate.bounds.min.y < board_area.0 + board_area.1
+            && gate.bounds.max.y > board_area.0 + board_area.1
+    );
     capture(&host, "07-block-slide")?;
+    drag_slide_once(&mut host, true)?;
+    node(&host, "1 move")?;
+    activate(&mut host, "Undo")?;
+    node(&host, "0 moves")?;
+    drag_slide_once(&mut host, false)?;
+    node(&host, "1 move")?;
     activate(&mut host, "Back to puzzles")?;
-    activate(&mut host, "Logic")?;
-    activate(&mut host, "Word Groups · Play")?;
+    activate(&mut host, "Archive")?;
+    activate(&mut host, "Mon, Nov 9")?;
+    host.session_mut().dispatch(AppHostEvent::Wheel {
+        dx: 0.,
+        dy: 500.,
+        x: 195.,
+        y: 650.,
+    });
+    paint(&mut host)?;
+    activate(&mut host, "Word Groups · Practice")?;
+    rendered_contrast(&host, "Practice")?;
+    assert!(node(&host, "Offline").is_err());
     paint(&mut host)?;
     rendered_contrast(&host, "4 mistakes left")?;
-    let run = Journal::default().open(day(), Game::WordGroups)?;
+    // A real, reproducible practice edition: fruit, colors, planets and card suits.
+    let fixture = chrono::NaiveDate::from_ymd_opt(2026, 11, 9).ok_or("bad store fixture day")?;
+    let run = Journal::default().open(fixture, Game::WordGroups)?;
+    assert!(
+        crate::boards::strings(&run.data["words"])
+            .iter()
+            .any(|w| w == "APPLE")
+    );
     let tiles = crate::boards::strings(&run.data["words"])
         .into_iter()
         .map(|word| node(&host, &word))
@@ -301,6 +384,56 @@ fn native_390x844_3x_guest_journeys() -> Test {
     }
     capture(&host, "08-word-groups")?;
     Ok(())
+}
+
+fn drag_slide_once(host: &mut NativePaintHostSession, touch: bool) -> Test {
+    use puzzled_core::puzzle_play::block_slide::{Direction as D, can_move};
+    let run = Journal::default().open(day(), Game::BlockSlide)?;
+    let blocks = crate::boards::blocks(&run.data, &[]);
+    let (width, height) = (
+        run.data["gridWidth"].as_i64().unwrap_or_default() as i32,
+        run.data["gridHeight"].as_i64().unwrap_or_default() as i32,
+    );
+    let source = crate::boards::items(&run.data["blocks"]);
+    let (block, dir) = blocks
+        .iter()
+        .filter(|b| !b.is_target)
+        .find_map(|block| {
+            [D::Left, D::Right, D::Up, D::Down]
+                .into_iter()
+                .find(|&dir| can_move(&blocks, &block.id, dir, width, height))
+                .map(|d| (block, d))
+        })
+        .ok_or("no movable non-target fixture block")?;
+    let slot = source
+        .iter()
+        .position(|v| v["id"].as_str() == Some(block.id.as_str()))
+        .ok_or("no fixture block id")?;
+    let bounds = node(host, &format!("Block {}", slot + 1))?.bounds;
+    let center = (bounds.min + bounds.max) * 0.5;
+    let (dx, dy) = dir.delta();
+    for (i, (pointer, phase)) in [
+        (PointerAction::Down, TouchPhase::Start),
+        (PointerAction::Move, TouchPhase::Move),
+        (PointerAction::Up, TouchPhase::End),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let step = i.min(1) as f32 * 25.;
+        let (x, y) = (center.x + dx as f32 * step, center.y + dy as f32 * step);
+        let input = if touch {
+            AppHostEvent::Touch { id: 1, phase, x, y }
+        } else {
+            AppHostEvent::Pointer {
+                action: pointer,
+                x,
+                y,
+            }
+        };
+        host.session_mut().dispatch(input);
+    }
+    paint(host)
 }
 
 #[test]
