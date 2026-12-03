@@ -35,7 +35,7 @@ for (const [width, height] of [
 			page.locator('[data-consent-banner] [data-consent-choices]').getByRole('button'),
 		).toHaveText(['Decline', 'Accept', 'Analytics only'])
 		await page.evaluate(() => document.fonts.ready)
-		if (width === 390) await expect(page.locator('.site-tab-bar')).toBeVisible()
+		if (width === 390) await expect(page.locator('.site-tab-bar')).toBeHidden()
 		const family = page.getByRole('link', { name: /^Family plan for up to \d+ players$/ })
 		if (width === 390) await expect(family).toBeVisible()
 		else await expect(family).toHaveCount(0)
@@ -964,13 +964,13 @@ for (const [locale, path, label] of [
 	['es', '/es/pricing', 'Empezar con Tryit Plus'],
 	['pt-BR', '/pt-BR/pricing', 'Começar com o Tryit Plus'],
 ]) {
-	test(`${locale} flagship offer clears both docks at 390×844`, async ({ page }) => {
+	test(`${locale} flagship offer clears the consent dock at 390×844`, async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 })
 		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE' })
 		await page.goto(path)
 		await expect(page.locator('html')).toHaveAttribute('lang', locale)
 		await expect(page.locator('[data-consent-banner]')).toBeVisible()
-		await expect(page.locator('.site-tab-bar')).toBeVisible()
+		await expect(page.locator('.site-tab-bar')).toBeHidden()
 		await settle(page)
 		const button = page.locator('#plus').getByRole('button', { name: label, exact: true })
 		await expect(button).toBeEnabled()
@@ -984,7 +984,7 @@ for (const [locale, path, label] of [
 			const bounds = el.getBoundingClientRect()
 			const dockTop = Math.min(
 				...Array.from(
-					document.querySelectorAll('[data-consent-banner], .site-tab-bar'),
+					document.querySelectorAll('[data-consent-banner]'),
 					(dock) => dock.getBoundingClientRect().top,
 				),
 			)

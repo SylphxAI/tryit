@@ -67,18 +67,17 @@ test('winning Sudoku reveals Copy challenge and See your result above the phone 
 	)
 	await page.goto('/games/sudoku?difficulty=easy&start=1#play')
 	await expect(banner).toBeVisible()
-	const nav = page.locator('nav.fixed[aria-label="Main navigation"]')
-	await expect(nav.getByRole('link')).toHaveCount(5)
-	const navBox = (await nav.boundingBox())!
-	expect(navBox.y + navBox.height).toBe(844)
-	expect(await nav.evaluate((el) => getComputedStyle(el).paddingBottom)).toBe('34px')
+	await expect(page.locator('.site-tab-bar')).toBeHidden()
+	const dock = (await banner.boundingBox())!
+	expect(dock.y + dock.height).toBe(844)
+	expect(await banner.evaluate((el) => getComputedStyle(el).paddingBottom)).toBe('34px')
 	const board = page.getByRole('group', { name: 'Sudoku', exact: true })
 	await board.getByRole('button', { name: 'Row 9, Column 9', exact: true }).tap()
 	await page.getByRole('button', { name: String(solution[8][8]), exact: true }).tap()
 	const share = page.getByRole('button', { name: 'Copy challenge', exact: true })
 	const details = page.getByRole('button', { name: 'See your result', exact: true })
 	const bannerBox = (await banner.boundingBox())!
-	expect(bannerBox.height).toBeLessThan(84)
+	expect(bannerBox.height).toBeLessThan(118)
 	await expect(banner.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
 		'href',
 		'/privacy',
@@ -95,7 +94,7 @@ test('winning Sudoku reveals Copy challenge and See your result above the phone 
 		expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
 		await expectDirectHit(choice)
 	}
-	expect(bannerBox.y + bannerBox.height).toBeCloseTo(navBox.y, 0)
+	expect(bannerBox.y + bannerBox.height).toBeCloseTo(844, 0)
 	for (const action of [share, details]) {
 		await expectDirectHit(action, bannerBox.y)
 		const box = (await action.boundingBox())!

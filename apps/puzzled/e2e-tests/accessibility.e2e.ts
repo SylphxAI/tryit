@@ -105,20 +105,35 @@ test.describe('Tab order through the shell', () => {
 })
 
 test.describe('Responsive navigation and disclosures', () => {
-	test('the mobile tabs expose every primary destination to keyboard users', async ({ page }) => {
-		await page.setViewportSize(MOBILE)
-		await page.goto('/')
-		const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true })
-		await expect(nav).toBeVisible()
-		const links = nav.getByRole('link')
-		await expect(links).toHaveCount(5)
-		await links.first().focus()
-		for (let index = 0; index < 5; index++) {
-			await expect(links.nth(index)).toBeFocused()
-			await page.keyboard.press('Tab')
-		}
-		await expect(nav.locator(':focus')).toHaveCount(0)
-	})
+	for (const requiresConsent of [false, true]) {
+		test(`mobile ${requiresConsent ? 'consent menu' : 'tab bar'} exposes every primary destination to keyboard users`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(MOBILE)
+			await page.setExtraHTTPHeaders({ 'CF-IPCountry': requiresConsent ? 'DE' : 'US' })
+			await page.goto('/')
+			const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true })
+			await expect(nav).toBeVisible()
+			const trigger = nav.locator('summary')
+			if (requiresConsent) {
+				await expect(page.locator('[data-consent-banner]')).toBeVisible()
+				await trigger.press('Enter')
+			}
+			const links = nav.getByRole('link')
+			await expect(links).toHaveCount(5)
+			await links.first().focus()
+			for (let index = 0; index < 5; index++) {
+				await expect(links.nth(index)).toBeFocused()
+				await page.keyboard.press('Tab')
+			}
+			await expect(nav.locator(':focus')).toHaveCount(0)
+			if (requiresConsent) {
+				await links.first().press('Escape')
+				await expect(links).toHaveCount(0)
+				await expect(trigger).toBeFocused()
+			}
+		})
+	}
 
 	test('Escape closes the language disclosure and restores focus to its trigger', async ({
 		page,

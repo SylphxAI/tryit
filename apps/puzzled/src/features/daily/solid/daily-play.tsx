@@ -53,9 +53,13 @@ export function DailyPlay(props: DailyPlayProps & { englishWordNoticeInHero: boo
 
 	const loading = () =>
 		!choose && (
-			<p class="play-entry text-center" role="status">
-				{t('daily.loadingPuzzle')}
-			</p>
+			<div class="play-loading" data-puzzle-loading>
+				<p class="sr-only" role="status">
+					{t('daily.loadingPuzzle')}
+				</p>
+				<div class="play-loading-board" aria-hidden="true" />
+				<div class="play-loading-controls" aria-hidden="true" />
+			</div>
 		)
 	const intro = (date: () => string | undefined) => (
 		<BoardIntro

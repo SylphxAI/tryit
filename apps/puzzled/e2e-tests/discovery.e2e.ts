@@ -388,7 +388,10 @@ test('route head and structured data match SSR after navigation and Back', async
 	await page.evaluate(() => {
 		document.documentElement.dataset.discoveryProbe = 'same-document'
 	})
-	await page.locator('header a[href="/stats"]').click()
+	await page
+		.getByRole('navigation', { name: 'Main navigation', exact: true })
+		.getByRole('link', { name: 'Stats', exact: true })
+		.click()
 	await expect(page).toHaveURL(/\/stats(?:\?.*)?$/)
 	await expect.poll(() => page.evaluate(readDiscovery, undefined)).toEqual(stats)
 	await expect(page.locator('html')).toHaveAttribute('data-discovery-probe', 'same-document')

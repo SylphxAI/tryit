@@ -82,10 +82,12 @@ test.describe('Solid account preferences', () => {
 		page,
 	}) => {
 		const writes: boolean[] = []
+		const firstSave = Promise.withResolvers<void>()
 		await page.route(streakRoute, async (route) => {
 			// Connect's protobuf JSON omits the default false scalar.
 			const payload = route.request().postDataJSON() as { enabled?: boolean }
 			writes.push(payload.enabled ?? false)
+			if (writes.length === 1) await firstSave.promise
 			if (writes.length === 3) {
 				await route.fulfill({ status: 503, json: { code: 'unavailable' } })
 				return
@@ -98,11 +100,18 @@ test.describe('Solid account preferences', () => {
 		const toggle = page.getByRole('switch', { name: 'Auto-Freeze' })
 		await expect(toggle).toHaveAttribute('aria-checked', 'true')
 		await toggle.click()
-		await expect.poll(() => writes.length).toBe(1)
+		try {
+			await expect(toggle).toHaveAttribute('aria-checked', 'false')
+			await expect(toggle).toHaveAttribute('aria-busy', 'true')
+			await expect.poll(() => writes.length).toBe(1)
+		} finally {
+			firstSave.resolve()
+		}
 		await expect(toggle).toBeEnabled()
 		await expect(toggle).toHaveAttribute('aria-checked', 'true')
 		await toggle.click()
 		await expect(toggle).toHaveAttribute('aria-checked', 'false')
+		await expect(toggle).toBeEnabled()
 		await toggle.click()
 		await expect(
 			page.getByText('Your change was not saved. Try again.', { exact: true }),

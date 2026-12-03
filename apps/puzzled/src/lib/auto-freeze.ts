@@ -1,9 +1,8 @@
 export type AutoFreezeOutcome = { enabled: boolean; failed: boolean }
 
 /**
- * Flip auto-freeze from `current`. On success the state is what the server
- * answered; on any failure it stays `current` and `failed` is set, so the UI
- * never shows a state the server did not confirm.
+ * Persist the inverse of the last confirmed state. The result reconciles an
+ * optimistic switch with the server, or restores the previous state on failure.
  */
 export async function requestAutoFreeze(
 	current: boolean,

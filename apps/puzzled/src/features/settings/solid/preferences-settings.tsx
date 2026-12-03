@@ -52,6 +52,7 @@ function AutoFreeze(props: { initial: boolean | null; t: Translate }) {
 		if (pending() || current === null) return
 		setPending(true)
 		setFailed(false)
+		setEnabled(!current)
 		const outcome = await requestAutoFreeze(current, setAutoFreeze)
 		setEnabled(outcome.enabled)
 		setFailed(outcome.failed)
@@ -76,9 +77,11 @@ function AutoFreeze(props: { initial: boolean | null; t: Translate }) {
 					</p>
 					<p class="mt-1 text-xs text-muted-foreground" aria-live="polite">
 						{props.t(
-							enabled()
-								? 'settings.streakFreeze.autoFreezeEnabled'
-								: 'settings.streakFreeze.autoFreezeDisabled',
+							pending()
+								? 'common.loading'
+								: enabled()
+									? 'settings.streakFreeze.autoFreezeEnabled'
+									: 'settings.streakFreeze.autoFreezeDisabled',
 						)}
 					</p>
 				</div>
@@ -86,6 +89,7 @@ function AutoFreeze(props: { initial: boolean | null; t: Translate }) {
 					type="button"
 					role="switch"
 					aria-checked={enabled() === true}
+					aria-busy={pending()}
 					aria-labelledby="auto-freeze-heading"
 					aria-describedby="auto-freeze-description"
 					disabled={pending()}

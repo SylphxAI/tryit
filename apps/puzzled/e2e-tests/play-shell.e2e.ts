@@ -1001,7 +1001,7 @@ for (const [width, height] of [
 			await page.route('**/v1/guest/session', (route) => route.fulfill({ json: { issued: true } }))
 			const play = page.locator('#play')
 			const dock = page.locator('[data-consent-banner]')
-			const loading = play.getByRole('status').filter({ hasText: /loading/i })
+			const loading = play.locator('[data-puzzle-loading]')
 			const geometry = async () => {
 				await twoFrames(page)
 				return { stage: await play.boundingBox(), dock: await dock.boundingBox() }

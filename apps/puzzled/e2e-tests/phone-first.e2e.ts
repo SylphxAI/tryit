@@ -64,18 +64,19 @@ for (const viewport of [
 		expect(geometry.play.height).toBeGreaterThanOrEqual(48)
 		expect(geometry.hit).toBe(true)
 		await expect(play).toHaveAttribute('href', /start=1#play$/)
-		// Scrolled to the end of the page, the bar remains above the phone tab bar.
-		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-		const bottomGeometry = await page.evaluate(() => {
-			const consentRect = document.querySelector('[data-consent-banner]')!.getBoundingClientRect()
-			const navRect = document
-				.querySelector('nav.fixed[aria-label="Main navigation"]')!
-				.getBoundingClientRect()
-			return { consentBottom: consentRect.bottom, navTop: navRect.top }
-		})
-		expect(bottomGeometry.consentBottom).toBeLessThanOrEqual(bottomGeometry.navTop + 1)
+		// The privacy surface occupies the one dock; navigation remains available.
+		const nav = page.locator('.site-tab-bar')
+		await expect(nav).toBeHidden()
+		expect(geometry.consent.bottom).toBe(viewport.height)
+		await page.locator('.site-consent-menu summary').click()
+		await expect(page.locator('nav.site-consent-menu').getByRole('link')).toHaveCount(5)
+		await expect(
+			page.locator('nav.site-consent-menu').getByRole('link', { name: 'Archive' }),
+		).toBeVisible()
+		await page.locator('.site-consent-menu summary').click()
 		await consent.getByRole('button', { name: 'Decline', exact: true }).click()
 		await expect(consent).toBeHidden()
+		await expect(nav).toBeVisible()
 		await expect(play).toBeVisible()
 		// Deciding moves nothing in the layout: the bar never pushed the hero down.
 		const after = await card.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
