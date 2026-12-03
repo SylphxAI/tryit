@@ -12,30 +12,64 @@ import {
 	RETENTION_RECEIPT,
 } from '../src/server/browser-assets'
 
-type StoredAsset = {
-	object: { contentType: string; version: string; visibility: string }
-	body: string
+type StoredObject = {
+	contentType?: string
+	sha256?: string
+	version?: string | number
+	visibility?: string
 }
+const EFFECT_ID = /^[A-Za-z0-9._:-]{1,128}$/
+const ERROR_CODE = /^[a-zA-Z0-9_.-]{1,64}$/
 const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest()
 
 export async function publishBrowserAssets(dir: string, key: string, request = fetch) {
 	async function call<T>(path: string, method = 'GET', body?: object, effect?: string) {
-		const headers = new Headers({
-			authorization: `Bearer ${key}`,
-			'content-type': 'application/json',
-		})
-		if (effect) headers.set('idempotency-key', effect)
+		const headers = new Headers({ authorization: `Bearer ${key}` })
+		if (body !== undefined) headers.set('content-type', 'application/json')
+		if (effect) {
+			if (!EFFECT_ID.test(effect)) throw new Error(`TryIt invalid Sylphx-Effect-Id: ${effect}`)
+			headers.set('sylphx-effect-id', effect)
+		}
 		const response = await request(ASSET_ORIGIN + path, {
 			method,
 			headers,
-			body: body && JSON.stringify(body),
+			body: body === undefined ? undefined : JSON.stringify(body),
 			redirect: 'error',
 			signal: AbortSignal.timeout(30_000),
 		})
 		if (method === 'GET' && response.status === 404) return null
-		if (!response.ok)
-			throw new Error(`TryIt browser assets: ${method} ${path} → ${response.status}`)
+		if (!response.ok) {
+			const payload = (await response.json().catch(() => null)) as {
+				error?: { code?: unknown }
+			} | null
+			const code =
+				typeof payload?.error?.code === 'string' && ERROR_CODE.test(payload.error.code)
+					? ` (${payload.error.code})`
+					: ''
+			throw new Error(`TryIt browser assets: ${method} ${path} → ${response.status}${code}`)
+		}
 		return (await response.json()) as T
+	}
+
+	async function readPublic(url: string) {
+		return request(url, {
+			headers: { 'cache-control': 'no-cache' },
+			redirect: 'error',
+			signal: AbortSignal.timeout(30_000),
+		})
+	}
+
+	async function verifyPublicResponse(
+		response: Response,
+		contentType: string,
+		digest: Buffer,
+	): Promise<boolean> {
+		return (
+			response.status === 200 &&
+			response.headers.get('content-type') === contentType &&
+			!response.headers.has('set-cookie') &&
+			sha256(new Uint8Array(await response.arrayBuffer())).equals(digest)
+		)
 	}
 
 	const identity = await call<{ env?: string }>('/v1/whoami')
@@ -54,28 +88,44 @@ export async function publishBrowserAssets(dir: string, key: string, request = f
 					throw new Error(`Unexpected public build asset: ${file.name}`)
 				const objectKey = ASSET_KEY_PREFIX + file.name
 				const objectPath = `/v1/objects/${ASSET_BUCKET}/${objectKey}`
+				const publicUrl = publicAssetUrl(path)
 				const bytes = await readFile(`${dir}/${file.name}`)
 				const digest = sha256(bytes)
+				const digestHex = digest.toString('hex')
 				const contentType = assetContentType(path)
-				const effect = sha256(`${objectKey}:${digest.toString('hex')}`).toString('hex')
-				let stored = await call<StoredAsset>(objectPath)
-				if (!stored) {
-					await call(
-						objectPath,
-						'PUT',
-						{ body: bytes.toString('base64'), contentType },
-						`tryit-put-${effect}`,
-					)
-					stored = await call<StoredAsset>(objectPath)
+				const effect = sha256(`${objectKey}:${digestHex}`).toString('hex')
+
+				const existing = await readPublic(publicUrl)
+				if (existing.status === 200) {
+					if (!(await verifyPublicResponse(existing, contentType, digest))) {
+						throw new Error(`TryIt immutable asset collision: ${file.name}`)
+					}
+					receipt[path] = `sha256-${digest.toString('base64')}`
+					return
 				}
+				await existing.body?.cancel()
+				if (existing.status !== 404) {
+					throw new Error(`TryIt public asset probe failed: ${file.name} → ${existing.status}`)
+				}
+
+				const uploaded = await call<{ object?: StoredObject }>(
+					objectPath,
+					'PUT',
+					{ body: bytes.toString('base64'), contentType },
+					`tryit-put-${effect}`,
+				)
+				const stored = uploaded?.object
+				const version =
+					stored?.version !== undefined && stored?.version !== null ? String(stored.version) : ''
 				if (
 					!stored ||
-					!sha256(Buffer.from(stored.body, 'base64')).equals(digest) ||
-					stored.object.contentType !== contentType
+					!version ||
+					stored.sha256 !== `sha256:${digestHex}` ||
+					stored.contentType !== contentType
 				) {
 					throw new Error(`TryIt immutable asset collision: ${file.name}`)
 				}
-				if (stored.object.visibility !== 'public') {
+				if (stored.visibility !== 'public') {
 					await call(
 						'/v1/object-visibilities',
 						'POST',
@@ -83,21 +133,13 @@ export async function publishBrowserAssets(dir: string, key: string, request = f
 							bucketId: ASSET_BUCKET,
 							key: objectKey,
 							visibility: 'public',
-							expectedVersion: stored.object.version,
+							expectedVersion: version,
 						},
-						`tryit-public-${effect}-${stored.object.version}`,
+						`tryit-public-${effect}-${version}`,
 					)
 				}
-				const served = await request(publicAssetUrl(path), {
-					redirect: 'error',
-					signal: AbortSignal.timeout(30_000),
-				})
-				if (
-					served.status !== 200 ||
-					served.headers.get('content-type') !== contentType ||
-					served.headers.has('set-cookie') ||
-					!sha256(new Uint8Array(await served.arrayBuffer())).equals(digest)
-				) {
+				const served = await readPublic(publicUrl)
+				if (!(await verifyPublicResponse(served, contentType, digest))) {
 					throw new Error(`TryIt public asset readback failed: ${file.name}`)
 				}
 				receipt[path] = `sha256-${digest.toString('base64')}`
