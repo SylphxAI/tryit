@@ -24,7 +24,6 @@ export function ArchivePage(props: { data: ArchivePageData; search: string }) {
 	const tCatalog = (key: string) => translate(`catalog.${key}`)
 	const query = new URLSearchParams(props.search)
 	const [selectedDay, setSelectedDay] = createSignal(selectArchiveDay(days, query.get('date')))
-	let dialog!: HTMLDialogElement
 
 	return (
 		<SiteShell data={props.data.shell} signedIn={props.data.signedIn}>
@@ -79,16 +78,20 @@ export function ArchivePage(props: { data: ArchivePageData; search: string }) {
 							<button
 								type="button"
 								aria-haspopup="dialog"
+								commandfor="archive-checkout"
+								command="show-modal"
 								class="chrome-control chrome-primary min-h-12 justify-center px-5 text-sm font-bold"
-								onClick={() => dialog.showModal()}
+								onClick={(event) => {
+									// Older browsers without native invokers still open after hydration.
+									if (!('commandForElement' in event.currentTarget)) {
+										document.querySelector<HTMLDialogElement>('#archive-checkout')?.showModal()
+									}
+								}}
 							>
 								{t('mobileUnlockCta')} <ArrowRight size={16} aria-hidden="true" />
 							</button>
 						</aside>
 						<ArchiveCheckout
-							ref={(element) => {
-								dialog = element
-							}}
 							locale={locale}
 							signedIn={props.data.signedIn}
 							selectedDay={selectedDay()}
