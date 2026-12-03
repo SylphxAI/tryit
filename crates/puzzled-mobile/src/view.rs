@@ -20,8 +20,8 @@ use std::{cell::RefCell, rc::Rc, time::SystemTime};
 
 const PREFS: &str = "settings-v1";
 const JOURNAL: &str = "practice-v1";
-const AMBER: Srgba = Srgba::rgb(0.957, 0.706, 0.165);
-const INK: Srgba = Srgba::rgb(0.102, 0.090, 0.071);
+const AMBER: Srgba = Srgba::rgb(242. / 255., 180. / 255., 44. / 255.);
+const INK: Srgba = Srgba::rgb(23. / 255., 21. / 255., 18. / 255.);
 
 struct Store {
     journal: Journal,
@@ -159,6 +159,8 @@ struct BoardUi {
     revision: Signal<u64, Write>,
     seen: Signal<u32, Write>,
     failure: Signal<Option<crate::api::Error>, Write>,
+    offline: Signal<bool, Read>,
+    day: fn() -> chrono::NaiveDate,
     rank: Rank,
 }
 
@@ -183,6 +185,8 @@ impl BoardUi {
         if let Some(run) = cached {
             // An already started canonical board is safe to show immediately.
             self.show(run);
+        } else if self.offline.get() {
+            self.practice(key);
         } else {
             self.rank.open(key);
         }
@@ -370,10 +374,13 @@ impl BoardUi {
             let share = self.rank.world.clone();
             let text_to_share = run.share_text().unwrap_or_default();
             let streak = if run.is_daily() {
-                status.streak.map(|n| format!("♨  {n}"))
+                status.streak
             } else {
-                Some(format!("♨  {}", m.journal.streak(key.day)))
+                Some(u64::from(m.journal.streak(key.day)))
             };
+            let elapsed = run
+                .time_ms()
+                .or_else(|| status.completion(key.day, game).and_then(|(_, ms)| ms));
             return col![
                 header,
                 col![
@@ -390,23 +397,15 @@ impl BoardUi {
                         39.
                     )
                     .color(INK),
-                    text(run.share_pattern().unwrap_or_default())
-                        .color(INK)
-                        .text_size(18.),
-                    text(
-                        [
-                            run.time_ms()
-                                .or_else(|| status.completion(key.day, game).and_then(|(_, ms)| ms))
-                                .map(editorial::duration),
-                            streak
-                        ]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>()
-                        .join("   ·   ")
-                    )
-                    .font_weight(800)
-                    .color(INK),
+                    editorial::result_tiles(run),
+                    row![
+                        streak.map_or_else(empty, editorial::streak_badge),
+                        elapsed.map_or_else(empty, |ms| text(editorial::duration(ms))
+                            .font_weight(800)
+                            .color(INK))
+                    ]
+                    .gap(SpaceRole::Sm)
+                    .cross_axis(CrossAxisAlignment::Center),
                 ]
                 .gap(SpaceRole::Md)
                 .pad(SpaceRole::Md)
@@ -420,7 +419,7 @@ impl BoardUi {
                     "下一个每日谜题 →"
                 ))
                 .on_press({
-                    let today = current_day();
+                    let today = (self.day)();
                     let next = next_game(today, game, &m.journal, status);
                     move |_| {
                         tab.set(Screen::Today);
@@ -580,6 +579,8 @@ fn title_surface_with(
                     .resource::<Native>()
                     .map_or_else(Snapshot::default, |state| state.ui.clone())
             });
+            let env = environment();
+            let offline = env.map(|env| env.facets.resources.network_offline);
             let b = BoardUi {
                 page: signal(None),
                 note: signal(String::new()),
@@ -590,6 +591,8 @@ fn title_surface_with(
                 revision: signal(0),
                 seen: signal(model.borrow().seen()),
                 failure: signal(None),
+                offline,
+                day,
                 rank: Rank {
                     world: world.clone(),
                     model: model.clone(),
@@ -645,8 +648,23 @@ fn title_surface_with(
                     }
                 },
             );
-            let style =
-                environment().map(|env| env.facets.accessibility.prefers_color_scheme == "dark");
+            let reconnect = b.clone();
+            let was_offline = std::cell::Cell::new(offline.get());
+            keel::ui::effect(
+                move || offline.get(),
+                move |offline| {
+                    if was_offline.replace(offline) && !offline {
+                        reconnect
+                            .rank
+                            .world
+                            .intent(Service::Native(Intent::RefreshProgress));
+                        if reconnect.page.get().is_some_and(|key| key.day == day()) {
+                            reconnect.rank.finish_if_queued();
+                        }
+                    }
+                },
+            );
+            let style = env.map(|env| env.facets.accessibility.prefers_color_scheme == "dark");
             let pending = b.rank.pending;
             let focus = b.extra;
             let redraw = computed({
@@ -780,7 +798,19 @@ fn title_surface_with(
                             scroll(
                                 id,
                                 0.,
-                                vec![col![message, body].gap(SpaceRole::Xs).pad(SpaceRole::Md)]
+                                vec![
+                                    col![
+                                        message,
+                                        body,
+                                        if route == Screen::Stats {
+                                            empty().height(28.)
+                                        } else {
+                                            empty()
+                                        }
+                                    ]
+                                    .gap(SpaceRole::Xs)
+                                    .pad(SpaceRole::Md)
+                                ]
                             )
                             .flex(1.),
                             editorial::tabs(route, tab, l, p)
@@ -790,7 +820,7 @@ fn title_surface_with(
                     col![view.flex(1.).max_width(500.)]
                         .cross_axis(CrossAxisAlignment::Center)
                         .background(p.paper)
-                        .color(p.ink)
+                        .themed(p.theme())
                         .flex(1.)
                 },
             )
@@ -816,7 +846,10 @@ fn primary(label: &str) -> Component {
 }
 
 fn secondary(label: impl Into<String>) -> Component {
-    button(label.into()).height(48.).radius(12.)
+    button(label.into())
+        .kind(keel::ui::ButtonKind::Secondary)
+        .height(48.)
+        .radius(12.)
 }
 
 fn change(
@@ -915,6 +948,14 @@ fn board(
     }
     let grid = run.grid();
     let size = grid.len();
+    let p = editorial::Palette::new(dark);
+    let sudoku = matches!(run.game, Game::Sudoku | Game::KillerSudoku);
+    let side = match size {
+        9 => 34.,
+        8 => 39.,
+        7 => 44.,
+        _ => 46.,
+    };
     let palette = [
         Srgba::rgb(1.0, 0.54, 0.42),
         Srgba::rgb(0.17, 0.70, 0.64),
@@ -990,23 +1031,52 @@ fn board(
                         if given { ", clue" } else { "" },
                         if glyph.is_empty() { "empty" } else { &glyph }
                     );
-                    button(glyph)
-                        .text_size(if pencils.is_some() { 8. } else { 15. })
-                        .height(if size >= 9 { 36. } else { 46. })
-                        .width(if size >= 9 { 29. } else { 45. })
-                        .radius(5.)
-                        .background(fill)
-                        .modify_style(|s| s.foreground = Some(ink.into()))
-                        .aria_label(label)
-                        .on_press(move |_| {
-                            selected.set(Some((r, c)));
-                        })
+                    let tile = col![
+                        text(glyph)
+                            .text_size(if pencils.is_some() { 8. } else { 15. })
+                            .font_weight(800)
+                            .color(ink)
+                    ]
+                    .cross_axis(CrossAxisAlignment::Center)
+                    .main_axis(MainAxisAlignment::Center)
+                    .role(SemanticRole::Button)
+                    .height(side)
+                    .width(side)
+                    .radius(5.)
+                    .background(fill)
+                    .modify_style(|s| {
+                        s.foreground = Some(ink.into());
+                        s.padding = Default::default();
+                        if sudoku {
+                            s.border = Some(p.line.into());
+                            s.border_width = 1.;
+                        }
+                    })
+                    .aria_label(label)
+                    .on_press(move |_| {
+                        selected.set(Some((r, c)));
+                    });
+                    if sudoku && (c % 3 == 2 && c < size - 1) {
+                        tile.margin(keel::ui::EdgeInsets::only(0., 0., 4., 0.))
+                    } else {
+                        tile
+                    }
                 })
                 .collect::<Vec<_>>();
-            keel::ui::row(cells).modify_style(|s| s.gap = 2.)
+            let row = keel::ui::row(cells).modify_style(|s| s.gap = 2.);
+            if sudoku && (r % 3 == 2 && r < size - 1) {
+                row.margin(keel::ui::EdgeInsets::only(0., 0., 0., 4.))
+            } else {
+                row
+            }
         })
         .collect::<Vec<_>>();
-    column(rows).modify_style(|s| s.gap = 2.)
+    let board = column(rows).modify_style(|s| s.gap = 2.);
+    if sudoku {
+        board.pad(SpaceRole::Xs).radius(9.).background(p.tray)
+    } else {
+        board
+    }
 }
 
 fn grid_controls(game: Game, board: BoardUi, p: editorial::Palette, l: shell::Locale) -> Component {

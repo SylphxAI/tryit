@@ -673,39 +673,55 @@ impl Run {
         Ok(())
     }
 
-    pub fn share_pattern(&self) -> Option<String> {
-        let result = self.result()?;
-        let pattern = self
-            .draft
-            .guesses
-            .iter()
-            .map(|guess| {
-                guess
-                    .marks
-                    .iter()
-                    .map(|mark| mark.emoji())
-                    .collect::<String>()
-            })
-            .collect::<Vec<_>>()
-            .join(
-                "
-",
-            );
-        Some(if pattern.is_empty() {
+    pub fn share_marks(&self) -> Vec<Vec<Mark>> {
+        let Some(result) = self.result() else {
+            return Vec::new();
+        };
+        if !self.draft.guesses.is_empty() {
+            return self
+                .draft
+                .guesses
+                .iter()
+                .map(|guess| guess.marks.clone())
+                .collect();
+        }
+        if let Progress::Quad(guesses) = self.progress() {
+            return guesses
+                .iter()
+                .map(|(_, boards)| {
+                    boards
+                        .iter()
+                        .map(|marks| {
+                            if marks.iter().all(|m| *m == Mark::Correct) {
+                                Mark::Correct
+                            } else if marks.iter().any(|m| *m != Mark::Absent) {
+                                Mark::Present
+                            } else {
+                                Mark::Absent
+                            }
+                        })
+                        .collect()
+                })
+                .collect();
+        }
+        vec![vec![
             if result.won {
-                "🟩🟩🟩"
+                Mark::Correct
             } else {
-                "⬛⬛⬛"
-            }
-            .into()
-        } else {
-            pattern
-        })
+                Mark::Absent
+            };
+            3
+        ]]
     }
 
     pub fn share_text(&self) -> Option<String> {
         let result = self.result()?;
-        let pattern = self.share_pattern()?;
+        let pattern = self
+            .share_marks()
+            .iter()
+            .map(|row| row.iter().map(|mark| mark.emoji()).collect::<String>())
+            .collect::<Vec<_>>()
+            .join("\n");
         let outcome = if result.won { "Solved" } else { "Not solved" };
         Some(format!(
             "Tryit • {} {}

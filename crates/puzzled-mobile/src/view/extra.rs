@@ -306,21 +306,29 @@ pub(super) fn game(
                         .any(|(_, members)| members.contains(word))
                 })
                 .collect();
-            for chunk in remaining.chunks(3) {
+            for chunk in remaining.chunks(4) {
                 parts.push(
                     keel::ui::row(
                         chunk
                             .iter()
                             .map(|(i, word)| {
-                                let button = if groups.selected.contains(i) {
-                                    primary(word)
-                                } else {
-                                    secondary(word)
-                                };
+                                let selected = groups.selected.contains(i);
                                 let (i, input) = (*i, input.clone());
-                                button.text_size(11.).flex(1.).on_press(move |_| {
-                                    input.act(Action::Tile(i));
-                                })
+                                let (fill, ink) = if selected {
+                                    (INK, Srgba::WHITE)
+                                } else {
+                                    (editorial::hex(0xEFEAE0), INK)
+                                };
+                                p.control(word)
+                                    .background(fill)
+                                    .color(ink)
+                                    .height(57.)
+                                    .text_size(10.5)
+                                    .modify_style(|s| s.padding = Default::default())
+                                    .flex(1.)
+                                    .on_press(move |_| {
+                                        input.act(Action::Tile(i));
+                                    })
                             })
                             .collect::<Vec<_>>(),
                     )
@@ -582,6 +590,101 @@ fn matrix(
     column(rows).modify_style(|s| s.gap = 2.)
 }
 
+fn slide_board(
+    data: &Value,
+    blocks: &[puzzled_core::puzzle_play::block_slide::Block],
+    (width, height): (usize, usize),
+    (exit_x, exit_y): (usize, usize),
+    cursor: &Cursor,
+    focus: Signal<Cursor, Write>,
+    dark: bool,
+) -> Component {
+    use keel::ui::{Alignment, EdgeInsets, stack};
+    let p = editorial::Palette::new(dark);
+    let step = (298. / width.max(height).max(1) as f32).min(60.);
+    let (w, h) = (width as f32 * step, height as f32 * step);
+    let edge = |child: Component, x: f32, y: f32| {
+        child
+            .align(Alignment::TopStart)
+            .inset(EdgeInsets::only(x, y, 0., 0.))
+    };
+    let mut layers = vec![empty().width(w).height(h).radius(15.).background(if dark {
+        editorial::hex(0x252019)
+    } else {
+        editorial::hex(0xDDD1BE)
+    })];
+    for r in 0..height {
+        for c in 0..width {
+            let exit = c == exit_x && r == exit_y;
+            let cell = col![if exit {
+                text(if exit_y == height.saturating_sub(1) {
+                    "↓"
+                } else {
+                    "→"
+                })
+                .font_weight(800)
+                .text_size(24.)
+                .color(INK)
+            } else {
+                empty()
+            }]
+            .height(step - 5.)
+            .width(step - 5.)
+            .radius(7.)
+            .cross_axis(CrossAxisAlignment::Center)
+            .main_axis(MainAxisAlignment::Center)
+            .background(if exit { AMBER } else { p.tray });
+            layers.push(edge(cell, c as f32 * step + 2.5, r as f32 * step + 2.5));
+        }
+    }
+    let colors = [0xD9AA80, 0xD48B77, 0xE7BB65, 0xBD956E, 0xB49B89, 0xDDBFA4];
+    let initial = items(&data["blocks"]);
+    for (i, b) in blocks.iter().enumerate() {
+        let id = b.id.clone();
+        let slot = initial
+            .iter()
+            .position(|v| v["id"].as_str() == Some(id.as_str()))
+            .unwrap_or(i);
+        let selected = id == cursor.block || (cursor.block.is_empty() && b.is_target);
+        let fill = if b.is_target {
+            editorial::hex(0x65BB91)
+        } else {
+            editorial::hex(colors[slot % colors.len()])
+        };
+        let piece = col![if b.is_target {
+            text("◆").font_weight(800).text_size(23.).color(INK)
+        } else {
+            empty()
+        }]
+        .width(b.width as f32 * step - 6.)
+        .height(b.height as f32 * step - 6.)
+        .cross_axis(CrossAxisAlignment::Center)
+        .main_axis(MainAxisAlignment::Center)
+        .radius(10.)
+        .background(fill)
+        .modify_style(|s| {
+            s.border = Some(
+                if selected {
+                    INK
+                } else {
+                    editorial::hex(0x977150)
+                }
+                .into(),
+            );
+            s.border_width = if selected { 2. } else { 0.8 };
+        })
+        .role(SemanticRole::Button)
+        .aria_label(if b.is_target {
+            "Target block".into()
+        } else {
+            format!("Block {}", slot + 1)
+        })
+        .on_press(move |_| focus.update(|f| f.block = id.clone()));
+        layers.push(edge(piece, b.x as f32 * step + 3., b.y as f32 * step + 3.));
+    }
+    col![stack(layers).width(w).height(h)].cross_axis(CrossAxisAlignment::Center)
+}
+
 fn spatial(
     board: &Spatial,
     data: &Value,
@@ -597,29 +700,15 @@ fn spatial(
             let board = blocks(data, moves);
             let (width, height) = (index(&data["gridWidth"]), index(&data["gridHeight"]));
             let (exit_x, exit_y) = (index(&data["exitX"]), index(&data["exitY"]));
-            parts.push(matrix((0..height).map(|_| width), 0., dark, |r, c| {
-                let block = board.iter().find(|b| {
-                    (b.x..b.x + b.width).contains(&(c as i32))
-                        && (b.y..b.y + b.height).contains(&(r as i32))
-                });
-                let exit = c == exit_x && r == exit_y;
-                match block {
-                    Some(b) => {
-                        let id = b.id.clone();
-                        Tile::new(
-                            if b.is_target { "★" } else { b.id.as_str() },
-                            cursor.block == id,
-                        )
-                        .tint(if b.is_target {
-                            Srgba::rgb(0.20, 0.72, 0.63)
-                        } else {
-                            Srgba::rgb(0.65, 0.77, 0.89)
-                        })
-                        .on(move || focus.update(|f| f.block = id.clone()))
-                    }
-                    None => Tile::new(if exit { "◎" } else { "·" }, false),
-                }
-            }));
+            parts.push(slide_board(
+                data,
+                &board,
+                (width, height),
+                (exit_x, exit_y),
+                &cursor,
+                focus,
+                dark,
+            ));
             parts.push(text(format!(
                 "{} moves · Exit at row {}, column {}",
                 moves.len(),
@@ -637,9 +726,16 @@ fn spatial(
                         ]
                         .into_iter()
                         .map(|(label, dir)| {
-                            input
-                                .control(label, Action::Move(cursor.block.clone(), dir))
-                                .flex(1.)
+                            let id = if cursor.block.is_empty() {
+                                board
+                                    .iter()
+                                    .find(|block| block.is_target)
+                                    .map(|block| block.id.clone())
+                                    .unwrap_or_default()
+                            } else {
+                                cursor.block.clone()
+                            };
+                            input.control(label, Action::Move(id, dir)).flex(1.)
                         })
                         .collect::<Vec<_>>(),
                     )
@@ -858,5 +954,7 @@ fn spatial(
     if active {
         parts.push(board_actions(&input, check, true, true));
     }
-    column(parts).gap(SpaceRole::Sm)
+    column(parts)
+        .gap(SpaceRole::Sm)
+        .cross_axis(CrossAxisAlignment::Center)
 }

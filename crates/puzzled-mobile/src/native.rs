@@ -96,6 +96,7 @@ pub enum Intent {
     Daily(u64, Daily),
     Reminder(bool),
     ResumeReminder,
+    RefreshProgress,
 }
 
 #[derive(Clone)]
@@ -232,6 +233,10 @@ impl Native {
             if !self.send(Job::Daily(*id, request.clone())) {
                 self.ui.daily = Some((*id, Err(Error::Offline)));
             }
+            return;
+        }
+        if matches!(intent, Intent::RefreshProgress) {
+            self.send(Job::Progress);
             return;
         }
         if matches!(intent, Intent::ResumeReminder) {

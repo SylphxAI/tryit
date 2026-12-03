@@ -28,7 +28,7 @@ impl Palette {
         let [paper, ink, muted, tray, line] = if dark {
             [0x000000, 0xF8F3EC, 0xBDB4A6, 0x161512, 0x3D3832]
         } else {
-            [0xFCFAF5, 0x1A1712, 0x62584C, 0xEFE9DE, 0xDDD3C4]
+            [0xFCFAF5, 0x171512, 0x575148, 0xEFEAE0, 0xD5C9B9]
         }
         .map(hex);
         Self {
@@ -40,8 +40,36 @@ impl Palette {
             line,
         }
     }
+    pub fn theme(self) -> std::sync::Arc<keel::ui::Theme> {
+        use std::sync::{Arc, OnceLock};
+        static LIGHT: OnceLock<Arc<keel::ui::Theme>> = OnceLock::new();
+        static DARK: OnceLock<Arc<keel::ui::Theme>> = OnceLock::new();
+        let slot = if self.dark { &DARK } else { &LIGHT };
+        Arc::clone(slot.get_or_init(|| {
+            let mut t = if self.dark {
+                keel::ui::Theme::dark()
+            } else {
+                keel::ui::Theme::light()
+            };
+            t.background = self.paper;
+            t.surface = self.paper;
+            t.surface_high = self.tray;
+            t.on_surface = self.ink;
+            t.on_surface_variant = self.muted;
+            t.primary = AMBER;
+            t.on_primary = INK;
+            t.secondary = self.tray;
+            t.on_secondary = self.ink;
+            t.accent = self.tray;
+            t.on_accent = self.ink;
+            t.outline = self.line;
+            t.ring = if self.dark { AMBER } else { hex(0x825615) };
+            t.link = Some(if self.dark { AMBER } else { hex(0x73501B) });
+            Arc::new(t)
+        }))
+    }
     pub fn control(self, label: impl Into<String>) -> Component {
-        button(label.into())
+        secondary(label)
             .height(48.)
             .radius(12.)
             .background(self.tray)
@@ -108,20 +136,44 @@ fn art(edition: &Edition, size: f32) -> Component {
     .modify_style(|s| s.gap = 3.)
 }
 
+fn flame() -> Component {
+    use keel::{
+        ui::kit::paint_canvas,
+        vector::{Path, PathDraw},
+    };
+    fn shape(d: &str, fill: Srgba) -> Option<keel::paint::PaintOp> {
+        Some(PathDraw::fill(Path::from_svg(d).ok()?, fill).into())
+    }
+    let ops = [
+        shape("M 9 1 C 15 4 17 8 16 11 C 19 9 20 7 20 7 C 24 15 20 23 12 23 C 6 23 2 19 2 14 C 2 10 5 7 6 6 C 6 10 8 10 8 10 C 10 7 10 4 9 1 Z", hex(0x8B360B)),
+        shape("M 12 13 C 14 16 17 17 16 20 C 15 22 10 23 9 20 C 8 18 10 15 12 13 Z", hex(0xF9BA4C)),
+    ].into_iter().flatten().collect::<Vec<_>>();
+    paint_canvas("streak-flame", Vec2::new(24., 24.), signal(ops))
+        .build()
+        .width(18.)
+        .height(18.)
+}
+
 pub(super) fn streak_badge(streak: u64) -> Component {
-    text(format!("♨  {streak}"))
-        .text_size(16.)
-        .font_weight(800)
-        .color(INK)
-        .pad(SpaceRole::Sm)
-        .radius(18.)
-        .background(hex(0xFFC966))
+    row![
+        flame(),
+        text(streak.to_string())
+            .text_size(16.)
+            .font_weight(800)
+            .color(INK)
+    ]
+    .cross_axis(CrossAxisAlignment::Center)
+    .gap(SpaceRole::Xs)
+    .pad(SpaceRole::Sm)
+    .radius(18.)
+    .background(hex(0xFFC966))
+    .aria_label(format!("{streak} day streak"))
 }
 
 fn progress_ring(picks: u8, p: Palette) -> Component {
     use keel::{
         paint::PaintOp,
-        ui::{kit::paint_canvas, stack},
+        ui::{Alignment, kit::paint_canvas, stack},
     };
     let ops = (0..60)
         .map(|i| {
@@ -142,14 +194,55 @@ fn progress_ring(picks: u8, p: Palette) -> Component {
         })
         .collect::<Vec<_>>();
     stack([
-        paint_canvas("daily-picks-ring", Vec2::new(49., 49.), signal(ops)).build(),
-        col![text(format!("{picks}/3")).text_size(12.).font_weight(800)]
-            .main_axis(MainAxisAlignment::Center)
-            .cross_axis(CrossAxisAlignment::Center),
+        paint_canvas("daily-picks-ring", Vec2::new(49., 49.), signal(ops))
+            .build()
+            .width(49.)
+            .height(49.),
+        text(format!("{picks}/3"))
+            .text_size(12.)
+            .font_weight(800)
+            .tabular_numbers(true)
+            .color(p.ink)
+            .align(Alignment::Center),
     ])
     .width(49.)
     .height(49.)
     .aria_label(format!("{picks} of 3 free daily picks used"))
+}
+
+pub(super) fn result_tiles(run: &Run) -> Component {
+    let marks = run.share_marks();
+    let rows = marks
+        .into_iter()
+        .map(|line| {
+            let description = line
+                .iter()
+                .map(|mark| mark.label())
+                .collect::<Vec<_>>()
+                .join(", ");
+            keel::ui::row(
+                line.into_iter()
+                    .map(|mark| {
+                        let color = match mark {
+                            Mark::Correct => 0x138253,
+                            Mark::Present => 0xECAA29,
+                            Mark::Absent => 0x666056,
+                        };
+                        empty()
+                            .width(20.)
+                            .height(20.)
+                            .radius(4.)
+                            .background(hex(color))
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .gap(SpaceRole::Xs)
+            .aria_label(description)
+        })
+        .collect::<Vec<_>>();
+    column(rows)
+        .gap(SpaceRole::Xs)
+        .aria_label("Spoiler-free result pattern")
 }
 
 fn state_text(
@@ -364,9 +457,10 @@ pub(super) fn tabs(
             tabs.into_iter()
                 .map(|(key, glyph, label)| {
                     let selected = current == key;
+                    let ink = if selected { p.ink } else { p.muted };
                     col![
-                        text(glyph).font_weight(800).text_size(16.),
-                        text(label).text_size(11.).font_weight(800)
+                        text(glyph).font_weight(800).text_size(16.).color(ink),
+                        text(label).text_size(11.).font_weight(800).color(ink)
                     ]
                     .cross_axis(CrossAxisAlignment::Center)
                     .main_axis(MainAxisAlignment::Center)
