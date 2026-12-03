@@ -450,11 +450,26 @@ jobs:
     uses: ./.github/workflows/verify.yml
     secrets: inherit
 
+  stack:
+    name: Stack conformance
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          persist-credentials: false
+      - uses: SylphxAI/.github/.github/actions/stack-conformance@main # main
+        with:
+          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || '' }}
+
   # The required aggregate check.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [main-state, fast-gate, mobile, rust-api, migrations, suite]
+    needs: [main-state, fast-gate, stack, mobile, rust-api, migrations, suite]
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
     timeout-minutes: 5
     steps:
@@ -464,6 +479,7 @@ jobs:
           needs: ${{ toJSON(needs) }}
           required: |
             fast-gate,
+            stack,
             ${{ (needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).mobile) && 'mobile' || '' }},
             ${{ github.event_name == 'merge_group' && 'main-state' || '' }},
             ${{ (needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).rust && (github.event_name != 'pull_request' || github.event.pull_request.draft)) && 'rust-api' || '' }},
