@@ -7,8 +7,7 @@ mod save_result;
 mod types;
 
 pub use daily_archive::{
-    build_archive_dates, build_daily_status, check_archive_access, ArchiveAccessError,
-    ArchiveDateEntry, DailyPuzzleMeta, DailyStatusResponse,
+    build_archive_dates, build_daily_status, ArchiveDateEntry, DailyPuzzleMeta, DailyStatusResponse,
 };
 pub use save_result::{plan_save_result, SaveResultError, SaveResultInput, SaveResultPlan};
 pub use types::{map_session_difficulty, ClaimedStatus, GameMode, RouteDifficulty};

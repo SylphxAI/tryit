@@ -93,6 +93,13 @@ async fn spawn_money(fake: Fake) -> Money {
     )
 }
 
+fn archive_day() -> String {
+    puzzled_core::puzzle_play::daily_time::product_day_key(chrono::Utc::now())
+        .pred_opt()
+        .unwrap()
+        .to_string()
+}
+
 async fn get_daily(app: &Router, body: Value, bearer: &str) -> (StatusCode, Value) {
     let response = app
         .clone()
@@ -157,7 +164,7 @@ async fn money_alone_decides_who_plays_paid_games_and_the_archive() {
     fake.lock().unwrap().paid.push(PAID.to_string());
     let money = spawn_money(fake.clone()).await;
     let app = router(AppState::new(Some(pool.clone())).with_money(Some(money)));
-    let archive = json!({"gameSlug": free_game(), "puzzleDate": "2026-01-01"});
+    let archive = json!({"gameSlug": free_game(), "puzzleDate": archive_day()});
 
     // Paid: a Plus-only game and the archive both open.
     let paid_token = token(PAID);
@@ -347,7 +354,7 @@ async fn checkout_return_refresh_unlocks_paid_play_only_after_money_confirms() {
     assert_eq!(status, StatusCode::OK, "{body}");
     let (status, body) = get_daily(
         &app,
-        json!({"gameSlug": free_game(), "puzzleDate": "2026-01-01"}),
+        json!({"gameSlug": free_game(), "puzzleDate": archive_day()}),
         &bearer,
     )
     .await;

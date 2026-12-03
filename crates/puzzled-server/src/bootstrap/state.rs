@@ -97,13 +97,13 @@ impl AppState {
     }
 
     /// Puzzled Plus is on sale: Money is configured and its catalogue sells at
-    /// least one Puzzled plan. A catalogue read that fails counts as not on
-    /// sale: nothing is locked and no purchase is offered until Money answers.
+    /// least one Puzzled plan. This is a presentation/purchase availability
+    /// signal, never a play-access decision.
     pub async fn sales_open(&self) -> bool {
         match self.try_sales_open().await {
             Ok(open) => open,
             Err(error) => {
-                tracing::warn!(%error, "Money catalogue read failed; treating Plus as not on sale");
+                tracing::warn!(%error, "Money catalogue read failed; hiding offers");
                 false
             }
         }
@@ -111,7 +111,7 @@ impl AppState {
 
     /// Distinguish a closed catalogue from an unreadable one for paid-only play.
     pub(super) async fn try_sales_open(&self) -> Result<bool, MoneyError> {
-        let (Some(_), Some(money)) = (&self.pool, &self.money) else {
+        let Some(money) = &self.money else {
             return Ok(false);
         };
         let catalog = money.catalog().await?;
@@ -137,12 +137,13 @@ mod tests {
     /// Money down: sales read as closed, so nothing free today is locked and
     /// no purchase is offered.
     #[tokio::test]
-    async fn money_unreachable_means_sales_closed() {
+    async fn money_unreachable_is_not_an_authoritative_sales_closure() {
         let money = Money::new("http://127.0.0.1:9/env", "sk_test", "https://puzzled.test");
         let state = AppState::new(Some(
             PgPool::connect_lazy("postgres://u@127.0.0.1:9/d").unwrap(),
         ))
         .with_money(Some(money));
+        assert!(state.try_sales_open().await.is_err());
         assert!(!state.sales_open().await);
     }
 }
