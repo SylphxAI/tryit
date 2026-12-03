@@ -94,7 +94,7 @@ from_secret = "SYLPHX_MONEY_API_KEY"
 name = "web"
 instance_type = "micro"
 port = 3000
-min_instances = 1
+# Request-driven service; allow a replacement replica without reserving idle capacity.
 max_instances = 2
 env_isolation = "strict"
 env = [
@@ -137,7 +137,7 @@ connect = { services = ["api"] }
 name = "api"
 instance_type = "nano"
 port = 8080
-min_instances = 1
+# Request-driven service; allow a replacement replica without reserving idle capacity.
 max_instances = 2
 env_isolation = "strict"
 env = [
