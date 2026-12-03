@@ -1,14 +1,11 @@
 name: Tryit iOS internal release
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'crates/puzzled-mobile/**'
-      - 'crates/puzzled-core/**'
-      - 'apps/mobile/**'
-      - 'brand/app-icon/**'
-      - '.github/workflows/mobile-ios.yml'
   workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Expected main revision (set by the mobile push workflow)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -29,6 +26,10 @@ jobs:
       CARGO_INCREMENTAL: "0"
       TRYIT_AUTH_PUBLISHABLE_KEY: ${{ vars.TRYIT_AUTH_PUBLISHABLE_KEY }}
     steps:
+      - name: Require the expected main revision
+        env:
+          EXPECTED_SHA: ${{ inputs.candidate_sha }}
+        run: test -z "$EXPECTED_SHA" || test "$EXPECTED_SHA" = "$GITHUB_SHA"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
