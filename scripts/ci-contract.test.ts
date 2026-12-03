@@ -35,6 +35,8 @@ const visibilityGuardedControl =
 	/^\$\{\{\s*github\.event\.repository\.visibility\s*==\s*'public'\s*&&\s*'ubuntu-latest'\s*\|\|\s*'sylphx-linux-control'\s*\}\}$/
 const visibilityGuardedPlain =
 	/^\$\{\{\s*github\.event\.repository\.visibility\s*==\s*'public'\s*&&\s*'ubuntu-latest'\s*\|\|\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)'\s*\}\}$/
+const visibilityGuardedBrowser =
+	/^\$\{\{\s*github\.event\.repository\.visibility\s*==\s*'public'\s*&&\s*'ubuntu-24\.04'\s*\|\|\s*'sylphx-linux-standard'\s*\}\}$/
 const visibilityGuardedMergeLane =
 	/^\$\{\{\s*github\.event\.repository\.visibility\s*==\s*'public'\s*&&\s*'ubuntu-latest'\s*\|\|\s*\(\s*github\.event_name\s*==\s*'merge_group'\s*&&\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)-merge'\s*\|\|\s*'sylphx-linux-(?:standard|large|xlarge|2xlarge)'\s*\)\s*\}\}$/
 const hasMergeGroup = (parsed: Workflow) => {
@@ -58,7 +60,7 @@ const allowedRunner = (
 		return !options.mergeGroup && runsOn === 'macos-15' && job.if === publicMain
 	}
 	if (typeof runsOn !== 'string') return false
-	if (options.browser) return visibilityGuardedPlain.test(runsOn)
+	if (options.browser) return visibilityGuardedBrowser.test(runsOn)
 	if (options.mergeGroup) {
 		return visibilityGuardedControl.test(runsOn) || visibilityGuardedMergeLane.test(runsOn)
 	}
