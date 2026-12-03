@@ -24,13 +24,18 @@ export default defineConfig({
 			},
 		},
 		{
-			name: 'tryit:public-price-catalogue',
+			name: 'tryit:public-commercial-catalogue',
 			enforce: 'pre',
 			async load(id) {
 				if (this.environment.config.consumer !== 'client' || id !== commercialCatalogue) return
-				// Marketing needs list prices and family size, not the underlying Money catalogue.
-				const { plans } = JSON.parse(await readFile(id, 'utf8')) as typeof catalogue
+				// Only public seller facts, list prices and family size reach the browser.
+				const { seller, plans } = JSON.parse(await readFile(id, 'utf8')) as typeof catalogue
 				return JSON.stringify({
+					seller: {
+						legal_name: seller.legal_name,
+						company_number: seller.company_number,
+						vat_number: seller.vat_number,
+					},
 					plans: plans.map(({ plan_id, unit_amounts, grants }) => ({
 						plan_id,
 						unit_amounts,
