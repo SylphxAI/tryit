@@ -1,5 +1,3 @@
-import 'server-only'
-
 import { destIdentityProjectId } from './credentials'
 import { authIdValue, destCurrentSessionOrigin, destIdentityOrigin } from './dest'
 

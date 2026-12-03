@@ -1,4 +1,3 @@
-import 'server-only'
 import { parseCookie } from 'cookie-es'
 import { consolePresentation } from '@/features/console/solid/read-context'
 import { requestBilling } from '@/lib/api/request-billing'

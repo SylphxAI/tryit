@@ -1,5 +1,3 @@
-import 'server-only'
-
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { parseCookie, serializeCookie } from 'cookie-es'
 import { type SignUpMethod, signUpMethodFrom } from './after-sign-up'

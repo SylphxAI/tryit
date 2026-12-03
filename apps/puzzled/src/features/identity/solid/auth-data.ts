@@ -1,5 +1,3 @@
-import 'server-only'
-
 import type { Locale } from '@/lib/i18n/config'
 import { createTranslator } from '@/lib/i18n/translate'
 import { readEntryConfig } from '@/lib/identity/oauth-server'

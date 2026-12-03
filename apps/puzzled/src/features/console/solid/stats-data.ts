@@ -1,4 +1,3 @@
-import 'server-only'
 import { createClient } from '@connectrpc/connect'
 import { parseCookie } from 'cookie-es'
 import { getNextAchievements } from '@/features/gamification/lib/achievements'

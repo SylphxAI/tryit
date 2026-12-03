@@ -1,4 +1,3 @@
-import 'server-only'
 import { createClient } from '@connectrpc/connect'
 import { consolePresentation } from '@/features/console/solid/read-context'
 import { GamificationService } from '@/gen/connect/puzzled/v1/gamification_pb'

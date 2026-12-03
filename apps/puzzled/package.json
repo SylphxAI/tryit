@@ -41,7 +41,6 @@
 		"lucide-solid": "0.577.0",
 		"parse5": "8.1.1",
 		"satori": "0.63.2",
-		"server-only": "^0.0.1",
 		"solid-js": "1.9.20",
 		"tailwind-merge": "^3.4.0"
 	},

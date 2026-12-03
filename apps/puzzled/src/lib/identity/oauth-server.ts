@@ -1,5 +1,3 @@
-import 'server-only'
-
 import { createHmac } from 'node:crypto'
 import { createSylphxAuthHandler } from '@sylphx/auth'
 import type { EntryConfig } from '@sylphx/auth/client'
