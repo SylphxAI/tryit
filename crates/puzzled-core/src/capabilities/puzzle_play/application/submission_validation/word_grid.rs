@@ -16,7 +16,7 @@ struct CrosswordSubmission {
     final_grid: Vec<Vec<Option<String>>>,
 }
 
-pub(super) fn crossword(
+pub(in crate::capabilities::puzzle_play) fn crossword(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -104,7 +104,7 @@ struct WordSearchSubmission {
     found_words: Vec<String>,
 }
 
-pub(super) fn word_search(
+pub(in crate::capabilities::puzzle_play) fn word_search(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,

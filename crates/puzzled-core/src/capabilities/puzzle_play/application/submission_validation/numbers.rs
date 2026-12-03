@@ -10,7 +10,7 @@ use crate::capabilities::puzzle_play::domain::scoring::SubmissionStatus;
 // sudoku: solution {grid: number[][]}; submission {finalGrid: (number|null)[][]}
 // ---------------------------------------------------------------------------
 
-pub(super) fn sudoku(
+pub(in crate::capabilities::puzzle_play) fn sudoku(
     puzzle_data: &Value,
     _solution: &Value,
     env: &SubmissionEnvelope,
@@ -66,7 +66,7 @@ struct ArithmoSubmission {
     guesses: Vec<String>,
 }
 
-pub(super) fn arithmo(
+pub(in crate::capabilities::puzzle_play) fn arithmo(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -110,7 +110,7 @@ struct KillerSudokuSubmission {
     mistakes: Option<u32>,
 }
 
-pub(super) fn killer_sudoku(
+pub(in crate::capabilities::puzzle_play) fn killer_sudoku(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,

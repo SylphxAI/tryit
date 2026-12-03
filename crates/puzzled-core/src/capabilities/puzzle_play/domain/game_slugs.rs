@@ -6,27 +6,7 @@
 use chrono::Datelike;
 use serde::{Deserialize, Serialize};
 
-const VALID_SLUGS: &[&str] = &[
-    "word-guess",
-    "word-groups",
-    "word-hive",
-    "crossword",
-    "sudoku",
-    "nonogram",
-    "word-ladder",
-    "arithmo",
-    "pattern-match",
-    "block-slide",
-    "crowns",
-    "duo",
-    "word-box",
-    "quad-words",
-    "killer-sudoku",
-    "cryptogram",
-    "word-search",
-    "number-path",
-    "pip-place",
-];
+use super::super::registry::{game, SLUGS};
 
 /// Retired public slugs. Inbound only; writes persist [`canonicalize_game_slug`].
 const SLUG_ALIASES: &[(&str, &str)] = &[("queens", "crowns"), ("tango", "duo")];
@@ -75,14 +55,13 @@ impl ModuleClass {
 /// Returns true when `slug` is a registered game identifier (or a retired alias).
 #[must_use]
 pub fn is_valid_game_slug(slug: &str) -> bool {
-    let canonical = canonicalize_game_slug(slug);
-    VALID_SLUGS.contains(&canonical)
+    game(slug).is_some()
 }
 
 /// Frozen catalog of registered game slugs (order matches registry keys).
 #[must_use]
 pub fn all_game_slugs() -> &'static [&'static str] {
-    VALID_SLUGS
+    &SLUGS
 }
 
 /// Module class for a registered slug.
@@ -146,7 +125,7 @@ mod tests {
 
     #[test]
     fn catalog_is_puzzle_ritual() {
-        for slug in VALID_SLUGS {
+        for slug in SLUGS {
             assert_eq!(module_class_for(slug), Some(ModuleClass::PuzzleRitual));
         }
         assert_eq!(module_class_for("not-a-game"), None);

@@ -16,7 +16,7 @@ struct NonogramSubmission {
     final_grid: Vec<Vec<bool>>,
 }
 
-pub(super) fn nonogram(
+pub(in crate::capabilities::puzzle_play) fn nonogram(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -73,7 +73,7 @@ struct PatternMatchSubmission {
     mistakes: Option<u32>,
 }
 
-pub(super) fn pattern_match(
+pub(in crate::capabilities::puzzle_play) fn pattern_match(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -150,7 +150,7 @@ struct QueensSubmission {
     final_grid: Vec<Vec<bool>>,
 }
 
-pub(super) fn queens(
+pub(in crate::capabilities::puzzle_play) fn queens(
     puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -221,7 +221,7 @@ struct TangoSubmission {
     grid: Vec<Vec<Option<String>>>,
 }
 
-pub(super) fn tango(
+pub(in crate::capabilities::puzzle_play) fn tango(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
