@@ -35,13 +35,18 @@ pub(super) struct Cursor {
     pub cipher: Option<String>,
 }
 
+pub(super) struct Surface {
+    pub board: Component,
+    pub controls: Component,
+}
+
 pub(super) fn game(
     run: &Run,
     input: Input,
     focus: Signal<Cursor, Write>,
     entry: Signal<String, Write>,
     dark: bool,
-) -> Component {
+) -> Surface {
     let p = editorial::Palette::new(dark);
     let cursor = focus.get();
     let data = &run.data;
@@ -52,7 +57,12 @@ pub(super) fn game(
     let mut clear = true;
     let mut undo = true;
     match run.progress() {
-        Progress::Base => return empty(),
+        Progress::Base => {
+            return Surface {
+                board: empty(),
+                controls: empty(),
+            };
+        }
         Progress::Grid(Grid::Crossword(letters)) => {
             parts.push(matrix(letters.iter().map(Vec::len), 0., dark, |r, c| {
                 let selected = cursor.cell == Some((r, c));
@@ -63,26 +73,25 @@ pub(super) fn game(
                 };
                 Tile::new(label, selected).on(move || focus.update(|f| f.cell = Some((r, c))))
             }));
+            let mut first = None;
             for (direction, key) in [("Across", "across"), ("Down", "down")] {
-                let clues = items(&data["clues"][key]);
-                if clues.is_empty() {
-                    continue;
-                }
-                parts.push(text(direction).font_weight(800));
-                for clue in clues {
+                for clue in items(&data["clues"][key]) {
                     let row = index(&clue["row"]);
                     let col = index(&clue["col"]);
+                    first.get_or_insert((row, col));
                     let label = format!(
-                        "{} · {}",
+                        "{direction} {} · {}",
                         clue["number"],
                         clue["clue"].as_str().unwrap_or_default()
                     );
                     parts.push(
-                        secondary(label)
+                        p.control(label)
+                            .text_size(13.)
                             .on_press(move |_| focus.update(|f| f.cell = Some((row, col)))),
                     );
                 }
             }
+            let target = cursor.cell.or(first);
             let next_focus = focus;
             let lens: Vec<_> = letters.iter().map(Vec::len).collect();
             actions.push(entry_row(
@@ -90,10 +99,10 @@ pub(super) fn game(
                 p,
                 entry,
                 input.clone(),
-                move |word| Action::Entry(cursor.cell, word),
+                move |word| Action::Entry(target, word),
                 move || {
                     next_focus.update(|f| {
-                        if let Some((r, c)) = f.cell {
+                        if let Some((r, c)) = target {
                             f.cell = if c + 1 < lens[r] {
                                 Some((r, c + 1))
                             } else if r + 1 < lens.len() {
@@ -372,25 +381,44 @@ pub(super) fn game(
                     .gap(SpaceRole::Xs),
                 );
             }
+            let target = cursor
+                .cipher
+                .or_else(|| unique.first().map(char::to_string))
+                .unwrap_or_default();
             actions.push(entry_row(
                 run,
                 p,
                 entry,
                 input.clone(),
-                move |word| Action::Map(cursor.cipher.clone().unwrap_or_default(), word),
+                move |word| Action::Map(target.clone(), word),
                 || {},
             ));
             actions.push(input.control("Reveal a letter", Action::Hint));
         }
         Progress::Spatial(board) => {
-            return spatial(board, data, input, cursor, focus, dark, active);
+            return Surface {
+                board: spatial(board, data, input, cursor, focus, dark, active),
+                controls: empty(),
+            };
         }
     }
+    let fixed = !actions.is_empty();
     if active {
-        parts.extend(actions);
-        parts.push(board_actions(&input, check, clear, undo));
+        let tools = board_actions(&input, check, clear, undo);
+        if fixed {
+            actions.push(tools);
+        } else {
+            parts.push(tools);
+        }
     }
-    column(parts).gap(SpaceRole::Sm)
+    Surface {
+        board: column(parts).gap(SpaceRole::Sm),
+        controls: if active && fixed {
+            column(actions).gap(SpaceRole::Xs)
+        } else {
+            empty()
+        },
+    }
 }
 
 fn index(v: &Value) -> usize {

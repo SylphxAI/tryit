@@ -170,6 +170,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a"
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -556,6 +571,27 @@ dependencies = [
  "futures-io",
  "futures-lite",
  "piper",
+]
+
+[[package]]
+name = "brotli"
+version = "9.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9071f285ed78f04f37d675abaaef5de7689e2f30a216c8dc6795465d81910a13"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
+ "brotli-decompressor",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "6.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50986a054f56ca3e15382f3c09abee2bf494c00311b238daae118a06bc1c15f1"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
 ]
 
 [[package]]
@@ -3280,11 +3316,13 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "chrono",
+ "png",
  "pollster 0.4.0",
  "puzzled-core",
  "serde",
  "serde_json",
  "sha2",
+ "sylphx-keel-app",
  "sylphx-keel-commerce",
  "sylphx-keel-engine",
  "sylphx-keel-platform",
@@ -3930,6 +3968,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
+name = "stats_alloc"
+version = "0.1.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c0e04424e733e69714ca1bbb9204c1a57f09f5493439520f9f68c132ad25eec"
+
+[[package]]
 name = "strict-num"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3981,6 +4025,7 @@ dependencies = [
  "serde",
  "serde_json",
  "softbuffer",
+ "stats_alloc",
  "sylphx-keel-assets",
  "sylphx-keel-audio",
  "sylphx-keel-contracts",
@@ -4523,6 +4568,7 @@ version = "0.1.7347"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "949c9e4cf2a439a8fbcfca2dbebe59175aec8fb8ae3f4923d6a01cbe47d91571"
 dependencies = [
+ "brotli",
  "font-kit",
  "pulp",
  "safe_arch",

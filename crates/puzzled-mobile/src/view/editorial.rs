@@ -387,15 +387,22 @@ pub(super) fn tabs(
     .background(p.paper)
 }
 
-pub(super) fn archive(
-    today: NaiveDate,
-    day: Option<NaiveDate>,
-    pick: Signal<Option<NaiveDate>, Write>,
-    open: Open,
-    world: shell::WorldUi,
-    l: Locale,
-    p: Palette,
-) -> Component {
+pub(super) struct Archive {
+    pub today: NaiveDate,
+    pub selection: Signal<Option<NaiveDate>, Write>,
+    pub day: Option<NaiveDate>,
+    pub open: Open,
+    pub plus: Rc<dyn Fn()>,
+}
+
+pub(super) fn archive(view: Archive, l: Locale, p: Palette) -> Component {
+    let Archive {
+        today,
+        selection,
+        day,
+        open,
+        plus,
+    } = view;
     let dates = (1..=30)
         .rev()
         .filter_map(|ago| today.checked_sub_days(chrono::Days::new(ago)))
@@ -414,7 +421,7 @@ pub(super) fn archive(
             .aria_label(date_string(date, l))
             .background(if active { AMBER } else { p.tray })
             .color(if active { INK } else { p.ink })
-            .on_press(move |_| pick.set(Some(date)))
+            .on_press(move |_| selection.set(Some(date)))
     }));
     while cells.len() % 7 != 0 {
         cells.push(empty().flex(1.));
@@ -434,17 +441,14 @@ pub(super) fn archive(
             keel::ui::row(cells.by_ref().take(7).collect::<Vec<_>>()).modify_style(|s| s.gap = 4.),
         );
     }
-    let originals = p
-        .control(l.t("Open original archive", "開啟原版檔案", "打开原版档案"))
-        .on_press(move |_| {
-            let path = l.t("", "/zh-HK", "/zh-CN");
-            world.intent(Service::Link(format!("https://tryit.fun{path}/archive")));
-        });
+    let plans = p
+        .control(l.t("Explore Tryit Plus", "探索 Tryit Plus", "探索 Tryit Plus"))
+        .on_press(move |_| plus());
     col![
         display(l.t("Archive", "檔案", "档案"), 37.),
         text(l.t("The last 30 days", "過去 30 日", "过去 30 天")).color(p.muted),
         column(rows).gap(SpaceRole::Xs),
-        originals,
+        plans,
         match day {
             Some(date) => col![
                 display(date_string(date, l), 23.),

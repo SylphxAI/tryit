@@ -1,5 +1,13 @@
 name: Tryit Android signed bundle
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/puzzled-mobile/**'
+      - 'crates/puzzled-core/**'
+      - 'apps/mobile/**'
+      - 'brand/app-icon/**'
+      - '.github/workflows/mobile-android.yml'
   workflow_dispatch:
 
 permissions:
@@ -11,10 +19,13 @@ concurrency:
 
 jobs:
   android:
-    if: github.ref == 'refs/heads/main'
+    # The Play App Signing fingerprint is supplied after Play enrolment.
+    if: github.ref == 'refs/heads/main' && vars.ANDROID_PLAY_APP_SIGNING_SHA256 != ''
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 60
     env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
       TRYIT_AUTH_PUBLISHABLE_KEY: ${{ vars.TRYIT_AUTH_PUBLISHABLE_KEY }}
       TRYIT_GOOGLE_SERVER_CLIENT_ID: ${{ vars.TRYIT_GOOGLE_SERVER_CLIENT_ID }}
       ANDROID_PLAY_APP_SIGNING_SHA256: ${{ vars.ANDROID_PLAY_APP_SIGNING_SHA256 }}

@@ -69,26 +69,47 @@ pub(super) fn settings(
     otp: Signal<String, Write>,
 ) -> Component {
     let l = current.locale;
+    let p = super::editorial::Palette::new(match current.theme {
+        Theme::Dark => true,
+        Theme::Light => false,
+        Theme::System => {
+            environment()
+                .get()
+                .facets
+                .accessibility
+                .prefers_color_scheme
+                == "dark"
+        }
+    });
     let mut list = vec![
         super::editorial::display(l.t("Preferences", "設定", "设置"), 23.),
         text(l.t("Appearance", "外觀", "外观")).font_weight(800),
         row![
-            secondary(l.t("System", "跟隨系統", "跟随系统"))
+            p.control(l.t("System", "跟隨系統", "跟随系统"))
                 .on_press(move |_| prefs.update(|p| p.theme = Theme::System)),
-            secondary(l.t("Light", "淺色", "浅色"))
+            p.control(l.t("Light", "淺色", "浅色"))
                 .on_press(move |_| prefs.update(|p| p.theme = Theme::Light)),
-            secondary(l.t("Dark", "深色", "深色"))
+            p.control(l.t("Dark", "深色", "深色"))
                 .on_press(move |_| prefs.update(|p| p.theme = Theme::Dark))
         ]
         .gap(SpaceRole::Xs),
         text(l.t("Language", "語言", "语言")).font_weight(800),
         row![
-            secondary("English").on_press(move |_| prefs.update(|p| p.locale = Locale::En)),
-            secondary("繁體中文").on_press(move |_| prefs.update(|p| p.locale = Locale::Hk)),
-            secondary("简体中文").on_press(move |_| prefs.update(|p| p.locale = Locale::Cn))
+            p.control("English")
+                .text_size(13.)
+                .flex(1.)
+                .on_press(move |_| prefs.update(|p| p.locale = Locale::En)),
+            p.control("繁體中文")
+                .text_size(13.)
+                .flex(1.)
+                .on_press(move |_| prefs.update(|p| p.locale = Locale::Hk)),
+            p.control("简体中文")
+                .text_size(13.)
+                .flex(1.)
+                .on_press(move |_| prefs.update(|p| p.locale = Locale::Cn))
         ]
         .gap(SpaceRole::Xs),
-        secondary(if current.haptics {
+        p.control(if current.haptics {
             l.t("Haptics: On", "觸感：開", "触感：开")
         } else {
             l.t("Haptics: Off", "觸感：關", "触感：关")
@@ -117,7 +138,7 @@ pub(super) fn settings(
             Intent::RetryAdopt,
         ));
         list.push(
-            secondary(l.t("Delete Account", "刪除帳戶", "删除账户"))
+            p.control(l.t("Delete Account", "刪除帳戶", "删除账户"))
                 .on_press(move |_| screen.set(Screen::Delete)),
         );
     } else if snapshot.available {
@@ -147,7 +168,7 @@ pub(super) fn settings(
             email,
         ));
         list.push(
-            secondary(l.t("Send code", "發送驗證碼", "发送验证码"))
+            p.control(l.t("Send code", "發送驗證碼", "发送验证码"))
                 .on_press(move |_| send_email.intent(Service::Native(Intent::Email(email.get())))),
         );
         if snapshot.flow {
@@ -165,7 +186,7 @@ pub(super) fn settings(
     }
     let open = world.clone();
     list.push(
-        secondary(l.t(
+        p.control(l.t(
             "Plans and Restore Purchases",
             "方案與還原購買項目",
             "方案与恢复购买",

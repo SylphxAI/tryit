@@ -1,11 +1,14 @@
 name: Tryit iOS internal release
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/puzzled-mobile/**'
+      - 'crates/puzzled-core/**'
+      - 'apps/mobile/**'
+      - 'brand/app-icon/**'
+      - '.github/workflows/mobile-ios.yml'
   workflow_dispatch:
-    inputs:
-      upload:
-        description: Upload the signed build to TestFlight
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -22,6 +25,8 @@ jobs:
     env:
       # macos-15 defaults to Xcode 16; App Store signing requires the iOS 26 SDK.
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
       TRYIT_AUTH_PUBLISHABLE_KEY: ${{ vars.TRYIT_AUTH_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,11 +35,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           targets: aarch64-apple-ios
-      - name: Bind release configuration
-        run: apps/mobile/release-config ios
-      - name: Install pinned Keel and check title sources
+      - name: Install a published Keel packer with iOS plist declarations
+        env:
+          TRYIT_IOS_PACKER_VERSION: ${{ vars.TRYIT_IOS_PACKER_VERSION }}
+        shell: bash
         run: |
-          cargo install sylphx-keel-cli --version '=0.1.7347' --locked
+          set -euo pipefail
+          [[ "$TRYIT_IOS_PACKER_VERSION" =~ ^0\.1\.[0-9]{4,}$ ]]
+          test "${TRYIT_IOS_PACKER_VERSION##*.}" -gt 7347
+          cargo install sylphx-keel-cli --version "=$TRYIT_IOS_PACKER_VERSION" --locked
+          printf 'TRYIT_IOS_PACKER_VERSION=%s\n' "$TRYIT_IOS_PACKER_VERSION" >> "$GITHUB_ENV"
+      - name: Bind release configuration and check title sources
+        run: |
+          apps/mobile/release-config ios
           apps/mobile/pack ios --preflight
       - name: Build App Store signed IPA
         env:
@@ -56,25 +69,34 @@ jobs:
           security cms -D -i "$KEEL_IOS_PROVISIONING_PROFILE" > "$signing/profile.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$signing/profile.plist")" = 3P3M2P34DS
           apps/mobile/pack ios --release --store-preflight --out "$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-      - name: Upload to TestFlight
-        if: inputs.upload
+      - name: Verify the signed IPA and export declaration
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ipa=("$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"/ios/*.ipa)
+          test "${#ipa[@]}" = 1
+          apps/mobile/ios/verify-ipa "${ipa[0]}" "$TRYIT_BUILD_NUMBER"
+          printf 'ipa=%s\n' "${ipa[0]}" >> "$GITHUB_ENV"
+      - name: Upload to TestFlight only after both visual approvals
+        if: ${{ vars.TRYIT_IOS_MAYA_VISUAL_SHA == github.sha && vars.TRYIT_IOS_NORA_VISUAL_SHA == github.sha }}
         env:
           ASC_KEY: ${{ secrets.ASC_API_PRIVATE_KEY_BASE64 }}
           KEEL_ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           KEEL_ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          # Do not publish a stale candidate after main moves.
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           umask 077
           key=$(mktemp "$RUNNER_TEMP/tryit-asc.XXXXXXXX")
           trap 'rm -f -- "$key"' EXIT
           printf '%s' "${ASC_KEY:?Missing App Store Connect key}" | base64 -D > "$key"
           unset ASC_KEY
           export KEEL_ASC_PRIVATE_KEY="$key"
-          shopt -s nullglob
-          ipa=("$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"/ios/*.ipa)
-          test "${#ipa[@]}" = 1
-          keel publish --store appstore --artifact "${ipa[0]}" --confirm
+          keel publish --store appstore --artifact "$ipa" --confirm
       - name: Remove release output
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"

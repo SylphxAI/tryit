@@ -457,16 +457,19 @@ impl BoardUi {
         } else {
             empty()
         };
-        let puzzle = if game.uses_base_board() {
-            board(
-                run,
-                self.selected.get(),
-                self.selected,
-                p.dark,
-                &self.entry.get(),
+        let (puzzle, extra_controls) = if game.uses_base_board() {
+            (
+                board(
+                    run,
+                    self.selected.get(),
+                    self.selected,
+                    p.dark,
+                    &self.entry.get(),
+                ),
+                empty(),
             )
         } else {
-            extra::game(
+            let surface = extra::game(
                 run,
                 extra::Input {
                     rank: self.rank.clone(),
@@ -476,7 +479,8 @@ impl BoardUi {
                 self.extra,
                 self.entry,
                 p.dark,
-            )
+            );
+            (surface.board, surface.controls)
         };
         let bottom = if pending {
             text(l.t("Checking…", "檢查中…", "检查中…")).role(SemanticRole::Status)
@@ -498,7 +502,7 @@ impl BoardUi {
         } else if game.uses_base_board() {
             grid_controls(game, self.clone(), p, l)
         } else {
-            empty()
+            extra_controls
         };
         col![
             header.pad(SpaceRole::Sm),
@@ -712,22 +716,30 @@ fn title_surface_with(
                                     p,
                                 ),
                             ),
-                            Screen::Archive => (
-                                "archive",
-                                editorial::archive(
-                                    today,
-                                    picked_day,
-                                    archive_day,
-                                    Rc::new(move |game| {
-                                        if let Some(day) = picked_day {
-                                            open_local.open(BoardKey { game, day }, true);
-                                        }
-                                    }),
-                                    world.clone(),
-                                    l,
-                                    p,
-                                ),
-                            ),
+                            Screen::Archive => {
+                                let store = world.clone();
+                                (
+                                    "archive",
+                                    editorial::archive(
+                                        editorial::Archive {
+                                            today,
+                                            day: picked_day,
+                                            selection: archive_day,
+                                            open: Rc::new(move |game| {
+                                                if let Some(day) = picked_day {
+                                                    open_local.open(BoardKey { game, day }, true);
+                                                }
+                                            }),
+                                            plus: Rc::new(move || {
+                                                store.intent(Service::Native(Intent::Products));
+                                                tab.set(Screen::Paywall);
+                                            }),
+                                        },
+                                        l,
+                                        p,
+                                    ),
+                                )
+                            }
                             Screen::Stats => (
                                 "stats",
                                 col![

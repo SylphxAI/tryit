@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Verify the final exported package; never mutate it after signing."""
+import hashlib
+import pathlib
+import plistlib
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+ipa, floor = pathlib.Path(sys.argv[1]), int(sys.argv[2])
+with zipfile.ZipFile(ipa) as archive:
+    paths = [name for name in archive.namelist()
+             if len(pathlib.PurePosixPath(name).parts) == 3
+             and name.startswith('Payload/') and name.endswith('.app/Info.plist')]
+    if len(paths) != 1:
+        raise SystemExit('Expected exactly one top-level application Info.plist')
+    info = plistlib.loads(archive.read(paths[0]))
+if info.get('CFBundleIdentifier') != 'fun.tryit.app':
+    raise SystemExit('Unexpected bundle identifier')
+if info.get('ITSAppUsesNonExemptEncryption') is not False:
+    raise SystemExit('Signed IPA must contain Boolean ITSAppUsesNonExemptEncryption=false')
+number = info.get('CFBundleVersion', '')
+if not isinstance(number, str) or not number.isascii() or not number.isdecimal() or int(number) < floor:
+    raise SystemExit('Signed IPA does not meet the workflow build-number floor')
+with tempfile.TemporaryDirectory() as output:
+    subprocess.run(['/usr/bin/ditto', '-x', '-k', str(ipa), output], check=True)
+    app = pathlib.Path(output) / pathlib.PurePosixPath(paths[0]).parent
+    subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], check=True)
+with ipa.open('rb') as signed:
+    digest = hashlib.file_digest(signed, 'sha256').hexdigest()
+print(f'fun.tryit.app build {number} · ITSAppUsesNonExemptEncryption=false · SHA-256 {digest}')
