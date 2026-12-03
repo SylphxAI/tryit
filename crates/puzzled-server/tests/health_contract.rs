@@ -119,6 +119,7 @@ async fn readyz_returns_service_unavailable_during_shutdown() {
         .body(Body::empty())
         .unwrap_or_else(|error| panic!("build readiness request: {error}"));
     let response = app
+        .clone()
         .oneshot(request)
         .await
         .unwrap_or_else(|error| panic!("GET /readyz: {error}"));
@@ -128,4 +129,6 @@ async fn readyz_returns_service_unavailable_during_shutdown() {
         .await
         .unwrap_or_else(|error| panic!("GET /readyz body: {error}"));
     assert_eq!(&body[..], br#"{"status":"not_ready"}"#);
+    let live = app.oneshot(Request::get("/healthz").body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(live.status(), StatusCode::OK, "liveness stays up while writes drain");
 }

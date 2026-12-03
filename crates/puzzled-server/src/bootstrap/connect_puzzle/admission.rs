@@ -14,7 +14,7 @@ use crate::capabilities::puzzle_play::adapters::daily_free_picks::{self, Picks};
 /// How a request for a puzzle was admitted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Admission {
-    /// Open without spending a pick: Plus, sales closed, Money unanswerable,
+    /// Open without spending a pick: Plus, sales closed,
     /// or a game already picked today.
     Open,
     /// Today's game on a free pick not yet taken; active play claims it.
@@ -147,7 +147,7 @@ impl PuzzleConnectService {
     /// The paid part of the gate: sales, the Plus entitlement, and the Money
     /// outage policy.
     async fn paid_access(&self, user_id: Option<&str>, is_today: bool) -> Result<(), ConnectError> {
-        let sales_open = self.state.sales_open().await;
+        let sales_open = self.state.try_sales_open().await.unwrap_or(true);
         if !sales_open {
             return Ok(());
         }
@@ -163,27 +163,6 @@ impl PuzzleConnectService {
             }
             _ => false,
         };
-        // Money unreachable: it cannot vouch for anyone, so nothing that is
-        // open today is locked behind it.
-        if !entitled {
-            if let (Some(uid), Some(money)) = (user_id, self.state.money.as_ref()) {
-                if money
-                    .try_check(uid, crate::capabilities::money::access::FEATURE_PLUS)
-                    .await
-                    .is_err()
-                {
-                    // Intended: player experience over a small leak while Money
-                    // is down. Counted so an outage-long free ride is visible.
-                    tracing::warn!(
-                        target: TRACE_TARGET,
-                        event = "money_entitlement_unanswerable_allowed",
-                        feature = crate::capabilities::money::access::FEATURE_PLUS,
-                        "Money could not answer the Plus check; play allowed"
-                    );
-                    return Ok(());
-                }
-            }
-        }
         play_access(sales_open, entitled, is_today, false)
             .map_err(|denied| ConnectError::new(ErrorCode::PermissionDenied, denied.code()))
     }

@@ -22,7 +22,7 @@ use super::connect_preferences::preferences_connect_service;
 use super::connect_puzzle::puzzle_connect_service;
 use super::connect_stats::stats_connect_service;
 use super::funnel_event::funnel_connect_service;
-use super::health::availability;
+use super::health::{availability, liveness};
 use super::observability_test::observability_test;
 use super::state::AppState;
 use crate::capabilities::identity_access::adapters::auth_session::attach_auth_session;
@@ -39,7 +39,8 @@ pub fn router(state: AppState) -> Router {
         .add_service(preferences_connect_service(state.clone()))
         .add_service(puzzle_connect_service(state.clone()))
         .add_service(stats_connect_service(state.clone()))
-        .into_axum_service();
+        ;
+    let connect = super::write_limits::configure(connect).into_axum_service();
 
     let state_for_public = state.clone();
     let auth = state.auth.clone();
@@ -50,7 +51,6 @@ pub fn router(state: AppState) -> Router {
             "/v1/guest/session",
             post(crate::capabilities::identity_access::adapters::guest_credentials::session),
         )
-        .route("/healthz", get(availability))
         .route(METRICS_PATH, post(metrics_tick))
         .route(DAILY_PUZZLES_PATH, post(daily_puzzles_tick))
         .route(AUDIT_RETENTION_PATH, post(audit_retention_tick))
@@ -63,6 +63,10 @@ pub fn router(state: AppState) -> Router {
         )
         .with_state(state)
         .fallback_service(connect.clone())
+        .layer(axum::middleware::from_fn_with_state(
+            super::write_limits::Budget::default(),
+            super::write_limits::admit,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             (guest_pool, state_for_public.native.guest_key.clone()),
             crate::capabilities::identity_access::adapters::guest_credentials::attach_guest,
@@ -82,6 +86,7 @@ pub fn router(state: AppState) -> Router {
         // Platform readiness must not pass through request identity middleware,
         // which can itself use the request pool when credentials are supplied.
         .route("/readyz", get(availability))
+        .route("/healthz", get(liveness))
         .layer(axum::middleware::from_fn(
             crate::observability::capture_server_errors,
         ))

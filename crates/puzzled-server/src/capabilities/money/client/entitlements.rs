@@ -8,8 +8,6 @@ use serde_json::json;
 use super::transport::redact_error;
 use super::{Money, MoneyError};
 
-/// Longest a positive entitlement answer is reused (Money integration rule).
-pub const GRANT_CACHE_TTL: Duration = Duration::from_secs(60);
 /// A "not entitled" answer is reused only briefly, so a buyer whose grant has
 /// just arrived is not kept waiting a full minute.
 pub const DENIED_CACHE_TTL: Duration = Duration::from_secs(10);
@@ -116,24 +114,18 @@ impl Money {
             Err(error) => {
                 tracing::warn!(%error, feature, "Money entitlement check failed");
                 if let Ok(mut cache) = self.grants.lock() {
+                    cache.retain(|_, (until, _)| *until > Instant::now());
                     cache.insert(key, (Instant::now() + FAILED_CACHE_TTL, None));
                 }
                 return Err(error);
             }
         };
-        // The cache window is 60 s, and never runs past the grant's own end.
-        let ttl = if grant.entitled {
-            GRANT_CACHE_TTL
-        } else {
-            DENIED_CACHE_TTL
-        };
-        let until_end = grant
-            .ends_at
-            .and_then(|end| (end - Utc::now()).to_std().ok())
-            .unwrap_or(ttl);
-        let fresh_until = Instant::now() + ttl.min(until_end);
-        if let Ok(mut cache) = self.grants.lock() {
-            cache.insert(key, (fresh_until, Some(grant.clone())));
+        // Refunds may precede expiry: never reuse a positive answer.
+        if !grant.entitled {
+            if let Ok(mut cache) = self.grants.lock() {
+                cache.retain(|_, (until, _)| *until > Instant::now());
+                cache.insert(key, (Instant::now() + DENIED_CACHE_TTL, Some(grant.clone())));
+            }
         }
         Ok(grant)
     }

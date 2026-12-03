@@ -26,7 +26,7 @@ use self::transport::REQUEST_TIMEOUT;
 
 pub use self::catalog::CATALOG_CACHE_TTL;
 pub use self::checkout::{ClaimedCheckout, CreatedCheckout};
-pub use self::entitlements::{Grant, DENIED_CACHE_TTL, FAILED_CACHE_TTL, GRANT_CACHE_TTL};
+pub use self::entitlements::{Grant, DENIED_CACHE_TTL, FAILED_CACHE_TTL};
 pub use self::error::MoneyError;
 pub use self::subscriptions::Subscription;
 pub use self::transport::resolve_env_url;

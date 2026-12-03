@@ -1,7 +1,7 @@
 //! The play gate through the router with Sylphx Money as the only source of
 //! access: a paid user plays a fourth game and the archive, an unpaid user who
 //! has used today's three free picks is refused with `plus_required`, and
-//! Money being unreachable locks nothing.
+//! Money outages cannot unlock paid content or block a free pick.
 //! Needs `PUZZLED_TEST_DATABASE_URL` (CI sets it).
 
 use std::sync::{Arc, Mutex};
@@ -181,14 +181,13 @@ async fn money_alone_decides_who_plays_paid_games_and_the_archive() {
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
     assert!(refused(&body, "plus_required_archive"), "{body}");
 
-    // Money unreachable: it cannot vouch for anyone, so nothing free today is
-    // locked (Money's outage never takes content away); the free daily puzzle
-    // never reads billing and still plays.
+    // Billing failure is not a grant. Free picks still bypass billing.
     fake.lock().unwrap().down = true;
     let outage_token = token(OUTAGE);
     spend_free_picks(&pool, OUTAGE).await;
     let (status, body) = get_daily(&app, json!({"gameSlug": paid_game()}), &outage_token).await;
-    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert!(refused(&body, "plus_required"), "{body}");
     let (status, _) = get_daily(&app, json!({"gameSlug": free_game()}), &outage_token).await;
     assert_eq!(status, StatusCode::OK);
 }

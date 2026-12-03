@@ -34,18 +34,15 @@ async fn money_unavailable_fails_closed() {
 }
 
 #[tokio::test]
-async fn answers_are_cached_and_a_failure_is_cached_briefly() {
+async fn a_refunded_grant_is_not_reused_and_failures_back_off() {
     let (money, fake) = fake_money(200, granted()).await;
     assert!(is_premium(&money, USER).await);
-    assert!(is_premium(&money, USER).await);
-    assert_eq!(
-        fake.lock().unwrap().checks.len(),
-        1,
-        "second read is cached"
-    );
-    // A different feature or subject is a different answer.
-    assert!(family_active(&money, USER).await);
-    assert_eq!(fake.lock().unwrap().checks.len(), 2);
+    fake.lock().unwrap().answer = json!({"entitled": false});
+    assert!(!is_premium(&money, USER).await);
+    assert!(!is_premium(&money, USER).await);
+    assert_eq!(fake.lock().unwrap().checks.len(), 2, "only the denial is cached");
+    assert!(!family_active(&money, USER).await);
+    assert_eq!(fake.lock().unwrap().checks.len(), 3);
     // A failed call is cached as "not entitled", but only for 5 seconds.
     let (money, fake) = fake_money(503, json!({})).await;
     assert!(!is_premium(&money, USER).await);
@@ -61,7 +58,7 @@ async fn answers_are_cached_and_a_failure_is_cached_briefly() {
 }
 
 #[tokio::test]
-async fn cache_never_runs_past_expire_time() {
+async fn entitlement_never_runs_past_expire_time() {
     let ends = chrono::Utc::now() + chrono::Duration::milliseconds(1200);
     let (money, fake) = fake_money(
         200,
@@ -70,8 +67,7 @@ async fn cache_never_runs_past_expire_time() {
     .await;
     assert!(is_premium(&money, USER).await);
     tokio::time::sleep(Duration::from_millis(1400)).await;
-    // The cache window (60 s) is far from over, but the grant has ended: the
-    // check goes back to Money, which now answers with an ended grant.
+    // An elapsed end overrides even an affirmative answer from Money.
     assert!(!is_premium(&money, USER).await);
     assert_eq!(fake.lock().unwrap().checks.len(), 2);
 }

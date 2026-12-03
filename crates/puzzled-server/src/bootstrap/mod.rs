@@ -20,6 +20,7 @@ mod observability_test;
 mod router;
 mod signals_induce;
 mod state;
+mod write_limits;
 
 pub use lifecycle::{drain_tasks, http_port, request_shutdown, shutdown_signal};
 pub use router::router;
