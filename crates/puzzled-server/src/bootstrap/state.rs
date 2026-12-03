@@ -21,6 +21,7 @@ pub struct AppState {
     pub unsubscribe: Option<UnsubscribeTokens>,
     /// Sylphx Money, when configured: entitlements, checkout and prices.
     pub money: Option<Money>,
+    pub(crate) money_required: bool,
     pub(crate) native: super::native::NativeConfig,
     /// Sylphx Auth end-user session checks.
     pub auth: AuthSessions,
@@ -47,6 +48,8 @@ impl AppState {
             erasure: AuthErasure::from_env(),
             pool,
             money: None,
+            money_required: std::env::var("SYLPHX_ENVIRONMENT_TYPE")
+                .is_ok_and(|environment| environment.eq_ignore_ascii_case("production")),
             native: super::native::NativeConfig::from_env(),
             tick_jwks_url: std::env::var("COMPUTE_TICK_RECEIPT_JWKS_URL")
                 .ok()
@@ -112,7 +115,11 @@ impl AppState {
     /// Distinguish a closed catalogue from an unreadable one for paid-only play.
     pub(super) async fn try_sales_open(&self) -> Result<bool, MoneyError> {
         let Some(money) = &self.money else {
-            return Ok(false);
+            return if self.money_required {
+                Err(MoneyError::Unavailable("Money binding is missing".into()))
+            } else {
+                Ok(false)
+            };
         };
         let catalog = money.catalog().await?;
         Ok(!pricing::plans(&catalog).is_empty())
@@ -134,8 +141,17 @@ impl Default for AppState {
 mod tests {
     use super::*;
 
-    /// Money down: sales read as closed, so nothing free today is locked and
-    /// no purchase is offered.
+    /// An outage hides purchase offers without establishing a play policy.
+    #[tokio::test]
+    async fn a_missing_production_binding_is_not_a_closed_catalogue() {
+        let state = AppState {
+            money_required: true,
+            ..AppState::new(None)
+        };
+        assert!(state.try_sales_open().await.is_err());
+        assert!(!state.sales_open().await);
+    }
+
     #[tokio::test]
     async fn money_unreachable_is_not_an_authoritative_sales_closure() {
         let money = Money::new("http://127.0.0.1:9/env", "sk_test", "https://puzzled.test");
