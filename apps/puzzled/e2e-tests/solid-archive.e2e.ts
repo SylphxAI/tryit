@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { archiveDayKeys } from '../src/features/daily/lib/archive-days'
+import { CURRENCY_COOKIE } from '../src/lib/billing/currency'
 import { locales } from '../src/lib/i18n/config'
 import { createTranslator } from '../src/lib/i18n/translate'
 import { productDayKey } from '../src/lib/product-day'
@@ -115,7 +116,7 @@ for (const [width, height, country, currency, price, locale] of [
 		})
 		await page.setViewportSize({ width, height })
 		await page.setExtraHTTPHeaders({ 'CF-IPCountry': country })
-		await page.context().addCookies([{ name: 'puzzled_currency', value: currency, url: baseURL! }])
+		await page.context().addCookies([{ name: CURRENCY_COOKIE, value: currency, url: baseURL! }])
 		await page.route('**/v1/guest/session', (route) => route.fulfill({ json: { issued: true } }))
 		await page.route('https://checkout.stripe.com/**', (route) =>
 			route.fulfill({ body: 'Hosted payment fixture' }),
@@ -195,7 +196,7 @@ for (const locale of locales.filter((locale) => locale !== 'en-US' && locale !==
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 })
 		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE' })
-		await page.context().addCookies([{ name: 'puzzled_currency', value: 'eur', url: baseURL! }])
+		await page.context().addCookies([{ name: CURRENCY_COOKIE, value: 'eur', url: baseURL! }])
 		const t = createTranslator(locale)
 		await page.goto(localizedPath(locale, '/archive'))
 		await page
