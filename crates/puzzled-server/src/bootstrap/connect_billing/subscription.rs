@@ -18,7 +18,7 @@ use crate::proto::puzzled::v1::{
 pub(super) async fn get_subscription(
     billing: &BillingConnectService,
     ctx: RequestContext,
-    _request: ServiceRequest<'_, GetSubscriptionRequest>,
+    request: ServiceRequest<'_, GetSubscriptionRequest>,
 ) -> ServiceResult<GetSubscriptionResponse> {
     let identity = require_identity(&ctx)?;
     let mut response = GetSubscriptionResponse {
