@@ -14,6 +14,7 @@ pub const DENIED_CACHE_TTL: Duration = Duration::from_secs(10);
 /// A failed Money check is remembered as "not entitled" this long, so an
 /// outage does not turn every request into a slow timed-out call.
 pub const FAILED_CACHE_TTL: Duration = Duration::from_secs(5);
+const MAX_NEGATIVE_CACHE: usize = 4096;
 
 /// (fresh until, the answer; None is a failed check remembered briefly).
 pub(super) type GrantCache = HashMap<(String, String), (Instant, Option<Grant>)>;
@@ -38,8 +39,8 @@ impl Grant {
 
 #[derive(Deserialize)]
 struct CheckResponse {
-    #[serde(default)]
-    entitled: bool,
+    entitled: Option<bool>,
+    decision: Option<String>,
     #[serde(default)]
     limit: Option<String>,
     #[serde(default)]
@@ -66,14 +67,24 @@ impl Money {
                 redact_error(&e.to_string(), &self.secret_key)
             ))
         })?;
+        let verified_grant = match (parsed.entitled, parsed.decision.as_deref()) {
+            (Some(value), _) => value,
+            (None, Some("not_entitled")) => false,
+            _ => {
+                return Err(MoneyError::Unavailable(
+                    "missing entitlement decision".into(),
+                ))
+            }
+        };
         let ends = parsed
             .expire_time
             .as_deref()
             .filter(|s| !s.is_empty())
-            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-            .map(|t| t.with_timezone(&Utc));
+            .map(|s| DateTime::parse_from_rfc3339(s).map(|t| t.with_timezone(&Utc)))
+            .transpose()
+            .map_err(|_| MoneyError::Unavailable("invalid grant expiration".into()))?;
         // An answer whose own end has passed grants nothing.
-        let entitled = parsed.entitled && ends.is_none_or(|end| end > Utc::now());
+        let entitled = verified_grant && ends.is_none_or(|end| end > Utc::now());
         Ok(Grant {
             entitled,
             limit: parsed.limit.as_deref().and_then(|l| l.trim().parse().ok()),
@@ -114,7 +125,13 @@ impl Money {
             Err(error) => {
                 tracing::warn!(%error, feature, "Money entitlement check failed");
                 if let Ok(mut cache) = self.grants.lock() {
-                    cache.retain(|_, (until, _)| *until > Instant::now());
+                    if cache.len() >= MAX_NEGATIVE_CACHE {
+                        let now = Instant::now();
+                        cache.retain(|_, (until, _)| *until > now);
+                        if cache.len() >= MAX_NEGATIVE_CACHE {
+                            return Err(error);
+                        }
+                    }
                     cache.insert(key, (Instant::now() + FAILED_CACHE_TTL, None));
                 }
                 return Err(error);
@@ -123,7 +140,13 @@ impl Money {
         // Refunds may precede expiry: never reuse a positive answer.
         if !grant.entitled {
             if let Ok(mut cache) = self.grants.lock() {
-                cache.retain(|_, (until, _)| *until > Instant::now());
+                if cache.len() >= MAX_NEGATIVE_CACHE {
+                    let now = Instant::now();
+                    cache.retain(|_, (until, _)| *until > now);
+                    if cache.len() >= MAX_NEGATIVE_CACHE {
+                        return Ok(grant);
+                    }
+                }
                 cache.insert(
                     key,
                     (Instant::now() + DENIED_CACHE_TTL, Some(grant.clone())),
