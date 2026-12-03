@@ -367,7 +367,6 @@ describe('money catalogue workflow and reader', () => {
 	test('staging is independent and production stays gated on preview', () => {
 		expect(workflow.jobs.production.needs).toBe('preview')
 		expect(workflow.jobs.staging.needs).toBeUndefined()
-		expect(workflow.jobs.staging['runs-on']).toBe('sylphx-linux-standard')
 		expect(workflow.jobs.staging.env).toEqual({
 			ACCESS_ORG: 'org_fs01afbdccgn8xdk1ghj5y47w0vtph',
 			ACCESS_NAME: 'tryit-money-catalogue-staging',
@@ -382,6 +381,9 @@ describe('money catalogue workflow and reader', () => {
 		}
 
 		for (const job of [workflow.jobs.staging, workflow.jobs.preview, workflow.jobs.production]) {
+			expect(job['runs-on']).toBe(
+				"${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}",
+			)
 			// GitHub adds success() to this condition: a failed prerequisite skips production.
 			expect(job.if).toBe(
 				"github.ref == 'refs/heads/main' && github.event.repository.private == false",
