@@ -5,7 +5,7 @@ export const ASSET_KEY_PREFIX = 'solid/'
 export const ASSET_PATH_PREFIX = '/_build/assets/'
 export const RETENTION_RECEIPT = 'retained-browser-assets.json'
 export const BUILD_ASSET_PATH =
-	/^\/_build\/assets\/[a-zA-Z0-9_.-]+-[a-zA-Z0-9_-]{8,}\.(?:js|css|woff2|txt)$/
+	/^\/_build\/assets\/(?!.*\.\.)[a-zA-Z0-9_.-]+-[a-zA-Z0-9_-]{8,}\.(?:js|css|woff2|txt)$/
 export const IMMUTABLE = 'public, max-age=31536000, immutable'
 
 export const ASSET_TYPES = {
