@@ -3,7 +3,7 @@
 pub(crate) mod apple;
 pub(crate) mod play;
 mod store;
-pub(crate) use store::{active, record};
+pub(crate) use store::{active, record, void};
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;

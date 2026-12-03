@@ -131,3 +131,27 @@ async fn replay_expiry_revocation_and_erasure_cannot_reassign_a_store_grant() {
             .unwrap();
     assert!(detached);
 }
+
+#[tokio::test]
+async fn full_void_cannot_be_undone_by_an_active_snapshot_or_replay() {
+    let Some(pool) = fresh_database().await else { return; };
+    let now = Utc::now();
+    let player = Uuid::now_v7();
+    sqlx::query("INSERT INTO auth_subjects (user_id, subject) VALUES ($1,$2)")
+        .bind(player).bind(format!("principal-{player}"))
+        .execute(&pool).await.unwrap();
+    let user = player.to_string();
+    for (token, void_first) in [("void-first", true), ("purchase-first", false)] {
+        let source = Fixture(prepaid(player, now));
+        if !void_first {
+            let snapshot = verify(&source, token, now, false).await.unwrap().purchase;
+            super::super::record(&pool, &snapshot, Some(player), false, None).await.unwrap();
+            assert!(super::super::active(&pool, &user, false, now).await.unwrap());
+        }
+        for _ in 0..2 { super::super::void(&pool, "google", token).await.unwrap(); }
+        let later = now + chrono::TimeDelta::seconds(1);
+        let snapshot = verify(&source, token, later, false).await.unwrap().purchase;
+        super::super::record(&pool, &snapshot, Some(player), false, None).await.unwrap();
+        assert!(!super::super::active(&pool, &user, false, later).await.unwrap());
+    }
+}

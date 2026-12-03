@@ -254,9 +254,22 @@ pub(super) async fn google_rtdn(
     if data["packageName"].as_str() != Some(APP_ID) {
         return refusal(StoreError::Invalid);
     }
+    // Authenticated Pub/Sub full voids for subscriptions are final. A
+    // publisher snapshot may still report active (or no longer have a token).
+    if let Some(voided) = data.get("voidedPurchaseNotification") {
+        if voided["productType"].as_u64() == Some(1) && voided["refundType"].as_u64() == Some(1) {
+            let Some(token) = voided["purchaseToken"].as_str().filter(|t| store_iap::play::valid_token(t)) else {
+                return refusal(StoreError::Invalid);
+            };
+            return match store_iap::void(pool, verifier.provider(), token).await {
+                Ok(()) => StatusCode::NO_CONTENT.into_response(),
+                Err(err) => refusal(err),
+            };
+        }
+        return StatusCode::NO_CONTENT.into_response();
+    }
     let Some(token) = data
         .pointer("/subscriptionNotification/purchaseToken")
-        .or_else(|| data.pointer("/voidedPurchaseNotification/purchaseToken"))
         .and_then(Value::as_str)
     else {
         return StatusCode::NO_CONTENT.into_response();

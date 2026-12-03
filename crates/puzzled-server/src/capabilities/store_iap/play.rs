@@ -113,6 +113,10 @@ impl Play {
         Ok(response.access_token)
     }
 
+    pub(crate) fn provider(&self) -> &'static str {
+        if self.sandbox { "google_sandbox" } else { "google" }
+    }
+
     pub(crate) async fn authenticate_rtdn(&self, token: &str) -> Result<()> {
         let (audience, email) = self.rtdn.as_ref().ok_or(StoreError::Unavailable)?;
         let header = decode_header(token).map_err(|_| StoreError::Invalid)?;
