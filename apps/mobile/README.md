@@ -1,13 +1,15 @@
 # Tryit for iOS and Android
 
-This Keel `0.1.7347` app (`fun.tryit.app`) can play all 19 games in offline practice. Practice boards come from `puzzled-core`; the local journal stores moves, guesses and results, never a practice solution. A daily board uses the server-issued date, puzzle ID and public clues. Daily guesses that need grading require a connection. A started daily can be reopened from its cache; a finish saved offline waits for **Retry sync** and earns no daily result until the server accepts it. Practice has its own streak. The service refuses stale ranked dates rather than converting practice into a ranked finish.
+Tryit opens directly on Today: 19 illustrated games, three free daily picks, no sign-in wall. A tap opens the board surface. An online daily uses the server-issued date, puzzle ID and public clues; a practice edition uses a separate seed and never spends a daily pick or earns a ranked result. A started daily can reopen from its cache; a finish saved offline waits for **Retry sync** and counts only after server acceptance. Daily guesses that need grading require a connection.
+
+Archive offers a 30-day calendar and separately labelled offline practice. The current native ranked protocol only accepts the current product day, so the calendar does not present local seeds as original archive boards. Membership remains StoreKit/Play Billing only.
 
 ## Check the app
 
 ```sh
-cargo install sylphx-keel-cli --version '=0.1.7347' --locked
-cargo test --locked --manifest-path crates/puzzled-mobile/Cargo.toml
-cargo clippy --locked --manifest-path crates/puzzled-mobile/Cargo.toml --all-targets -- -D warnings
+CARGO_BUILD_JOBS=2 cargo install sylphx-keel-cli --version '=0.1.7347' --locked
+CARGO_BUILD_JOBS=2 cargo test --locked --manifest-path crates/puzzled-mobile/Cargo.toml
+CARGO_BUILD_JOBS=2 cargo clippy --locked --manifest-path crates/puzzled-mobile/Cargo.toml --all-targets -- -D warnings
 apps/mobile/pack ios --preflight
 apps/mobile/pack android --preflight
 ```

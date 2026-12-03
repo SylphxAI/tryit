@@ -35,13 +35,19 @@ pub(super) struct Cursor {
     pub cipher: Option<String>,
 }
 
+pub(super) struct Surface {
+    pub board: Component,
+    pub controls: Component,
+}
+
 pub(super) fn game(
     run: &Run,
     input: Input,
     focus: Signal<Cursor, Write>,
     entry: Signal<String, Write>,
     dark: bool,
-) -> Component {
+) -> Surface {
+    let p = editorial::Palette::new(dark);
     let cursor = focus.get();
     let data = &run.data;
     let mut parts = Vec::new();
@@ -51,7 +57,12 @@ pub(super) fn game(
     let mut clear = true;
     let mut undo = true;
     match run.progress() {
-        Progress::Base => return empty(),
+        Progress::Base => {
+            return Surface {
+                board: empty(),
+                controls: empty(),
+            };
+        }
         Progress::Grid(Grid::Crossword(letters)) => {
             parts.push(matrix(letters.iter().map(Vec::len), 0., dark, |r, c| {
                 let selected = cursor.cell == Some((r, c));
@@ -62,38 +73,36 @@ pub(super) fn game(
                 };
                 Tile::new(label, selected).on(move || focus.update(|f| f.cell = Some((r, c))))
             }));
+            let mut first = None;
             for (direction, key) in [("Across", "across"), ("Down", "down")] {
-                let clues = items(&data["clues"][key]);
-                if clues.is_empty() {
-                    continue;
-                }
-                parts.push(text(direction).font_weight(800));
-                for clue in clues {
+                for clue in items(&data["clues"][key]) {
                     let row = index(&clue["row"]);
                     let col = index(&clue["col"]);
+                    first.get_or_insert((row, col));
                     let label = format!(
-                        "{} · {}",
+                        "{direction} {} · {}",
                         clue["number"],
                         clue["clue"].as_str().unwrap_or_default()
                     );
                     parts.push(
-                        secondary(label)
+                        p.control(label)
+                            .text_size(13.)
                             .on_press(move |_| focus.update(|f| f.cell = Some((row, col)))),
                     );
                 }
             }
+            let target = cursor.cell.or(first);
             let next_focus = focus;
             let lens: Vec<_> = letters.iter().map(Vec::len).collect();
             actions.push(entry_row(
-                "crossword-letter",
-                "Letter",
-                "Set",
+                run,
+                p,
                 entry,
                 input.clone(),
-                move |word| Action::Entry(cursor.cell, word),
+                move |word| Action::Entry(target, word),
                 move || {
                     next_focus.update(|f| {
-                        if let Some((r, c)) = f.cell {
+                        if let Some((r, c)) = target {
                             f.cell = if c + 1 < lens[r] {
                                 Some((r, c + 1))
                             } else if r + 1 < lens.len() {
@@ -196,7 +205,7 @@ pub(super) fn game(
             );
             parts.push(keel::ui::row(panels.collect::<Vec<_>>()).gap(SpaceRole::Md));
             parts.push(text(format!("{} / 9 guesses", guesses.len())));
-            actions.push(word_entry(entry, input.clone()));
+            actions.push(word_entry(run, p, entry, input.clone()));
         }
         Progress::Words(words) => {
             match run.game {
@@ -272,7 +281,7 @@ pub(super) fn game(
             } else {
                 " → "
             })));
-            actions.push(word_entry(entry, input.clone()));
+            actions.push(word_entry(run, p, entry, input.clone()));
         }
         Progress::Groups(groups) => {
             for (name, words) in &groups.solved {
@@ -297,21 +306,29 @@ pub(super) fn game(
                         .any(|(_, members)| members.contains(word))
                 })
                 .collect();
-            for chunk in remaining.chunks(3) {
+            for chunk in remaining.chunks(4) {
                 parts.push(
                     keel::ui::row(
                         chunk
                             .iter()
                             .map(|(i, word)| {
-                                let button = if groups.selected.contains(i) {
-                                    primary(word)
-                                } else {
-                                    secondary(word)
-                                };
+                                let selected = groups.selected.contains(i);
                                 let (i, input) = (*i, input.clone());
-                                button.text_size(11.).flex(1.).on_press(move |_| {
-                                    input.act(Action::Tile(i));
-                                })
+                                let (fill, ink) = if selected {
+                                    (INK, Srgba::WHITE)
+                                } else {
+                                    (editorial::hex(0xEFEAE0), INK)
+                                };
+                                p.control(word)
+                                    .background(fill)
+                                    .color(ink)
+                                    .height(57.)
+                                    .text_size(10.5)
+                                    .modify_style(|s| s.padding = Default::default())
+                                    .flex(1.)
+                                    .on_press(move |_| {
+                                        input.act(Action::Tile(i));
+                                    })
                             })
                             .collect::<Vec<_>>(),
                     )
@@ -372,26 +389,44 @@ pub(super) fn game(
                     .gap(SpaceRole::Xs),
                 );
             }
+            let target = cursor
+                .cipher
+                .or_else(|| unique.first().map(char::to_string))
+                .unwrap_or_default();
             actions.push(entry_row(
-                "cipher-letter",
-                "Letter",
-                "Set",
+                run,
+                p,
                 entry,
                 input.clone(),
-                move |word| Action::Map(cursor.cipher.clone().unwrap_or_default(), word),
+                move |word| Action::Map(target.clone(), word),
                 || {},
             ));
             actions.push(input.control("Reveal a letter", Action::Hint));
         }
         Progress::Spatial(board) => {
-            return spatial(board, data, input, cursor, focus, dark, active);
+            return Surface {
+                board: spatial(board, data, input, cursor, focus, dark, active),
+                controls: empty(),
+            };
         }
     }
+    let fixed = !actions.is_empty();
     if active {
-        parts.extend(actions);
-        parts.push(board_actions(&input, check, clear, undo));
+        let tools = board_actions(&input, check, clear, undo);
+        if fixed {
+            actions.push(tools);
+        } else {
+            parts.push(tools);
+        }
     }
-    column(parts).gap(SpaceRole::Sm)
+    Surface {
+        board: column(parts).gap(SpaceRole::Sm),
+        controls: if active && fixed {
+            column(actions).gap(SpaceRole::Xs)
+        } else {
+            empty()
+        },
+    }
 }
 
 fn index(v: &Value) -> usize {
@@ -430,38 +465,41 @@ fn board_actions(input: &Input, check: Option<&str>, clear: bool, undo: bool) ->
 }
 
 fn entry_row(
-    key: &'static str,
-    label: &'static str,
-    submit: &'static str,
+    run: &Run,
+    p: editorial::Palette,
     entry: Signal<String, Write>,
     input: Input,
     action: impl Fn(String) -> Action + 'static,
     after: impl Fn() + 'static,
 ) -> Component {
-    col![
-        keel::ui::kit::text_field(
-            key,
-            entry,
-            keel::ui::kit::TextFieldProps {
-                label: label.into(),
-                ..Default::default()
-            }
-        ),
-        secondary(submit).on_press(move |_| {
-            if input.act(action(entry.get())) {
-                entry.set(String::new());
+    let model = input.rank.model.clone();
+    keyboard::entry(
+        entry,
+        &model,
+        p,
+        keyboard::Layout::for_game(run.game),
+        keyboard::marks(run),
+        true,
+        move |word| {
+            if input.act(action(word)) {
                 after();
+                true
+            } else {
+                false
             }
-        }),
-    ]
-    .gap(SpaceRole::Xs)
+        },
+    )
 }
 
-fn word_entry(entry: Signal<String, Write>, input: Input) -> Component {
+fn word_entry(
+    run: &Run,
+    p: editorial::Palette,
+    entry: Signal<String, Write>,
+    input: Input,
+) -> Component {
     entry_row(
-        "extra-word",
-        "Your word",
-        "Add word",
+        run,
+        p,
         entry,
         input,
         |word| Action::Entry(None, word),
@@ -552,6 +590,180 @@ fn matrix(
     column(rows).modify_style(|s| s.gap = 2.)
 }
 
+fn slide_board(
+    data: &Value,
+    blocks: &[puzzled_core::puzzle_play::block_slide::Block],
+    cursor: &Cursor,
+    focus: Signal<Cursor, Write>,
+    p: editorial::Palette,
+    input: &Input,
+) -> Component {
+    use keel::ui::{Alignment, EdgeInsets, GestureEvent, GestureKind, stack};
+    let (width, height) = (index(&data["gridWidth"]), index(&data["gridHeight"]));
+    let (exit_x, exit_y) = (index(&data["exitX"]), index(&data["exitY"]));
+    let target = blocks.iter().find(|block| block.is_target);
+    let span_x = target.map_or(1., |block| block.width.max(1) as f32);
+    let span_y = target.map_or(1., |block| block.height.max(1) as f32);
+    let step = (298. / width.max(height).max(1) as f32).min(60.);
+    let (w, h) = (width as f32 * step, height as f32 * step);
+    let edge = |child: Component, x: f32, y: f32| {
+        child
+            .align(Alignment::TopStart)
+            .inset(EdgeInsets::only(x, y, 0., 0.))
+    };
+    let mut layers = vec![
+        empty()
+            .width(w)
+            .height(h)
+            .radius(15.)
+            .background(if p.dark {
+                editorial::hex(0x252019)
+            } else {
+                editorial::hex(0xDDD1BE)
+            }),
+    ];
+    for r in 0..height {
+        for c in 0..width {
+            let cell = col![empty()]
+                .height(step - 5.)
+                .width(step - 5.)
+                .radius(7.)
+                .cross_axis(CrossAxisAlignment::Center)
+                .main_axis(MainAxisAlignment::Center)
+                .background(p.tray);
+            layers.push(edge(cell, c as f32 * step + 2.5, r as f32 * step + 2.5));
+        }
+    }
+    // The target wins when its origin reaches the exit; its span determines
+    // the opening at the wall (for example a 2-wide target needs a 2-wide gate).
+    let (glyph, x, y, gate_w, gate_h) = if exit_y as f32 + span_y >= height as f32 {
+        (
+            "↓",
+            exit_x as f32 * step + 3.,
+            h - 9.,
+            step * span_x - 6.,
+            24.,
+        )
+    } else if exit_x as f32 + span_x >= width as f32 {
+        (
+            "→",
+            w - 9.,
+            exit_y as f32 * step + 3.,
+            24.,
+            step * span_y - 6.,
+        )
+    } else if exit_x == 0 {
+        ("←", 0., exit_y as f32 * step + 3., 24., step * span_y - 6.)
+    } else {
+        ("↑", exit_x as f32 * step + 3., 0., step * span_x - 6., 24.)
+    };
+    let gate = col![text(glyph).text_size(18.).font_weight(800).color(INK)]
+        .width(gate_w)
+        .height(gate_h)
+        .radius(6.)
+        .background(AMBER)
+        .main_axis(MainAxisAlignment::Center)
+        .cross_axis(CrossAxisAlignment::Center)
+        .aria_label("Exit gate");
+    let extends_down = glyph == "↓";
+    let extends_right = glyph == "→";
+    let colors = [0xD9AA80, 0xD48B77, 0xE7BB65, 0xBD956E, 0xB49B89, 0xDDBFA4];
+    let initial = items(&data["blocks"]);
+    for (i, b) in blocks.iter().enumerate() {
+        let id = b.id.clone();
+        let slot = initial
+            .iter()
+            .position(|v| v["id"].as_str() == Some(id.as_str()))
+            .unwrap_or(i);
+        let selected = id == cursor.block || (cursor.block.is_empty() && b.is_target);
+        let fill = if b.is_target {
+            editorial::hex(0x65BB91)
+        } else {
+            editorial::hex(colors[slot % colors.len()])
+        };
+        let drag_id = id.clone();
+        let drag_input = input.clone();
+        let pan = std::cell::Cell::new(None::<Vec2>);
+        let claimed = std::cell::Cell::new(false);
+        let piece = col![if b.is_target {
+            text("◆").font_weight(800).text_size(23.).color(INK)
+        } else {
+            empty()
+        }]
+        .width(b.width as f32 * step - 6.)
+        .height(b.height as f32 * step - 6.)
+        .cross_axis(CrossAxisAlignment::Center)
+        .main_axis(MainAxisAlignment::Center)
+        .radius(10.)
+        .background(fill)
+        .modify_style(|s| {
+            s.border = Some(
+                if selected {
+                    INK
+                } else {
+                    editorial::hex(0x977150)
+                }
+                .into(),
+            );
+            s.border_width = if selected { 2. } else { 0.8 };
+        })
+        .role(SemanticRole::Button)
+        .aria_label(if b.is_target {
+            "Target block".into()
+        } else {
+            format!("Block {}", slot + 1)
+        })
+        .on_press(move |_| focus.update(|f| f.block = id.clone()))
+        .on_gesture(&[GestureKind::Pan], move |input| match input.event {
+            GestureEvent::DragStart { x, y } => {
+                pan.set(Some(Vec2::new(x, y)));
+                claimed.set(false);
+            }
+            GestureEvent::DragUpdate { x, y, .. } if !claimed.get() => {
+                let Some(origin) = pan.get() else {
+                    return;
+                };
+                let offset = Vec2::new(x, y) - origin;
+                if offset.x.abs().max(offset.y.abs()) < step * 0.26 {
+                    return;
+                }
+                claimed.set(true);
+                let dir = if offset.x.abs() >= offset.y.abs() {
+                    if offset.x < 0. {
+                        Direction::Left
+                    } else {
+                        Direction::Right
+                    }
+                } else if offset.y < 0. {
+                    Direction::Up
+                } else {
+                    Direction::Down
+                };
+                focus.update(|f| f.block = drag_id.clone());
+                drag_input.act(Action::Move(drag_id.clone(), dir));
+            }
+            GestureEvent::DragEnd { .. } => {
+                pan.set(None);
+                claimed.set(false);
+            }
+            _ => {}
+        });
+        layers.push(edge(piece, b.x as f32 * step + 3., b.y as f32 * step + 3.));
+    }
+    layers.push(edge(gate, x, y));
+    // Equal space on both sides preserves the centered board when the gate
+    // protrudes horizontally.
+    let well = stack(layers)
+        .width(w)
+        .height(h + if extends_down { 16. } else { 0. });
+    col![if extends_right {
+        well.margin(EdgeInsets::only(16., 0., 16., 0.))
+    } else {
+        well
+    }]
+    .cross_axis(CrossAxisAlignment::Center)
+}
+
 fn spatial(
     board: &Spatial,
     data: &Value,
@@ -565,37 +777,19 @@ fn spatial(
     let check = match board {
         Spatial::Slide(moves) => {
             let board = blocks(data, moves);
-            let (width, height) = (index(&data["gridWidth"]), index(&data["gridHeight"]));
-            let (exit_x, exit_y) = (index(&data["exitX"]), index(&data["exitY"]));
-            parts.push(matrix((0..height).map(|_| width), 0., dark, |r, c| {
-                let block = board.iter().find(|b| {
-                    (b.x..b.x + b.width).contains(&(c as i32))
-                        && (b.y..b.y + b.height).contains(&(r as i32))
-                });
-                let exit = c == exit_x && r == exit_y;
-                match block {
-                    Some(b) => {
-                        let id = b.id.clone();
-                        Tile::new(
-                            if b.is_target { "★" } else { b.id.as_str() },
-                            cursor.block == id,
-                        )
-                        .tint(if b.is_target {
-                            Srgba::rgb(0.20, 0.72, 0.63)
-                        } else {
-                            Srgba::rgb(0.65, 0.77, 0.89)
-                        })
-                        .on(move || focus.update(|f| f.block = id.clone()))
-                    }
-                    None => Tile::new(if exit { "◎" } else { "·" }, false),
-                }
+            parts.push(slide_board(
+                data,
+                &board,
+                &cursor,
+                focus,
+                editorial::Palette::new(dark),
+                &input,
+            ));
+            parts.push(text(if moves.len() == 1 {
+                "1 move".into()
+            } else {
+                format!("{} moves", moves.len())
             }));
-            parts.push(text(format!(
-                "{} moves · Exit at row {}, column {}",
-                moves.len(),
-                exit_y + 1,
-                exit_x + 1
-            )));
             if active {
                 parts.push(
                     keel::ui::row(
@@ -607,9 +801,16 @@ fn spatial(
                         ]
                         .into_iter()
                         .map(|(label, dir)| {
-                            input
-                                .control(label, Action::Move(cursor.block.clone(), dir))
-                                .flex(1.)
+                            let id = if cursor.block.is_empty() {
+                                board
+                                    .iter()
+                                    .find(|block| block.is_target)
+                                    .map(|block| block.id.clone())
+                                    .unwrap_or_default()
+                            } else {
+                                cursor.block.clone()
+                            };
+                            input.control(label, Action::Move(id, dir)).flex(1.)
                         })
                         .collect::<Vec<_>>(),
                     )
@@ -828,5 +1029,7 @@ fn spatial(
     if active {
         parts.push(board_actions(&input, check, true, true));
     }
-    column(parts).gap(SpaceRole::Sm)
+    column(parts)
+        .gap(SpaceRole::Sm)
+        .cross_axis(CrossAxisAlignment::Center)
 }

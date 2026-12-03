@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
+mod catalog;
+mod editorial;
 mod extra;
+mod keyboard;
 mod shell;
 
 use crate::native::{Daily, Intent, Native, Snapshot};
@@ -17,21 +20,20 @@ use std::{cell::RefCell, rc::Rc, time::SystemTime};
 
 const PREFS: &str = "settings-v1";
 const JOURNAL: &str = "practice-v1";
-const AMBER: Srgba = Srgba::rgb(0.957, 0.706, 0.165);
-const INK: Srgba = Srgba::rgb(0.102, 0.090, 0.071);
+const AMBER: Srgba = Srgba::rgb(242. / 255., 180. / 255., 44. / 255.);
+const INK: Srgba = Srgba::rgb(23. / 255., 21. / 255., 18. / 255.);
 
 struct Store {
     journal: Journal,
     kv: Option<Box<dyn KvPort>>,
     run: Option<Run>,
     prefs: Prefs,
+    opened: std::time::Instant,
+    saved: bool,
 }
 
 impl Store {
-    fn open(persistent: bool) -> Self {
-        let kv = persistent
-            .then(|| open_default_kv("tryit", "tryit").ok())
-            .flatten();
+    fn open(kv: Option<Box<dyn KvPort>>, initial: Prefs) -> Self {
         let journal = kv
             .as_ref()
             .and_then(|kv| kv.get(JOURNAL).ok().flatten())
@@ -41,12 +43,14 @@ impl Store {
             .as_ref()
             .and_then(|kv| kv.get(PREFS).ok().flatten())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
+            .unwrap_or(initial);
         Self {
             prefs,
             journal,
             kv,
             run: None,
+            opened: std::time::Instant::now(),
+            saved: false,
         }
     }
 
@@ -56,6 +60,19 @@ impl Store {
             && let Ok(bytes) = serde_json::to_vec(&prefs)
         {
             let _ = kv.set(PREFS, &bytes);
+        }
+    }
+    fn seen(&self) -> u32 {
+        self.kv
+            .as_ref()
+            .and_then(|kv| kv.get("seen-hints").ok().flatten())
+            .and_then(|v| v.try_into().ok())
+            .map(u32::from_le_bytes)
+            .unwrap_or_default()
+    }
+    fn set_seen(&mut self, bits: u32) {
+        if let Some(kv) = self.kv.as_mut() {
+            let _ = kv.set("seen-hints", &bits.to_le_bytes());
         }
     }
     fn erase(&mut self) {
@@ -76,9 +93,10 @@ impl Store {
             return true;
         };
         self.journal.save(run);
-        self.kv.as_mut().is_some_and(|kv| {
+        self.saved = self.kv.as_mut().is_some_and(|kv| {
             serde_json::to_vec(&self.journal).is_ok_and(|bytes| kv.set(JOURNAL, &bytes).is_ok())
-        })
+        });
+        self.saved
     }
 }
 
@@ -121,459 +139,779 @@ fn install(build: &mut keel::WorldConfig<Service>) {
 }
 
 pub fn app() -> Component {
-    title_surface(true)
+    title_surface_with(
+        || open_default_kv("tryit", "tryit").ok(),
+        Prefs::default(),
+        current_day,
+    )
 }
 
-fn title_surface(persistent: bool) -> Component {
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct BoardKey {
+    day: chrono::NaiveDate,
+    game: Game,
+}
+
+#[derive(Clone)]
+struct BoardUi {
+    page: Signal<Option<BoardKey>, Write>,
+    note: Signal<String, Write>,
+    entry: Signal<String, Write>,
+    selected: Signal<Option<(usize, usize)>, Write>,
+    extra: Signal<extra::Cursor, Write>,
+    notes: Signal<bool, Write>,
+    revision: Signal<u64, Write>,
+    seen: Signal<u32, Write>,
+    failure: Signal<Option<crate::api::Error>, Write>,
+    offline: Signal<bool, Read>,
+    connection_failed: Signal<bool, Write>,
+    day: fn() -> chrono::NaiveDate,
+    rank: Rank,
+}
+
+impl BoardUi {
+    fn open(&self, key: BoardKey, practice: bool) {
+        if self.rank.pending.get() {
+            return;
+        }
+        self.note.set(String::new());
+        self.failure.set(None);
+        self.connection_failed.set(false);
+        self.entry.set(String::new());
+        self.selected.set(None);
+        self.extra.set(extra::Cursor::default());
+        self.notes.set(false);
+        self.rank.model.borrow_mut().run = None;
+        self.page.set(Some(key));
+        if practice {
+            self.practice(key);
+            return;
+        }
+        let cached = self.rank.model.borrow().journal.cached(key.day, key.game);
+        if let Some(run) = cached {
+            // An already started canonical board is safe to show immediately.
+            self.show(run);
+        } else if self.offline.get() {
+            self.practice(key);
+        } else {
+            self.rank.open(key);
+        }
+    }
+
+    fn show(&self, run: Run) {
+        let mut model = self.rank.model.borrow_mut();
+        model.run = Some(run);
+        model.opened = std::time::Instant::now();
+        model.write();
+        model.buzz(HapticPreset::ImpactLight);
+        self.revision.update(|n| *n += 1);
+    }
+
+    fn practice(&self, key: BoardKey) {
+        self.note.set(String::new());
+        self.failure.set(None);
+        let local = self.rank.model.borrow().journal.open(key.day, key.game);
+        match local {
+            Ok(run) => self.show(run),
+            Err(_) => self
+                .note
+                .set("This board couldn't open. Try again or choose another puzzle.".into()),
+        }
+    }
+
+    fn reply(
+        &self,
+        reply: Reply,
+        result: std::result::Result<serde_json::Value, crate::api::Error>,
+    ) {
+        use crate::api::Error;
+        match (reply, result) {
+            (Reply::Open(key), result) if self.page.get() == Some(key) => match result {
+                Ok(value) => {
+                    let opened = self
+                        .rank
+                        .model
+                        .borrow()
+                        .journal
+                        .open_daily(key.day, key.game, value);
+                    match opened {
+                        Ok(run) => self.show(run),
+                        Err(error) => {
+                            self.failure.set(Some(Error::Invalid));
+                            self.note.set(error);
+                        }
+                    }
+                }
+                Err(Error::Offline) => {
+                    self.connection_failed.set(true);
+                    self.practice(key);
+                }
+                Err(error) => {
+                    self.failure.set(Some(error));
+                    self.note.set(match error {
+                        Error::UncertainStart => "The start wasn't confirmed. Retry to recover your daily pick, or play a separate practice board.",
+                        Error::Rejected(401 | 402 | 403 | 429) => "This daily isn't available with your current access. Tryit Plus or an offline board are available.",
+                        _ => "This daily couldn't open. Try again or play offline.",
+                    }.into());
+                }
+            },
+            (Reply::Grade(action), Ok(feedback)) => {
+                let saved = change(&self.rank.model, self.note, self.revision, |run| {
+                    run.with_feedback(feedback, |run| match action {
+                        Play::Guess(input) => run.guess(&input),
+                        Play::Extra(action) => run.apply(action),
+                    })
+                });
+                if saved {
+                    self.entry.set(String::new());
+                    self.rank.finish_if_queued();
+                }
+            }
+            (Reply::Finish, Ok(value)) => {
+                // A definitive refusal clears the queued attempt, not the board.
+                let mut m = self.rank.model.borrow_mut();
+                let accepted = m.run.as_mut().map(|run| run.accept_finish(value));
+                m.write();
+                if matches!(accepted, Some(Ok(()))) {
+                    m.buzz(HapticPreset::Success);
+                }
+                self.revision.update(|n| *n += 1);
+                self.note.set(
+                    accepted
+                        .and_then(std::result::Result::err)
+                        .unwrap_or_default(),
+                );
+            }
+            (Reply::Finish, Err(_)) => self
+                .note
+                .set("Finish saved here. Reconnect and tap Retry sync.".into()),
+            (Reply::Grade(_), Err(_)) => self
+                .note
+                .set("Couldn't check that move online. Your entry is still here.".into()),
+            _ => {}
+        }
+    }
+
+    fn view(
+        &self,
+        key: BoardKey,
+        pending: bool,
+        l: shell::Locale,
+        p: editorial::Palette,
+        status: &Snapshot,
+        tab: Signal<Screen, Write>,
+    ) -> Component {
+        let game = key.game;
+        let back = self.clone();
+        let m = self.rank.model.borrow();
+        let label = shell::game_copy(game, l);
+        let header = row![
+            p.control("‹")
+                .width(48.)
+                .aria_label(l.t("Back to puzzles", "返回謎題", "返回谜题"))
+                .on_press(move |_| {
+                    if back.rank.pending.get() && !back.rank.cancel_open() {
+                        return;
+                    }
+                    back.page.set(None);
+                    back.note.set(String::new());
+                }),
+            col![
+                editorial::display(label.0, 27.),
+                text(editorial::date_string(key.day, l))
+                    .text_size(12.)
+                    .color(p.muted)
+            ]
+            .flex(1.),
+            if self.offline.get() || self.connection_failed.get() {
+                text(l.t("Offline", "離線", "离线"))
+                    .text_size(12.)
+                    .font_weight(800)
+                    .pad(SpaceRole::Sm)
+                    .radius(14.)
+                    .background(p.tray)
+            } else if m.run.as_ref().is_some_and(|r| !r.is_daily()) {
+                text(l.t("Practice", "練習", "练习"))
+                    .text_size(12.)
+                    .font_weight(800)
+                    .pad(SpaceRole::Sm)
+                    .radius(14.)
+                    .background(p.tray)
+            } else {
+                empty()
+            },
+        ]
+        .gap(SpaceRole::Sm)
+        .cross_axis(CrossAxisAlignment::Center);
+        let inline = status_line(self.note, p);
+        let Some(run) = m.run.as_ref() else {
+            let retry = self.clone();
+            let offline = self.clone();
+            let plus = self.rank.world.clone();
+            let body = if pending {
+                col![
+                    editorial::display(label.1, 21.),
+                    text(l.t(
+                        "Opening today's board…",
+                        "正在開啟今日棋盤…",
+                        "正在打开今日棋盘…"
+                    ))
+                    .role(SemanticRole::Status),
+                    editorial::preview(game)
+                ]
+                .gap(SpaceRole::Md)
+            } else {
+                let upgrade = if matches!(
+                    self.failure.get(),
+                    Some(crate::api::Error::Rejected(401 | 402 | 403 | 429))
+                ) {
+                    p.control("Tryit Plus").on_press(move |_| {
+                        offline.page.set(None);
+                        plus.intent(Service::Native(Intent::Products));
+                        tab.set(Screen::Paywall);
+                    })
+                } else {
+                    empty()
+                };
+                let practice = self.clone();
+                col![
+                    inline,
+                    primary(l.t("Try again", "再試一次", "再试一次"))
+                        .on_press(move |_| retry.open(key, false)),
+                    p.control(l.t("Play offline", "離線遊玩", "离线游玩"))
+                        .on_press(move |_| practice.practice(key)),
+                    upgrade
+                ]
+                .gap(SpaceRole::Sm)
+            };
+            return col![header, body].gap(SpaceRole::Md).pad(SpaceRole::Md);
+        };
+        if let Some(result) = run.result() {
+            let onward = self.clone();
+            let share = self.rank.world.clone();
+            let text_to_share = run.share_text().unwrap_or_default();
+            let streak = if run.is_daily() {
+                status.streak
+            } else {
+                Some(u64::from(m.journal.streak(key.day)))
+            };
+            let elapsed = run
+                .time_ms()
+                .or_else(|| status.completion(key.day, game).and_then(|(_, ms)| ms));
+            let save_or_sync = if !m.saved {
+                let again = self.clone();
+                p.control(l.t(
+                    "Retry saving to this device",
+                    "重試儲存到此裝置",
+                    "重试保存到此设备",
+                ))
+                .on_press(move |_| {
+                    let saved = again.rank.model.borrow_mut().write();
+                    again.note.set(if saved {
+                        String::new()
+                    } else {
+                        l.t(
+                            "Couldn't save to this device yet.",
+                            "暫時未能儲存到此裝置。",
+                            "暂时无法保存到此设备。",
+                        )
+                        .into()
+                    });
+                    again.revision.update(|v| *v += 1);
+                })
+            } else if !status.signed_in {
+                let page = self.page;
+                p.control(l.t(
+                    "Saved on this device · Sign in to sync streak →",
+                    "已儲存在此裝置 · 登入同步連勝 →",
+                    "已保存到此设备 · 登录同步连胜 →",
+                ))
+                .text_size(13.)
+                .on_press(move |_| {
+                    page.set(None);
+                    tab.set(Screen::Account);
+                })
+            } else {
+                text(l.t("Saved on this device", "已儲存在此裝置", "已保存到此设备"))
+                    .text_size(13.)
+                    .color(p.muted)
+            };
+            return col![
+                header,
+                col![
+                    text(l.t("THE RESULT", "遊戲結果", "游戏结果"))
+                        .font_weight(800)
+                        .text_size(12.)
+                        .color(INK),
+                    editorial::display(
+                        if result.won {
+                            l.t("Nicely solved.", "解得漂亮。", "解得漂亮。")
+                        } else {
+                            l.t("Good try.", "下次再試。", "下次再试。")
+                        },
+                        39.
+                    )
+                    .color(INK),
+                    editorial::result_tiles(run),
+                    row![
+                        streak.map_or_else(empty, editorial::streak_badge),
+                        elapsed.map_or_else(empty, |ms| text(editorial::duration(ms))
+                            .font_weight(800)
+                            .color(INK))
+                    ]
+                    .gap(SpaceRole::Sm)
+                    .cross_axis(CrossAxisAlignment::Center),
+                ]
+                .gap(SpaceRole::Md)
+                .pad(SpaceRole::Md)
+                .radius(24.)
+                .background(editorial::hex(0x9DE0B5)),
+                primary(l.t("Share result", "分享成果", "分享成果"))
+                    .on_press(move |_| share.intent(Service::Share(text_to_share.clone()))),
+                p.control(l.t(
+                    "Next daily puzzle →",
+                    "下一個每日謎題 →",
+                    "下一个每日谜题 →"
+                ))
+                .on_press({
+                    let today = (self.day)();
+                    let next = next_game(today, game, &m.journal, status);
+                    move |_| {
+                        tab.set(Screen::Today);
+                        onward.open(
+                            BoardKey {
+                                day: today,
+                                game: next,
+                            },
+                            false,
+                        );
+                    }
+                }),
+                save_or_sync,
+                if run.is_daily() {
+                    empty()
+                } else {
+                    text(l.t(
+                        "Practice stays on this device.",
+                        "練習紀錄只留在這部裝置。",
+                        "练习记录只留在此设备。",
+                    ))
+                    .text_size(12.)
+                    .color(p.muted)
+                },
+                inline,
+            ]
+            .gap(SpaceRole::Md)
+            .pad(SpaceRole::Md);
+        }
+        let index = Game::ALL
+            .iter()
+            .position(|g| *g == game)
+            .unwrap_or_default();
+        let unseen = self.seen.get() & (1 << index) == 0;
+        let hint_control = self.clone();
+        let hint = if unseen {
+            row![
+                text(label.1).text_size(13.).color(p.muted).flex(1.),
+                p.control("×")
+                    .width(46.)
+                    .aria_label(l.t("Dismiss hint", "關閉提示", "关闭提示"))
+                    .on_press(move |_| hint_control.seen.update(|n| *n |= 1 << index))
+            ]
+            .cross_axis(CrossAxisAlignment::Center)
+            .gap(SpaceRole::Xs)
+        } else {
+            empty()
+        };
+        let (puzzle, extra_controls) = if game.uses_base_board() {
+            (
+                board(
+                    run,
+                    self.selected.get(),
+                    self.selected,
+                    p.dark,
+                    &self.entry.get(),
+                ),
+                empty(),
+            )
+        } else {
+            let surface = extra::game(
+                run,
+                extra::Input {
+                    rank: self.rank.clone(),
+                    note: self.note,
+                    revision: self.revision,
+                },
+                self.extra,
+                self.entry,
+                p.dark,
+            );
+            (surface.board, surface.controls)
+        };
+        let bottom = if pending {
+            text(l.t("Checking…", "檢查中…", "检查中…")).role(SemanticRole::Status)
+        } else if run.pending().is_some() {
+            let r = self.rank.clone();
+            primary(l.t("Retry sync", "重試同步", "重试同步"))
+                .on_press(move |_| r.finish_if_queued())
+        } else if game.guess_field().is_some() {
+            let b = self.clone();
+            keyboard::entry(
+                self.entry,
+                &self.rank.model,
+                p,
+                keyboard::Layout::for_game(game),
+                keyboard::marks(run),
+                false,
+                move |word| b.rank.play(Play::Guess(word), b.note, b.revision),
+            )
+        } else if game.uses_base_board() {
+            grid_controls(game, self.clone(), p, l)
+        } else {
+            extra_controls
+        };
+        col![
+            header.pad(SpaceRole::Sm),
+            scroll(
+                "puzzle-body",
+                0.,
+                vec![
+                    col![hint, puzzle]
+                        .cross_axis(CrossAxisAlignment::Center)
+                        .gap(SpaceRole::Xs)
+                        .pad(SpaceRole::Sm)
+                ]
+            )
+            .flex(1.),
+            col![inline, bottom].gap(SpaceRole::Xs).pad(SpaceRole::Sm),
+        ]
+        .gap(SpaceRole::Xs)
+        .flex(1.)
+    }
+}
+
+fn next_game(day: chrono::NaiveDate, game: Game, journal: &Journal, status: &Snapshot) -> Game {
+    Game::ALL
+        .into_iter()
+        .cycle()
+        .skip_while(|g| *g != game)
+        .skip(1)
+        .take(Game::ALL.len() - 1)
+        .find(|&g| status.completion(day, g).is_none() && journal.completion(day, g).is_none())
+        .unwrap_or(game)
+}
+
+fn current_day() -> chrono::NaiveDate {
+    product_day_key(DateTime::<Utc>::from(SystemTime::now()))
+}
+
+fn status_line(note: Signal<String, Write>, p: editorial::Palette) -> Component {
+    branch(note, move |value| {
+        if value.is_empty() {
+            empty()
+        } else {
+            text(value)
+                .role(SemanticRole::Status)
+                .text_size(13.)
+                .font_weight(700)
+                .pad(SpaceRole::Sm)
+                .background(p.tray)
+                .radius(10.)
+                .color(p.ink)
+        }
+    })
+}
+
+fn title_surface_with(
+    open_storage: impl Fn() -> Option<Box<dyn KvPort>> + 'static,
+    initial: Prefs,
+    day: fn() -> chrono::NaiveDate,
+) -> Component {
     runtime(
         |cx| World::create(cx, install),
         move |world| {
-            let model = Rc::new(RefCell::new(Store::open(persistent)));
-            let page = signal(None::<Game>);
-            let home = signal(Screen::Home);
-            let daily_day = signal(None::<chrono::NaiveDate>);
+            let model = Rc::new(RefCell::new(Store::open(open_storage(), initial)));
+            let tab = signal(Screen::Today);
             let prefs = signal(model.borrow().prefs);
             let email = signal(String::new());
             let otp = signal(String::new());
+            let filter = signal(catalog::Filter::All);
+            let archive_day = signal(None::<chrono::NaiveDate>);
             let snapshot = world.select(|world| {
                 world
                     .resource::<Native>()
                     .map_or_else(Snapshot::default, |state| state.ui.clone())
             });
-            let rank = Rank {
-                world: world.clone(),
-                model: model.clone(),
-                pending: signal(false),
-                serial: Rc::new(std::cell::Cell::new(0)),
-                next: Rc::new(RefCell::new(None)),
+            let env = environment();
+            let offline = env.map(|env| env.facets.resources.network_offline);
+            let b = BoardUi {
+                page: signal(None),
+                note: signal(String::new()),
+                entry: signal(String::new()),
+                selected: signal(None),
+                extra: signal(extra::Cursor::default()),
+                notes: signal(false),
+                revision: signal(0),
+                seen: signal(model.borrow().seen()),
+                failure: signal(None),
+                offline,
+                connection_failed: signal(false),
+                day,
+                rank: Rank {
+                    world: world.clone(),
+                    model: model.clone(),
+                    pending: signal(false),
+                    serial: Rc::new(std::cell::Cell::new(0)),
+                    next: Rc::new(RefCell::new(None)),
+                },
             };
             let prefs_model = model.clone();
             keel::ui::effect(
                 move || prefs.get(),
                 move |new| prefs_model.borrow_mut().set_prefs(new),
             );
+            let hints = model.clone();
+            let seen = b.seen;
+            keel::ui::effect(
+                move || seen.get(),
+                move |bits| hints.borrow_mut().set_seen(bits),
+            );
             keel::ui::effect(
                 move || snapshot.get().reminder,
-                move |reminder| {
-                    if let Some(reminder) = reminder {
+                move |status| {
+                    if let Some(reminder) = status {
                         prefs.update(|p| p.reminders = reminder);
                     }
                 },
             );
+            if prefs.get().reminders {
+                world.intent(Service::Native(Intent::ResumeReminder));
+            }
             let erase = model.clone();
+            let page = b.page;
             keel::ui::effect(
                 move || snapshot.get().deleted,
                 move |deleted| {
                     if deleted > 0 {
                         erase.borrow_mut().erase();
-                        home.set(Screen::Settings);
+                        tab.set(Screen::Stats);
                         page.set(None);
                         email.set(String::new());
                         otp.set(String::new());
                     }
                 },
             );
-            let selected = signal(None::<(usize, usize)>);
-            let extra_cursor = signal(extra::Cursor::default());
-            let revision = signal(0u64);
-            let note = signal(String::new());
-            let entry = signal(String::new());
-            if prefs.get().reminders {
-                world.intent(Service::Native(Intent::ResumeReminder));
-            }
-            let result_rank = rank.clone();
+            let board = b.clone();
             keel::ui::effect(
                 move || snapshot.get().daily,
-                move |result| {
-                    let Some((id, result)) = result else {
-                        return;
-                    };
-                    let pending = {
-                        let mut next = result_rank.next.borrow_mut();
-                        if next.as_ref().is_none_or(|(current, _)| *current != id) {
-                            return;
-                        }
-                        next.take().map(|(_, value)| value)
-                    };
-                    result_rank.pending.set(false);
-                    match (pending,result) {
-                    (Some(Reply::Catalog),Ok(value))=>{
-                        let key=value["dayKey"].as_str().and_then(|v|chrono::NaiveDate::parse_from_str(v,"%Y-%m-%d").ok());
-                        daily_day.set(key);
-                        if key.is_none(){note.set("Daily puzzles are unavailable. Offline practice still works.".into());}
+                move |reply| {
+                    if let Some((id, result)) = reply
+                        && let Some(reply) = board.rank.take(id)
+                    {
+                        board.reply(reply, result);
                     }
-                    (Some(Reply::Open(day,game)),result)=>{
-                        let opened=match result {
-                            Ok(value)=>result_rank.model.borrow().journal.open_daily(day,game,value),
-                            Err(crate::api::Error::Offline)=>result_rank.model.borrow().journal.cached(day,game).ok_or_else(||"No cached daily board. Try offline practice.".into()),
-                            Err(_)=>Err("Daily play is unavailable. Try offline practice.".into()),
-                        };
-                        match opened {
-                            Ok(run)=>{
-                                let mut m=result_rank.model.borrow_mut();m.run=Some(run);m.write();m.buzz(HapticPreset::ImpactLight);drop(m);
-                                selected.set(None);extra_cursor.set(extra::Cursor::default());entry.set(String::new());note.set(String::new());page.set(Some(game));
-                            }
-                            Err(error)=>note.set(error),
-                        }
-                    }
-                    (Some(Reply::Grade(action)),Ok(feedback))=>{
-                        let saved=change(&result_rank.model,note,revision,|run|run.with_feedback(feedback,|run|match action {Play::Guess(input)=>run.guess(&input),Play::Extra(action)=>run.apply(action)}));
-                        if saved {entry.set(String::new());result_rank.finish_if_queued();}
-                    }
-                    (Some(Reply::Finish),Ok(value))=>{
-                        // A definitive refusal clears the queued attempt, but keeps all moves.
-                        let won=value["valid"]==true;
-                        if won {change(&result_rank.model,note,revision,|run|run.accept_finish(value));}
-                        else {
-                            let mut m=result_rank.model.borrow_mut();
-                            let error=m.run.as_mut().and_then(|run|run.accept_finish(value).err());
-                            m.write();revision.update(|n|*n+=1);note.set(error.unwrap_or_default());
-                        }
-                    }
-                    (Some(Reply::Finish),Err(_))=>note.set("Daily finish saved on this device. Reconnect and tap Retry sync.".into()),
-                    (Some(Reply::Grade(_)),Err(_))=>note.set("Could not check the guess online. Your entry is still here.".into()),
-                    (Some(Reply::Catalog),Err(_))=>note.set("Couldn't refresh today's list. Cached boards and offline practice still work.".into()),
-                    _=>{},
-                }
                 },
             );
-            let env = environment();
+            let reconnect = b.clone();
+            let was_offline = std::cell::Cell::new(offline.get());
+            keel::ui::effect(
+                move || offline.get(),
+                move |offline| {
+                    if was_offline.replace(offline) && !offline {
+                        reconnect.connection_failed.set(false);
+                        reconnect
+                            .rank
+                            .world
+                            .intent(Service::Native(Intent::RefreshProgress));
+                        if reconnect.page.get().is_some_and(|key| key.day == day()) {
+                            reconnect.rank.finish_if_queued();
+                        }
+                    }
+                },
+            );
             let style = env.map(|env| env.facets.accessibility.prefers_color_scheme == "dark");
-            let pending = rank.pending;
-            let screen = computed(move || {
-                (
-                    page.get(),
-                    revision.get(),
-                    style.get(),
-                    selected.get(),
-                    extra_cursor.get(),
-                    home.get(),
-                    prefs.get(),
-                    snapshot.get(),
-                    daily_day.get(),
-                    pending.get(),
-                )
+            let pending = b.rank.pending;
+            let focus = b.extra;
+            let redraw = computed({
+                let b = b.clone();
+                move || {
+                    (
+                        tab.get(),
+                        b.page.get(),
+                        prefs.get(),
+                        style.get(),
+                        snapshot.get(),
+                        filter.get(),
+                        archive_day.get(),
+                        (
+                            b.revision.get(),
+                            b.selected.get(),
+                            focus.get(),
+                            pending.get(),
+                            b.notes.get(),
+                            b.seen.get(),
+                            b.failure.get(),
+                            b.entry.get(),
+                            b.offline.get(),
+                            b.connection_failed.get(),
+                        ),
+                    )
+                }
             });
             branch(
-                screen,
+                redraw,
                 move |(
-                    page_now,
-                    _,
-                    system_dark,
-                    cursor,
-                    _,
                     route,
-                    prefs_now,
+                    page,
+                    pref,
+                    system_dark,
                     status,
-                    daily_key,
-                    pending,
+                    current,
+                    picked_day,
+                    (_, _, _, pending, _, _, _, _, _, _),
                 )| {
-                    let locale = prefs_now.locale;
-                    let dark = match prefs_now.theme {
-                        Theme::System => system_dark,
+                    let l = pref.locale;
+                    let p = editorial::Palette::new(match pref.theme {
                         Theme::Light => false,
                         Theme::Dark => true,
-                    };
-                    let day = product_day_key(DateTime::<Utc>::from(SystemTime::now()));
-                    let view = if let Some(game) = page_now {
-                        let m = model.borrow();
-                        match m.run.as_ref() {
-                            Some(run) => {
-                                let world = world.clone();
-                                let share = if let Some(text) = run.share_text() {
-                                    secondary("Share result").on_press(move |_| {
-                                        world.intent(Service::Share(text.clone()))
-                                    })
-                                } else {
-                                    empty()
-                                };
-                                let controls = if pending {
-                                    text(locale.t("Syncing…", "同步中…", "同步中…"))
-                                } else if run.pending().is_some() {
-                                    let retry = rank.clone();
-                                    secondary(locale.t("Retry sync", "重試同步", "重试同步"))
-                                        .on_press(move |_| retry.finish_if_queued())
-                                } else if run.result().is_some() {
-                                    let label = if run.result().is_some_and(|r| r.won) {
-                                        "Nicely solved."
-                                    } else {
-                                        "Practice complete."
-                                    };
-                                    col![heading(label), share].gap(SpaceRole::Sm)
-                                } else if game.guess_field().is_some() {
-                                    let submit = rank.clone();
-                                    col![
-                                        keel::ui::kit::text_field(
-                                            "guess",
-                                            entry,
-                                            keel::ui::kit::TextFieldProps {
-                                                label: "Your guess".into(),
-                                                placeholder: if game == Game::Five {
-                                                    "Five letters".into()
-                                                } else {
-                                                    "12+34=46".into()
-                                                },
-                                                ..Default::default()
-                                            }
-                                        ),
-                                        primary("Guess").on_press(move |_| {
-                                            if submit.play(Play::Guess(entry.get()), note, revision)
-                                            {
-                                                entry.set(String::new());
-                                            }
-                                        })
-                                    ]
-                                    .gap(SpaceRole::Sm)
-                                } else if game.uses_base_board() {
-                                    grid_controls(game, rank.clone(), cursor, note, revision)
-                                } else {
-                                    empty()
-                                };
-                                let puzzle = if game.uses_base_board() {
-                                    board(run, cursor, selected, dark)
-                                } else {
-                                    extra::game(
-                                        run,
-                                        extra::Input {
-                                            rank: rank.clone(),
-                                            note,
-                                            revision,
-                                        },
-                                        extra_cursor,
-                                        entry,
-                                        dark,
-                                    )
-                                };
-                                let back = if run.is_daily() {
-                                    locale.t("Daily puzzles", "每日謎題", "每日谜题")
-                                } else {
-                                    locale.t("Practice room", "練習室", "练习室")
-                                };
-                                let mode = if run.is_daily() {
-                                    locale.t("DAILY PLAY", "每日挑戰", "每日挑战")
-                                } else {
-                                    locale.t("OFFLINE PRACTICE", "離線練習", "离线练习")
-                                };
-                                scroll(
-                                    "board-scroll",
-                                    0.,
-                                    vec![
-                                        col![
-                                            secondary(back).on_press(move |_| {
-                                                if pending {
-                                                    return;
+                        Theme::System => system_dark,
+                    });
+                    let today = day();
+                    let view = if let Some(key) = page {
+                        b.view(key, pending, l, p, &status, tab)
+                    } else {
+                        let open_online = b.clone();
+                        let open_local = b.clone();
+                        let state = model.borrow();
+                        let (id, body) = match route {
+                            Screen::Today => (
+                                "today",
+                                editorial::today(
+                                    editorial::Today {
+                                        journal: &state.journal,
+                                        status: &status,
+                                        day: today,
+                                        filter,
+                                        current,
+                                        open: Rc::new(move |game| {
+                                            open_online.open(BoardKey { game, day: today }, false)
+                                        }),
+                                    },
+                                    l,
+                                    p,
+                                ),
+                            ),
+                            Screen::Archive => {
+                                let store = world.clone();
+                                (
+                                    "archive",
+                                    editorial::archive(
+                                        editorial::Archive {
+                                            today,
+                                            day: picked_day,
+                                            selection: archive_day,
+                                            open: Rc::new(move |game| {
+                                                if let Some(day) = picked_day {
+                                                    open_local.open(BoardKey { game, day }, true);
                                                 }
-                                                note.set(String::new());
-                                                page.set(None);
                                             }),
-                                            text(mode).text_size(12.).font_weight(700),
-                                            heading(shell::game_copy(game, locale).0)
-                                                .text_size(39.)
-                                                .font_weight(800),
-                                            text(shell::game_copy(game, locale).1),
-                                            puzzle,
-                                            controls,
-                                            text(note).role(SemanticRole::Status),
-                                        ]
-                                        .gap(SpaceRole::Md)
-                                        .pad(SpaceRole::Md),
-                                    ],
+                                            plus: Rc::new(move || {
+                                                store.intent(Service::Native(Intent::Products));
+                                                tab.set(Screen::Paywall);
+                                            }),
+                                        },
+                                        l,
+                                        p,
+                                    ),
                                 )
                             }
-                            None => text("The board could not be opened."),
-                        }
-                    } else {
-                        let state = model.borrow();
-                        let mut body = Vec::new();
-                        if route != Screen::Home {
-                            body.push(
-                                secondary(locale.t("Tryit home", "Tryit 首頁", "Tryit 首页"))
-                                    .on_press(move |_| {
-                                        if !pending {
-                                            home.set(Screen::Home);
-                                            note.set(String::new());
-                                        }
-                                    }),
-                            );
-                        }
-                        match route {
-                            Screen::Home => {
-                                body.push(
-                                    text(format!("TRYIT     /     {day}"))
-                                        .text_size(12.)
-                                        .font_weight(800),
-                                );
-                                body.push(
-                                    heading(locale.t(
-                                        "A little play goes a long way.",
-                                        "每日玩一玩。",
-                                        "每天玩一玩。",
-                                    ))
-                                    .text_size(40.)
-                                    .font_weight(800),
-                                );
-                                body.push(text(locale.t("Nineteen quick brain games. Pick any three daily puzzles free.","19 款益智小遊戲，每日免費任選三款。","19 款益智小游戏，每天免费任选三款。")));
-                                let refresh = rank.clone();
-                                body.push(
-                                    primary(locale.t("Daily puzzles", "每日謎題", "每日谜题"))
-                                        .on_press(move |_| {
-                                            home.set(Screen::Daily);
-                                            note.set(String::new());
-                                            refresh.send(Daily::Catalog, Reply::Catalog);
-                                        }),
-                                );
-                                body.push(
-                                    secondary(locale.t("Offline practice", "離線練習", "离线练习"))
-                                        .on_press(move |_| home.set(Screen::Practice)),
-                                );
-                                body.push(
-                                    secondary(locale.t("Settings", "設定", "设置"))
-                                        .on_press(move |_| home.set(Screen::Settings)),
-                                );
-                            }
-                            Screen::Practice | Screen::Daily => {
-                                let practice = route == Screen::Practice;
-                                body.push(
-                                    heading(if practice {
-                                        locale.t("Practice room", "練習室", "练习室")
-                                    } else {
-                                        locale.t("Daily puzzles", "每日謎題", "每日谜题")
-                                    })
-                                    .text_size(39.)
-                                    .font_weight(800),
-                                );
-                                if practice {
-                                    body.push(
-                                        text(format!(
-                                            "{} {}",
-                                            state.journal.streak(day),
-                                            locale.t(
-                                                "day practice streak",
-                                                "日練習連勝",
-                                                "天练习连胜"
-                                            )
-                                        ))
-                                        .font_weight(700),
-                                    );
-                                } else {
-                                    if let Some(streak) = status.streak {
-                                        body.push(text(format!(
-                                            "{streak} {}",
-                                            locale.t(
-                                                "day daily streak",
-                                                "日每日連勝",
-                                                "天每日连胜"
-                                            )
-                                        )));
-                                    }
-                                    let refresh = rank.clone();
-                                    body.push(
-                                        secondary(locale.t(
-                                            "Refresh daily list",
-                                            "刷新每日清單",
-                                            "刷新每日列表",
-                                        ))
-                                        .on_press(
-                                            move |_| refresh.send(Daily::Catalog, Reply::Catalog),
-                                        ),
-                                    );
-                                    let pay = world.clone();
-                                    body.push(
-                                        secondary(locale.t(
-                                            "Tryit Plus",
-                                            "Tryit Plus",
-                                            "Tryit Plus",
-                                        ))
-                                        .on_press(
-                                            move |_| {
-                                                pay.intent(Service::Native(Intent::Products));
-                                                home.set(Screen::Paywall);
-                                            },
-                                        ),
-                                    );
-                                }
-                                let mut games = Vec::new();
-                                for game in Game::ALL {
-                                    let model = model.clone();
-                                    let queued = rank.clone();
-                                    let label = shell::game_copy(game, locale).0;
-                                    let name = if practice
-                                        && state.journal.played(day, game) == Some(true)
-                                    {
-                                        format!("{label} · ✓")
-                                    } else {
-                                        label.into()
-                                    };
-                                    games.push(secondary(name).on_press(move |_| {
-                                    if pending {return;}
-                                    if !practice {
-                                        let key=daily_key.unwrap_or(day);
-                                        let difficulty=if puzzled_core::puzzle_play::generate::DIFFICULTY_GAMES.contains(&game.slug()) {"easy"} else {""};
-                                        if daily_key.is_none() {
-                                            let cached=model.borrow().journal.cached(key,game);
-                                            if let Some(run)=cached {model.borrow_mut().run=Some(run);selected.set(None);extra_cursor.set(extra::Cursor::default());entry.set(String::new());page.set(Some(game));}
-                                            else {note.set("Refresh today's list before starting, or play offline practice.".into());}
-                                        } else {queued.send(Daily::Open {game:game.slug().into(),difficulty:difficulty.into(),day:key.to_string()},Reply::Open(key,game));}
-                                        return;
-                                    }
-                                    let opened={model.borrow().journal.open(day,game)};
-                                    if let Ok(run)=opened {
-                                        let mut m=model.borrow_mut();m.run=Some(run);m.buzz(HapticPreset::ImpactLight);
-                                        selected.set(None);extra_cursor.set(extra::Cursor::default());note.set(String::new());entry.set(String::new());page.set(Some(game));
-                                    } else {note.set("Could not load this board. Try another puzzle.".into());}
-                                }));
-                                }
-                                body.push(column(games).gap(SpaceRole::Sm));
-                            }
-                            Screen::Settings => body.push(shell::settings(
-                                home,
-                                prefs,
-                                prefs_now,
-                                &status,
-                                world.clone(),
-                                email,
-                                otp,
-                            )),
+                            Screen::Stats => (
+                                "stats",
+                                col![
+                                    editorial::stats(&status, state.journal.streak(today), l, p),
+                                    shell::settings(
+                                        tab,
+                                        prefs,
+                                        pref,
+                                        &status,
+                                        world.clone(),
+                                        email,
+                                        otp
+                                    )
+                                ]
+                                .gap(SpaceRole::Md),
+                            ),
+                            Screen::Account => (
+                                "account",
+                                col![
+                                    p.control(l.t("‹ Back to Stats", "‹ 返回紀錄", "‹ 返回记录"))
+                                        .on_press(move |_| tab.set(Screen::Stats)),
+                                    shell::account(tab, l, &status, world.clone(), email, otp),
+                                ]
+                                .gap(SpaceRole::Md),
+                            ),
                             Screen::Delete => {
-                                body.push(shell::delete(home, locale, &status, world.clone()))
+                                ("delete", shell::delete(tab, l, &status, world.clone()))
                             }
                             Screen::Paywall => {
-                                body.push(shell::paywall(home, locale, &status, world.clone()))
+                                ("plus", shell::paywall(tab, l, &status, world.clone()))
                             }
-                        }
-                        if pending || status.busy {
-                            body.push(text(locale.t("Working…", "處理中…", "处理中…")));
-                        }
-                        if !status.message.is_empty() {
-                            body.push(text(status.message).role(SemanticRole::Status));
-                        }
-                        body.push(text(note).role(SemanticRole::Status));
-                        scroll(
-                            "hub-scroll",
-                            0.,
-                            vec![column(body).gap(SpaceRole::Md).pad(SpaceRole::Md)],
-                        )
-                    };
-                    let color = if dark {
-                        Srgba::rgb(0.078, 0.075, 0.067)
-                    } else {
-                        Srgba::rgb(0.988, 0.980, 0.961)
+                        };
+                        let message = if matches!(
+                            route,
+                            Screen::Stats | Screen::Paywall | Screen::Account | Screen::Delete
+                        ) && !status.message.is_empty()
+                        {
+                            text(status.message)
+                                .role(SemanticRole::Status)
+                                .text_size(13.)
+                                .pad(SpaceRole::Sm)
+                                .background(p.tray)
+                                .radius(10.)
+                        } else {
+                            empty()
+                        };
+                        col![
+                            scroll(
+                                id,
+                                0.,
+                                vec![
+                                    col![
+                                        message,
+                                        body,
+                                        if route == Screen::Stats {
+                                            empty().height(28.)
+                                        } else {
+                                            empty()
+                                        }
+                                    ]
+                                    .gap(SpaceRole::Xs)
+                                    .pad(SpaceRole::Md)
+                                ]
+                            )
+                            .flex(1.),
+                            editorial::tabs(route, tab, l, p)
+                        ]
+                        .flex(1.)
                     };
                     col![view.flex(1.).max_width(500.)]
                         .cross_axis(CrossAxisAlignment::Center)
-                        .background(color)
-                        .modify_style(move |s| {
-                            s.foreground = Some(if dark {
-                                Srgba::WHITE.into()
-                            } else {
-                                INK.into()
-                            })
-                        })
+                        .background(p.paper)
+                        .themed(p.theme())
                         .flex(1.)
                 },
             )
         },
     )
+}
+
+trait ColorComponent {
+    fn color(self, color: Srgba) -> Self;
+}
+impl ColorComponent for Component {
+    fn color(self, color: Srgba) -> Self {
+        self.modify_style(|s| s.foreground = Some(color.into()))
+    }
 }
 
 fn primary(label: &str) -> Component {
@@ -585,7 +923,10 @@ fn primary(label: &str) -> Component {
 }
 
 fn secondary(label: impl Into<String>) -> Component {
-    button(label.into()).height(48.).radius(12.)
+    button(label.into())
+        .kind(keel::ui::ButtonKind::Secondary)
+        .height(48.)
+        .radius(12.)
 }
 
 fn change(
@@ -596,21 +937,21 @@ fn change(
 ) -> bool {
     let mut model = model.borrow_mut();
     let haptics = model.prefs.haptics;
+    let elapsed = model.opened.elapsed().as_millis() as u64;
     let Some(run) = model.run.as_mut() else {
         return false;
     };
     let had_result = run.result().is_some();
     match f(run) {
         Ok(()) => {
+            run.record_practice_time(elapsed);
             if haptics && !had_result && run.result().is_some_and(|r| r.won) {
                 DeviceHaptics.preset(HapticPreset::Success);
+            } else if haptics {
+                DeviceHaptics.preset(HapticPreset::ImpactLight);
             }
-            let saved = model.write();
-            note.set(if saved {
-                String::new()
-            } else {
-                "Progress is only saved for this session.".into()
-            });
+            model.write();
+            note.set(String::new());
             revision.update(|n| *n += 1);
             true
         }
@@ -626,6 +967,7 @@ fn board(
     cursor: Option<(usize, usize)>,
     selected: Signal<Option<(usize, usize)>, Write>,
     dark: bool,
+    entry: &str,
 ) -> Component {
     if run.game.guess_field().is_some() {
         let cols = if run.game == Game::Five { 5 } else { 8 };
@@ -634,7 +976,13 @@ fn board(
                 let guess = run.guesses().get(row_idx);
                 let letters: Vec<char> = guess
                     .map(|guess| guess.text.chars().collect())
-                    .unwrap_or_default();
+                    .unwrap_or_else(|| {
+                        if row_idx == run.guesses().len() {
+                            entry.chars().collect()
+                        } else {
+                            Vec::new()
+                        }
+                    });
                 let tiles = (0..cols)
                     .map(|col| {
                         let letter = letters.get(col).map(char::to_string).unwrap_or_default();
@@ -649,14 +997,20 @@ fn board(
                         text(letter.clone())
                             .text_align(TextAlign::Center)
                             .font_weight(800)
-                            .height(37.)
-                            .width(35.)
+                            .height(if cols == 5 { 44. } else { 35. })
+                            .width(if cols == 5 { 47. } else { 35. })
                             .radius(7.)
                             .background(fill)
                             .modify_style(|s| s.foreground = Some(ink.into()))
                             .aria_label(
                                 mark.map(|mark| format!("{letter}, {}", mark.label()))
-                                    .unwrap_or_else(|| "Empty tile".into()),
+                                    .unwrap_or_else(|| {
+                                        if letter.is_empty() {
+                                            "Empty tile".into()
+                                        } else {
+                                            letter
+                                        }
+                                    }),
                             )
                     })
                     .collect::<Vec<_>>();
@@ -667,6 +1021,14 @@ fn board(
     }
     let grid = run.grid();
     let size = grid.len();
+    let p = editorial::Palette::new(dark);
+    let sudoku = matches!(run.game, Game::Sudoku | Game::KillerSudoku);
+    let side = match size {
+        9 => 34.,
+        8 => 39.,
+        7 => 44.,
+        _ => 46.,
+    };
     let palette = [
         Srgba::rgb(1.0, 0.54, 0.42),
         Srgba::rgb(0.17, 0.70, 0.64),
@@ -692,6 +1054,13 @@ fn board(
                         (_, Some(n)) => n.to_string(),
                         (_, None) => String::new(),
                     };
+                    let pencils = value.is_none().then(|| run.notes(r, c)).filter(|n| *n != 0);
+                    if let Some(bits) = pencils {
+                        glyph = (1..=9)
+                            .filter(|n| bits & (1 << n) != 0)
+                            .map(|n| n.to_string())
+                            .collect::<String>();
+                    }
                     let region = run.regions.get(r).and_then(|row| row.get(c)).copied();
                     if run.game == Game::KillerSudoku {
                         for cage in crate::boards::items(&run.data["cages"]) {
@@ -735,157 +1104,139 @@ fn board(
                         if given { ", clue" } else { "" },
                         if glyph.is_empty() { "empty" } else { &glyph }
                     );
-                    button(glyph)
-                        .height(if size >= 9 { 36. } else { 46. })
-                        .width(if size >= 9 { 29. } else { 45. })
-                        .radius(5.)
-                        .background(fill)
-                        .modify_style(|s| s.foreground = Some(ink.into()))
-                        .aria_label(label)
-                        .on_press(move |_| {
-                            selected.set(Some((r, c)));
-                        })
-                })
-                .collect::<Vec<_>>();
-            keel::ui::row(cells).modify_style(|s| s.gap = 2.)
-        })
-        .collect::<Vec<_>>();
-    column(rows).modify_style(|s| s.gap = 2.)
-}
-
-fn grid_controls(
-    game: Game,
-    rank: Rank,
-    cursor: Option<(usize, usize)>,
-    note: Signal<String, Write>,
-    revision: Signal<u64, Write>,
-) -> Component {
-    let model = rank.model.clone();
-    let keys: &[(&str, Option<u8>)] = match game {
-        Game::Sudoku | Game::KillerSudoku => &[
-            ("1", Some(1)),
-            ("2", Some(2)),
-            ("3", Some(3)),
-            ("4", Some(4)),
-            ("5", Some(5)),
-            ("6", Some(6)),
-            ("7", Some(7)),
-            ("8", Some(8)),
-            ("9", Some(9)),
-            ("Clear", None),
-        ],
-        Game::Duo => &[("Sun", Some(1)), ("Moon", Some(2)), ("Clear", None)],
-        _ => &[("Crown", Some(1)), ("Clear", None)],
-    };
-    let keys = keys
-        .chunks(5)
-        .map(|chunk| {
-            let buttons = chunk
-                .iter()
-                .map(|&(label, value)| {
-                    let model = model.clone();
-                    secondary(label).flex(1.).on_press(move |_| {
-                        if let Some((r, c)) = cursor {
-                            change(&model, note, revision, |run| {
-                                run.edit(r, c, value);
-                                Ok(())
-                            });
-                        } else {
-                            note.set("Choose a square first.".into());
+                    let tile = col![
+                        text(glyph)
+                            .text_size(if pencils.is_some() { 8. } else { 15. })
+                            .font_weight(800)
+                            .color(ink)
+                    ]
+                    .cross_axis(CrossAxisAlignment::Center)
+                    .main_axis(MainAxisAlignment::Center)
+                    .role(SemanticRole::Button)
+                    .height(side)
+                    .width(side)
+                    .radius(5.)
+                    .background(fill)
+                    .modify_style(|s| {
+                        s.foreground = Some(ink.into());
+                        s.padding = Default::default();
+                        if sudoku {
+                            s.border = Some(p.line.into());
+                            s.border_width = 1.;
                         }
                     })
+                    .aria_label(label)
+                    .on_press(move |_| {
+                        selected.set(Some((r, c)));
+                    });
+                    if sudoku && (c % 3 == 2 && c < size - 1) {
+                        tile.margin(keel::ui::EdgeInsets::only(0., 0., 4., 0.))
+                    } else {
+                        tile
+                    }
                 })
                 .collect::<Vec<_>>();
-            keel::ui::row(buttons).gap(SpaceRole::Xs)
+            let row = keel::ui::row(cells).modify_style(|s| s.gap = 2.);
+            if sudoku && (r % 3 == 2 && r < size - 1) {
+                row.margin(keel::ui::EdgeInsets::only(0., 0., 0., 4.))
+            } else {
+                row
+            }
         })
         .collect::<Vec<_>>();
-    let undo = model.clone();
+    let board = column(rows).modify_style(|s| s.gap = 2.);
+    if sudoku {
+        board.pad(SpaceRole::Xs).radius(9.).background(p.tray)
+    } else {
+        board
+    }
+}
+
+fn grid_controls(game: Game, board: BoardUi, p: editorial::Palette, l: shell::Locale) -> Component {
+    let sudoku = matches!(game, Game::Sudoku | Game::KillerSudoku);
+    let keys: Vec<(&str, Option<u8>)> = match game {
+        Game::Sudoku | Game::KillerSudoku => ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, label)| (label, Some(i as u8 + 1)))
+            .collect(),
+        Game::Duo => vec![("☀", Some(1)), ("☾", Some(2))],
+        _ => vec![("♛", Some(1))],
+    };
+    let notes = board.notes.get() && sudoku;
+    let cursor = board.selected.get();
+    let pad = keys
+        .into_iter()
+        .chain([("⌫", None)])
+        .map(|(label, value)| {
+            let b = board.clone();
+            p.control(label).flex(1.).text_size(15.).on_press(move |_| {
+                if let Some((r, c)) = cursor {
+                    change(&b.rank.model, b.note, b.revision, |run| {
+                        if notes {
+                            run.edit_note(r, c, value);
+                        } else {
+                            run.edit(r, c, value);
+                        }
+                        Ok(())
+                    });
+                } else {
+                    b.note.set(
+                        l.t("Choose a square first.", "先選一格。", "先选一格。")
+                            .into(),
+                    );
+                }
+            })
+        })
+        .collect::<Vec<_>>();
+    let undo = board.clone();
+    let check = board.clone();
+    let hint = board.clone();
+    let mode = board.notes;
+    let mut pad = pad.into_iter();
+    let first = keel::ui::row(pad.by_ref().take(5).collect::<Vec<_>>()).gap(SpaceRole::Xs);
+    let second = if sudoku {
+        keel::ui::row(pad.collect::<Vec<_>>()).gap(SpaceRole::Xs)
+    } else {
+        empty()
+    };
     col![
-        column(keys).gap(SpaceRole::Xs),
+        first,
+        second,
         row![
-            secondary("Undo").on_press(move |_| {
-                change(&undo, note, revision, |run| {
+            p.control(l.t("Undo", "復原", "撤销")).on_press(move |_| {
+                change(&undo.rank.model, undo.note, undo.revision, |run| {
                     run.undo();
                     Ok(())
                 });
             }),
-            primary("Check board").on_press(move |_| {
-                if change(&model, note, revision, Run::check) {
-                    rank.finish_if_queued();
-                }
-            }),
+            if sudoku {
+                p.control(if notes {
+                    l.t("Notes on", "筆記開", "笔记开")
+                } else {
+                    l.t("Notes", "筆記", "笔记")
+                })
+                .on_press(move |_| mode.update(|on| *on = !*on))
+            } else {
+                empty()
+            },
+            p.control(l.t("Hint", "提示", "提示"))
+                .on_press(move |_| hint.note.set(shell::game_copy(game, l).1.into())),
+            primary(l.t("Check", "檢查", "检查"))
+                .flex(1.)
+                .on_press(move |_| {
+                    if change(&check.rank.model, check.note, check.revision, Run::check) {
+                        check.rank.finish_if_queued();
+                    }
+                })
         ]
-        .gap(SpaceRole::Sm)
+        .gap(SpaceRole::Xs),
     ]
-    .gap(SpaceRole::Md)
+    .gap(SpaceRole::Xs)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use keel::app::{AppHostEvent, LaunchSpec, NativePaintHostSession, SemanticSource};
-    use keel::ui::{SemanticAction, SemanticActionRequest, SemanticNode};
-
-    fn paint(
-        host: &mut NativePaintHostSession,
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
-        host.tick(1.0 / 60.0);
-        assert!(host.present_software()?.nonzero_pixels > 0);
-        Ok(())
-    }
-
-    fn node(
-        host: &NativePaintHostSession,
-        label: &str,
-    ) -> std::result::Result<SemanticNode, Box<dyn std::error::Error>> {
-        host.semantic_snapshot()?
-            .ok_or("missing native semantics")?
-            .nodes
-            .into_iter()
-            .find(|node| node.label.as_deref() == Some(label))
-            .ok_or_else(|| format!("missing {label}").into())
-    }
-
-    fn activate(
-        host: &mut NativePaintHostSession,
-        label: &str,
-    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
-        let node = node(host, label)?;
-        assert!(!node.is_clipped_out(), "{label} is outside the viewport");
-        assert!(
-            host.session_mut()
-                .dispatch(AppHostEvent::Semantic {
-                    source: SemanticSource::NativeSemantics,
-                    request: SemanticActionRequest::new(node.id, SemanticAction::Activate),
-                })
-                .consumed
-        );
-        paint(host)
-    }
-
-    #[test]
-    fn offline_guest_opens_a_playable_board_and_returns_to_the_hub()
-    -> std::result::Result<(), Box<dyn std::error::Error>> {
-        let app = LaunchSpec::new("Tryit")
-            .with_config(crate::config())
-            .try_launch(title_surface(false))?;
-        let mut host = NativePaintHostSession::headless(app)?;
-        paint(&mut host)?;
-        activate(&mut host, "Offline practice")?;
-        for game in Game::ALL.into_iter().take(7) {
-            let play = node(&host, game.title())?;
-            assert!(play.bounds.width() <= 390.);
-            assert!(play.bounds.height() >= 48.);
-        }
-        assert!(node(&host, "Sign in").is_err());
-        activate(&mut host, "Five")?;
-        assert!(node(&host, "Your guess").is_ok());
-        assert!(node(&host, "Share result").is_err());
-        activate(&mut host, "Practice room")?;
-        assert!(node(&host, "Sudoku").is_ok());
-        Ok(())
-    }
-}
+mod tests;
 
 #[derive(Clone)]
 enum Play {
@@ -893,8 +1244,7 @@ enum Play {
     Extra(crate::boards::Action),
 }
 enum Reply {
-    Catalog,
-    Open(chrono::NaiveDate, Game),
+    Open(BoardKey),
     Grade(Play),
     Finish,
 }
@@ -907,6 +1257,39 @@ struct Rank {
     next: Rc<RefCell<Option<(u64, Reply)>>>,
 }
 impl Rank {
+    fn open(&self, key: BoardKey) {
+        let difficulty =
+            if puzzled_core::puzzle_play::generate::DIFFICULTY_GAMES.contains(&key.game.slug()) {
+                "easy"
+            } else {
+                ""
+            };
+        self.send(
+            Daily::Open {
+                game: key.game.slug().into(),
+                difficulty: difficulty.into(),
+                day: key.day.to_string(),
+            },
+            Reply::Open(key),
+        );
+    }
+    fn take(&self, id: u64) -> Option<Reply> {
+        let mut next = self.next.borrow_mut();
+        if next.as_ref()?.0 != id {
+            return None;
+        }
+        self.pending.set(false);
+        next.take().map(|(_, r)| r)
+    }
+    fn cancel_open(&self) -> bool {
+        let mut next = self.next.borrow_mut();
+        if !matches!(next.as_ref(), Some((_, Reply::Open(_)))) {
+            return false;
+        }
+        next.take();
+        self.pending.set(false);
+        true
+    }
     fn send(&self, daily: Daily, reply: Reply) {
         if self.pending.get() {
             return;

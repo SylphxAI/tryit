@@ -9,8 +9,12 @@ esac
 shift
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-if [[ $(keel --version) != 'keel 0.1.7347' ]]; then
-  echo "Install the matching packer: cargo install sylphx-keel-cli --version '=0.1.7347' --locked" >&2
+version=0.1.7347
+if [[ "$profile" == ios ]]; then
+  version=${TRYIT_IOS_PACKER_VERSION:-$version}
+fi
+if [[ $(keel --version) != "keel $version" ]]; then
+  printf "Install the matching packer: cargo install sylphx-keel-cli --version '=%s' --locked\n" "$version" >&2
   exit 1
 fi
 has_out=false

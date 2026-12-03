@@ -19,11 +19,23 @@ if profile not in {"ios", "android"}:
 required("TRYIT_AUTH_PUBLISHABLE_KEY", r"sylphx_pk_[A-Za-z0-9_-]+")
 base = Path(__file__).resolve().parents[2] / "crates/puzzled-mobile/keel.toml"
 source = base.read_text()
-build = 1000 + int(os.environ["GITHUB_RUN_NUMBER"]) * 100 + int(os.environ["GITHUB_RUN_ATTEMPT"])
+run = int(required("GITHUB_RUN_NUMBER", r"[1-9][0-9]*"))
+attempt = int(required("GITHUB_RUN_ATTEMPT", r"[1-9][0-9]?"))
+# Preserve the existing store sequence (1501 is already on TestFlight). A
+# re-run of an older run must not be used to publish after a newer candidate.
+build = 1000 + run * 100 + attempt
+with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+    env.write(f"TRYIT_BUILD_NUMBER={build}\n")
+
 field = "build_number_min" if profile == "ios" else "version_code_min"
 source = source.replace(f"[mobile.{profile}]\n", f"[mobile.{profile}]\n{field} = {build}\n", 1)
 source += '\n[links]\ndomains = ["tryit.fun"]\npaths = ["/games", "/games/*rest"]\napple_team_id = "3P3M2P34DS"\n'
-if profile == "android":
+if profile == "ios":
+    packer = required("TRYIT_IOS_PACKER_VERSION", r"0\.1\.[0-9]{4,}")
+    if int(packer.rsplit(".", 1)[1]) <= 7347:
+        raise SystemExit("The iOS release requires a published Keel CLI with iOS Info.plist declarations")
+    source += '\n[mobile.ios.info_plist]\nITSAppUsesNonExemptEncryption = false\n'
+else:
     fingerprint = required("ANDROID_PLAY_APP_SIGNING_SHA256", r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){31}|[0-9a-fA-F]{64}")
     google = required("TRYIT_GOOGLE_SERVER_CLIENT_ID", r"[A-Za-z0-9-]+\.apps\.googleusercontent\.com")
     source += f'android_cert_sha256 = ["{fingerprint}"]\n'

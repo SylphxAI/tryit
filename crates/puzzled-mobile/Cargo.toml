@@ -40,3 +40,8 @@ debug = "line-tables-only"
 
 [profile.dev.package.puzzled-core]
 opt-level = 3
+
+[dev-dependencies]
+keel-app = { package = "sylphx-keel-app", version = "=0.1.7347", features = ["harness"] }
+png = "0.18"
+tempfile = "3"

@@ -120,6 +120,10 @@ struct Draft {
     #[serde(default)]
     pending: Option<Value>,
     #[serde(default)]
+    time_ms: Option<u64>,
+    #[serde(default)]
+    notes: Vec<Vec<u16>>,
+    #[serde(default)]
     progress: Progress,
     #[serde(default)]
     moves: Vec<Progress>,
@@ -149,12 +153,30 @@ impl Journal {
         format!("{day}/{}", game.slug())
     }
 
+    pub fn has_practice(&self, day: NaiveDate, game: Game) -> bool {
+        self.drafts.contains_key(&Self::key(day, game))
+    }
+
+    pub fn has_daily(&self, day: NaiveDate, game: Game) -> bool {
+        self.daily.contains_key(&Self::key(day, game))
+    }
+
+    pub fn daily_count(&self, day: NaiveDate) -> u8 {
+        (Game::ALL
+            .into_iter()
+            .filter(|&game| self.has_daily(day, game))
+            .count()
+            .min(3)) as u8
+    }
+
+    pub fn completion(&self, day: NaiveDate, game: Game) -> Option<(bool, Option<u64>)> {
+        let draft = &self.daily.get(&Self::key(day, game))?.draft;
+        Some((draft.result.as_ref()?.won, draft.time_ms))
+    }
+
+    #[cfg(test)]
     pub fn played(&self, day: NaiveDate, game: Game) -> Option<bool> {
-        self.drafts
-            .get(&Self::key(day, game))?
-            .result
-            .as_ref()
-            .map(|r| r.won)
+        Some(self.drafts.get(&Self::key(day, game))?.result.as_ref()?.won)
     }
 
     pub fn open(&self, day: NaiveDate, game: Game) -> Result<Run, String> {
@@ -226,6 +248,7 @@ impl Journal {
                 score: result["score"].as_u64().unwrap_or_default() as u32,
             });
             run.draft.pending = None;
+            run.draft.time_ms = completion_time(result);
         }
         Ok(run)
     }
@@ -427,11 +450,50 @@ impl Run {
                 "The server did not accept this finish. Check the board and try again.".into(),
             );
         }
+        self.draft.time_ms = completion_time(&response);
         self.draft.result = Some(ResultCard {
             won: response["status"] == "won",
             score: response["score"].as_u64().unwrap_or_default() as u32,
         });
         Ok(())
+    }
+
+    pub fn time_ms(&self) -> Option<u64> {
+        self.draft.time_ms
+    }
+
+    pub fn record_practice_time(&mut self, millis: u64) {
+        if !self.is_daily() && self.result().is_some() && self.draft.time_ms.is_none() {
+            self.draft.time_ms = Some(millis.max(1));
+        }
+    }
+
+    pub fn notes(&self, row: usize, col: usize) -> u16 {
+        self.draft
+            .notes
+            .get(row)
+            .and_then(|r| r.get(col))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub fn edit_note(&mut self, row: usize, col: usize, digit: Option<u8>) {
+        if self.pending().is_some()
+            || self.result().is_some()
+            || self.grid().get(row).and_then(|r| r.get(col)) != Some(&None)
+        {
+            return;
+        }
+        if self.draft.notes.is_empty() {
+            self.draft.notes = self.givens.iter().map(|r| vec![0; r.len()]).collect();
+        }
+        if let Some(notes) = self.draft.notes.get_mut(row).and_then(|r| r.get_mut(col)) {
+            match digit {
+                Some(n @ 1..=9) => *notes ^= 1 << n,
+                None => *notes = 0,
+                _ => {}
+            }
+        }
     }
 
     pub fn result(&self) -> Option<&ResultCard> {
@@ -611,40 +673,76 @@ impl Run {
         Ok(())
     }
 
+    pub fn share_marks(&self) -> Vec<Vec<Mark>> {
+        let Some(result) = self.result() else {
+            return Vec::new();
+        };
+        if !self.draft.guesses.is_empty() {
+            return self
+                .draft
+                .guesses
+                .iter()
+                .map(|guess| guess.marks.clone())
+                .collect();
+        }
+        if let Progress::Quad(guesses) = self.progress() {
+            return guesses
+                .iter()
+                .map(|(_, boards)| {
+                    boards
+                        .iter()
+                        .map(|marks| {
+                            if marks.iter().all(|m| *m == Mark::Correct) {
+                                Mark::Correct
+                            } else if marks.iter().any(|m| *m != Mark::Absent) {
+                                Mark::Present
+                            } else {
+                                Mark::Absent
+                            }
+                        })
+                        .collect()
+                })
+                .collect();
+        }
+        vec![vec![
+            if result.won {
+                Mark::Correct
+            } else {
+                Mark::Absent
+            };
+            3
+        ]]
+    }
+
     pub fn share_text(&self) -> Option<String> {
         let result = self.result()?;
         let pattern = self
-            .draft
-            .guesses
+            .share_marks()
             .iter()
-            .map(|guess| {
-                guess
-                    .marks
-                    .iter()
-                    .map(|mark| mark.emoji())
-                    .collect::<String>()
-            })
+            .map(|row| row.iter().map(|mark| mark.emoji()).collect::<String>())
             .collect::<Vec<_>>()
-            .join(
-                "
-",
-            );
-        let pattern = if pattern.is_empty() {
-            "🟩🟩🟩"
-        } else {
-            &pattern
-        };
+            .join("\n");
         let outcome = if result.won { "Solved" } else { "Not solved" };
         Some(format!(
             "Tryit • {} {}
-{} · {}
+{} · {}{}
 {pattern}",
             self.game.title(),
             if self.is_daily() { "daily" } else { "practice" },
             self.day,
-            outcome
+            outcome,
+            self.time_ms().map_or_else(String::new, |ms| {
+                let sec = ms / 1000;
+                format!(" · {}:{:02}", sec / 60, sec % 60)
+            })
         ))
     }
+}
+
+pub fn completion_time(value: &Value) -> Option<u64> {
+    value["timeSpentMs"]
+        .as_u64()
+        .or_else(|| value["timeSpentMs"].as_str()?.parse().ok())
 }
 
 #[cfg(test)]

@@ -1,0 +1,25 @@
+name: Start Tryit iOS internal candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/puzzled-mobile/**'
+      - 'crates/puzzled-core/**'
+      - 'apps/mobile/**'
+      - 'brand/app-icon/**'
+      - '.github/workflows/mobile-ios.yml'
+      - '.github/workflows/mobile-ios-candidate.yml'
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    if: github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch the main-only signing workflow for this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run mobile-ios.yml -R "$GITHUB_REPOSITORY" --ref main -f "candidate_sha=$GITHUB_SHA"
