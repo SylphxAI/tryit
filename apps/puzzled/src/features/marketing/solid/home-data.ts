@@ -118,7 +118,7 @@ export async function readHomeFacts(request: Request, dayKey: string) {
 	const publicTransport = requestConnectTransport()
 	const viewerTransport = requestConnectTransport(request.headers)
 	const now = new Date()
-	const [member, daily, streak, playerCount, subscription, notices] = await Promise.all([
+	const [member, daily, streak, playerCount, subscription, announcements] = await Promise.all([
 		readSignedIn(request),
 		hasIdentity
 			? readTodayProgress((timeoutMs) =>
@@ -148,7 +148,7 @@ export async function readHomeFacts(request: Request, dayKey: string) {
 		hasSession
 			? withPresentationDeadline(requestBilling(request.headers).subscription(), null)
 			: null,
-		withPresentationDeadline(getServerActiveAnnouncements(), []),
+		withPresentationDeadline(getServerActiveAnnouncements(), { notices: [], freshUntil: 0 }),
 	])
 	const picks = claimedDailyPicks(daily, dayKey)
 	const results: Record<string, HomePersonalResult> =
@@ -167,7 +167,16 @@ export async function readHomeFacts(request: Request, dayKey: string) {
 		member && subscription?.salesOpen && !subscription.entitled && productDayKey() === dayKey
 			? dueMilestone(playedDays, seenMilestones(dismissed))
 			: null
-	return {
+	const notices = visibleAnnouncements(announcements.notices, dismissed, now.getTime())
+	// A degraded count or stale announcement read must never prime the shared cache.
+	const freshUntil =
+		playerCount === null
+			? 0
+			: notices.reduce((until, notice) => {
+					const end = Date.parse(notice.endsAt ?? '')
+					return Number.isFinite(end) ? Math.min(until, end) : until
+				}, announcements.freshUntil)
+	const facts = {
 		member,
 		milestone: milestone === null ? null : { day: milestone, playedDays },
 		hasIdentity,
@@ -177,13 +186,10 @@ export async function readHomeFacts(request: Request, dayKey: string) {
 		unlimited: member && subscription?.entitled === true,
 		trialEndsMs: member && subscription?.entitled ? Number(subscription.trialEndsMs) || null : null,
 		streak: productDayKey(now) === dayKey && productDayKey() === dayKey ? streak : null,
-		notices: visibleAnnouncements(
-			notices,
-			parseCookie(request.headers.get('cookie') ?? '')[DISMISSED_COOKIE],
-			now.getTime(),
-		),
+		notices,
 	}
+	return { facts, freshUntil }
 }
 
 export type HomeDocument = ReturnType<typeof homeDocument>
-export type HomeFacts = Awaited<ReturnType<typeof readHomeFacts>>
+export type HomeFacts = Awaited<ReturnType<typeof readHomeFacts>>['facts']

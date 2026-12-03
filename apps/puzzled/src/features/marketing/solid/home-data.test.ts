@@ -13,9 +13,27 @@ test('anonymous home and the Knative home probe never call requestUser', async (
 	try {
 		for (const headers of [new Headers(), new Headers({ 'user-agent': 'kube-probe/1.0' })]) {
 			const request = new Request('https://tryit.fun/', { headers })
-			expect((await readHomeFacts(request, '2026-11-25')).member).toBe(false)
+			expect((await readHomeFacts(request, '2026-11-25')).facts.member).toBe(false)
 		}
 		expect(requestUser).not.toHaveBeenCalled()
+	} finally {
+		globalThis.fetch = originalFetch
+		if (originalBase === undefined) delete process.env.API_INTERNAL_URL
+		else process.env.API_INTERNAL_URL = originalBase
+	}
+})
+
+test('an unavailable public count leaves the document ineligible for shared caching', async () => {
+	const originalFetch = globalThis.fetch
+	const originalBase = process.env.API_INTERNAL_URL
+	process.env.API_INTERNAL_URL = 'http://api.test'
+	globalThis.fetch = (async () =>
+		Response.json({ code: 'unavailable' }, { status: 503 })) as unknown as typeof fetch
+	try {
+		const request = new Request('https://tryit.fun/')
+		const { facts, freshUntil } = await readHomeFacts(request, '2026-11-25')
+		expect(facts.playerCount).toBeNull()
+		expect(freshUntil).toBe(0)
 	} finally {
 		globalThis.fetch = originalFetch
 		if (originalBase === undefined) delete process.env.API_INTERNAL_URL
@@ -48,7 +66,7 @@ test.each([1, 2])(
 			const request = new Request('https://tryit.fun/', {
 				headers: { cookie, 'user-agent': 'Chromium test' },
 			})
-			const facts = await readHomeFacts(request, dayKey)
+			const { facts } = await readHomeFacts(request, dayKey)
 			expect(facts.hasIdentity).toBe(true)
 			expect(facts.freePicks).toBe(failures === 1 ? 1 : undefined)
 			expect(requests.map(({ headers }) => headers.get('cookie'))).toEqual([cookie, cookie])

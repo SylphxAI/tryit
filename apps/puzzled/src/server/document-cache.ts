@@ -64,8 +64,13 @@ export async function documentResponse(
 	const secured = secureSharedDocument(body, nonce, assetDigest)
 	// Never retain a representation from the previous product day, even for
 	// a render whose first await straddles the reset. No stale serving.
-	const ttl = Math.min(300, Math.floor((nextProductDayStart(startedAt).getTime() - now()) / 1000))
-	if (!secured || ttl < 1) return withHeaders(body)
+	const expires = headers.get('expires')
+	const freshUntil = Math.min(
+		nextProductDayStart(startedAt).getTime(),
+		expires === null ? Infinity : Date.parse(expires),
+	)
+	const ttl = Math.min(300, Math.floor((freshUntil - now()) / 1000))
+	if (!secured || !Number.isFinite(ttl) || ttl < 1) return withHeaders(body)
 
 	headers.set(
 		'Content-Security-Policy',

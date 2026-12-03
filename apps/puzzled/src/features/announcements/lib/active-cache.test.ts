@@ -39,8 +39,8 @@ describe('active announcements cache', () => {
 	test('is fresh for 30s with one fetch, however many readers', async () => {
 		const h = harness()
 		const [a, b] = await Promise.all([h.cache.get(), h.cache.get()])
-		expect(a).toEqual([n('a')])
-		expect(b).toEqual([n('a')])
+		expect(a).toEqual({ notices: [n('a')], freshUntil: 30_000 })
+		expect(b).toEqual(a)
 		expect(h.calls()).toBe(1)
 		h.advance(29_000)
 		await h.cache.get()
@@ -59,12 +59,12 @@ describe('active announcements cache', () => {
 			return [n('b')]
 		})
 		h.advance(31_000)
-		expect(await h.cache.get()).toEqual([n('a')])
-		expect(await h.cache.get()).toEqual([n('a')])
+		expect(await h.cache.get()).toEqual({ notices: [n('a')], freshUntil: 30_000 })
+		expect((await h.cache.get()).notices).toEqual([n('a')])
 		release()
 		await tick()
 		expect(h.calls()).toBe(2)
-		expect(await h.cache.get()).toEqual([n('b')])
+		expect((await h.cache.get()).notices).toEqual([n('b')])
 	})
 
 	test('a failed refresh keeps serving the last good list, but only while it is young', async () => {
@@ -74,16 +74,16 @@ describe('active announcements cache', () => {
 			throw new Error('down')
 		})
 		h.advance(31_000)
-		expect(await h.cache.get()).toEqual([n('a')])
+		expect((await h.cache.get()).notices).toEqual([n('a')])
 		await tick()
-		expect(await h.cache.get()).toEqual([n('a')])
+		expect((await h.cache.get()).notices).toEqual([n('a')])
 		expect(h.calls()).toBe(2)
 		h.advance(6_000)
-		expect(await h.cache.get()).toEqual([n('a')])
+		expect((await h.cache.get()).notices).toEqual([n('a')])
 		expect(h.calls()).toBe(3)
 		// Past the age limit the old list is no longer served, even during an outage.
 		h.advance(5 * 60_000)
-		expect(await h.cache.get()).toEqual([])
+		expect((await h.cache.get()).notices).toEqual([])
 	})
 
 	test('a stale list past the age limit is not served while the refresh hangs', async () => {
@@ -91,7 +91,7 @@ describe('active announcements cache', () => {
 		await h.cache.get()
 		h.set(() => new Promise(() => {}))
 		h.advance(5 * 60_000 + 1)
-		expect(await h.cache.get()).toEqual([])
+		expect((await h.cache.get()).notices).toEqual([])
 	})
 
 	test('a cold read that fails or hangs shows nothing, within the cold wait', async () => {
@@ -99,11 +99,11 @@ describe('active announcements cache', () => {
 		failing.set(async () => {
 			throw new Error('down')
 		})
-		expect(await failing.cache.get()).toEqual([])
+		expect((await failing.cache.get()).notices).toEqual([])
 		const hanging = harness({ coldWaitMs: 20 })
 		hanging.set(() => new Promise(() => {}))
 		const started = Date.now()
-		expect(await hanging.cache.get()).toEqual([])
+		expect((await hanging.cache.get()).notices).toEqual([])
 		expect(Date.now() - started).toBeLessThan(500)
 	})
 
@@ -127,7 +127,9 @@ describe('active announcements cache', () => {
 		}) as typeof fetch
 		try {
 			const { getServerActiveAnnouncements } = await import('./public-announcements')
-			expect(await getServerActiveAnnouncements()).toEqual([{ ...n('public-notice'), endsAt: '' }])
+			expect((await getServerActiveAnnouncements()).notices).toEqual([
+				{ ...n('public-notice'), endsAt: '' },
+			])
 			expect(seen).toHaveLength(1)
 			expect(seen[0].url).toBe(
 				'http://api.test/puzzled.v1.AnnouncementService/ListActiveAnnouncements',
