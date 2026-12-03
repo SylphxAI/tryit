@@ -28,7 +28,7 @@ test('an unavailable public count leaves the document ineligible for shared cach
 	const originalBase = process.env.API_INTERNAL_URL
 	process.env.API_INTERNAL_URL = 'http://api.test'
 	globalThis.fetch = (async () =>
-		Response.json({ code: 'unavailable' }, { status: 503 })) as typeof fetch
+		Response.json({ code: 'unavailable' }, { status: 503 })) as unknown as typeof fetch
 	try {
 		const request = new Request('https://tryit.fun/')
 		const { facts, freshUntil } = await readHomeFacts(request, '2026-11-25')
