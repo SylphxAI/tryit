@@ -32,6 +32,7 @@ pub(super) async fn get_subscription(
     if !service::is_account_id(&identity.user_id) {
         return Response::ok(response);
     }
+    let request = request.to_owned_message();
     let money = billing.state.money.as_ref();
     let entitlement = service::access(pool, money, &identity.user_id)
         .await
