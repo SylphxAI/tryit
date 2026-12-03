@@ -30,7 +30,13 @@ export function secureSharedDocument(html: string, nonce: string, assetDigest: A
 			}
 			if (node.tagName === 'main') content = true
 			const script = node.tagName === 'script' && attr('type') !== 'application/ld+json'
-			const preload = node.tagName === 'link' && attr('rel') === 'modulepreload'
+			const preload =
+				node.tagName === 'link' &&
+				(attr('rel') === 'modulepreload' || (attr('rel') === 'preload' && attr('as') === 'script'))
+			if (node.tagName === 'link' && attr('rel') === 'stylesheet') {
+				const href = attr('href')
+				if (!href || !assetDigest(href)) return false
+			}
 			if (script || preload) {
 				if (!nonceAttribute || !location?.startTag) return false
 				const path = attr(script ? 'src' : 'href')
@@ -39,7 +45,8 @@ export function secureSharedDocument(html: string, nonce: string, assetDigest: A
 					if (!digest || attr('integrity') !== undefined || attr('crossorigin') !== undefined)
 						return false
 					hashes.add(digest)
-					const offset = location.startTag.endOffset - 1
+					const end = location.startTag.endOffset - 1
+					const offset = html[end - 1] === '/' ? end - 1 : end
 					edits.push({
 						start: offset,
 						end: offset,

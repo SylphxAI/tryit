@@ -7,8 +7,6 @@ import {
 } from '@/lib/public-document'
 import { secureSharedDocument } from './shared-document-csp'
 
-const PUBLIC_DISCOVERY = /^\/(?:sitemap(?:\.[a-zA-Z-]+)?\.xml|robots\.txt|llms\.txt)$/
-
 type AssetDigest = Parameters<typeof secureSharedDocument>[2]
 
 export async function documentResponse(
@@ -23,10 +21,9 @@ export async function documentResponse(
 	const isHtml = contentType === 'text/html'
 	const anonymous = isAnonymousGet(request)
 	const cookie = headers.has('set-cookie')
-	const discovery = PUBLIC_DISCOVERY.test(new URL(request.url).pathname)
 	const previous = headers.get('cache-control')
 
-	if (isHtml || discovery) headers.append('Vary', DOCUMENT_VARY)
+	if (isHtml || previous?.startsWith('public,')) headers.append('Vary', DOCUMENT_VARY)
 	if (
 		!anonymous ||
 		cookie ||
@@ -54,13 +51,14 @@ export async function documentResponse(
 		cookie ||
 		!isSharedDocumentRequest(request) ||
 		headers.has('content-encoding') ||
+		headers.get('vary')?.includes('*') ||
 		headers.has('location') ||
 		!response.body
 	) {
 		return withHeaders(response.body)
 	}
 	const csp = headers.get('content-security-policy')
-	const nonce = csp?.match(/'nonce-([a-zA-Z0-9+/=]+)'/)?.[1]
+	const nonce = csp?.match(/(?:^|; )script-src [^;]*'nonce-([a-zA-Z0-9+/=]+)'/)?.[1]
 	if (!csp || !nonce) return withHeaders(response.body)
 	const body = await response.text()
 	const secured = secureSharedDocument(body, nonce, assetDigest)

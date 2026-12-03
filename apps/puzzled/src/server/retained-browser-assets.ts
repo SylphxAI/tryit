@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
+import { logger } from '@/lib/logger'
 import { PRIVATE_CACHE } from '@/lib/public-document'
 import {
 	assetContentType,
 	BUILD_ASSET_PATH,
-	IMMUTABLE,
 	publicAssetUrl,
 	RETENTION_RECEIPT,
 } from './browser-assets'
@@ -35,11 +35,16 @@ export async function retainedBrowserAsset(request: Request, read = fetch) {
 	if (!BUILD_ASSET_PATH.test(pathname) || search || !['GET', 'HEAD'].includes(request.method))
 		return
 	const expected = assetContentType(pathname)
-	const upstream = await read(publicAssetUrl(pathname), {
-		method: request.method,
-		redirect: 'error',
-		signal: AbortSignal.timeout(3000),
-	})
+	let upstream: Response
+	try {
+		upstream = await read(publicAssetUrl(pathname), {
+			redirect: 'error',
+			signal: AbortSignal.timeout(3000),
+		})
+	} catch (error) {
+		logger.warn('retained-asset-read-failed', { error })
+		return new Response(null, { status: 502, headers: { 'cache-control': PRIVATE_CACHE } })
+	}
 	if (
 		upstream.status !== 200 ||
 		upstream.headers.get('content-type') !== expected ||
@@ -51,10 +56,11 @@ export async function retainedBrowserAsset(request: Request, read = fetch) {
 			headers: { 'cache-control': PRIVATE_CACHE },
 		})
 	}
-	return new Response(upstream.body, {
+	if (request.method === 'HEAD') await upstream.body?.cancel()
+	return new Response(request.method === 'HEAD' ? null : upstream.body, {
 		headers: {
 			'content-type': expected,
-			'cache-control': IMMUTABLE,
+			'cache-control': PRIVATE_CACHE,
 			'x-content-type-options': 'nosniff',
 		},
 	})

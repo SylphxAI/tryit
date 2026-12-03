@@ -48,6 +48,7 @@ export default defineConfig({
 		solidStart({ middleware: './src/middleware.ts' }),
 		nitro({
 			preset: 'node-server',
+			plugins: ['./src/server/static-response.ts'],
 			hooks: {
 				'vite:compile:before'(nitro) {
 					const assets = nitro.options.publicAssets.find(({ baseURL }) => baseURL === '/_build/assets')
@@ -57,6 +58,7 @@ export default defineConfig({
 			compressPublicAssets: { brotli: true, gzip: true },
 			routeRules: {
 				'/**': { headers: { 'strict-transport-security': 'max-age=63072000; includeSubDomains; preload' } },
+				'/_build/assets/**': { headers: { 'cache-control': 'private, no-store' } },
 				'/sw.js': { headers: { 'cache-control': 'no-cache, no-store, must-revalidate' } },
 			},
 		}),
