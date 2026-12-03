@@ -49,7 +49,7 @@ describe('afterSignUpDestination', () => {
 describe('new-account cookie', () => {
 	test('the server cookie is one-shot, readable by the page, Secure and short-lived', () => {
 		const header = signUpCookieHeader('oauth')
-		expect(header).toBe('puzzled_signup=oauth; Max-Age=600; Path=/; SameSite=Lax; Secure')
+		expect(header).toBe('tryit_signup=oauth; Max-Age=600; Path=/; SameSite=Lax; Secure')
 		expect(header).not.toContain('HttpOnly')
 	})
 
@@ -60,14 +60,14 @@ describe('new-account cookie', () => {
 	})
 
 	test('the cookie is read once and deleted', () => {
-		const doc = { cookie: 'a=1; puzzled_signup=email' }
+		const doc = { cookie: 'a=1; tryit_signup=email' }
 		expect(consumeSignUpCookie(doc)).toBe('email')
-		expect(doc.cookie).toContain('puzzled_signup=; Max-Age=0')
+		expect(doc.cookie).toContain('tryit_signup=; Max-Age=0')
 	})
 
 	test('only known methods are read', () => {
 		expect(signUpMethodFrom('email')).toBe('email')
 		expect(signUpMethodFrom('a@b.example')).toBeNull()
-		expect(readSignUpCookie('puzzled_signup=x%40y')).toBeNull()
+		expect(readSignUpCookie('tryit_signup=x%40y')).toBeNull()
 	})
 })

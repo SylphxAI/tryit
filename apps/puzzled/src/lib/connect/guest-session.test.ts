@@ -228,7 +228,7 @@ describe('browser guest cookie admission', () => {
 			expect(await b).toEqual({ issued: false })
 			expect(events).toEqual(['start0', 'done0', 'start1', 'done1'])
 			expect(bodies).toEqual([{}, {}])
-			expect(lockNames).toEqual(['puzzled-guest-session', 'puzzled-guest-session'])
+			expect(lockNames).toEqual(['tryit-guest-session', 'tryit-guest-session'])
 		} finally {
 			if (previousNav) Object.defineProperty(globalThis, 'navigator', previousNav)
 			else Reflect.deleteProperty(globalThis, 'navigator')

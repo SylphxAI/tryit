@@ -72,7 +72,7 @@ function expectConsentWriteAfterProof(
 				),
 				project_id: 'organization-00000000-0000-4000-8000-000000000123',
 				principal_id: 'fixture-user',
-				purpose: 'policy_acceptance:terms=2026-11-14;privacy=2026-11-27;surface=puzzled_web',
+				purpose: 'policy_acceptance:terms=2026-11-14;privacy=2026-11-27;surface=tryit_web',
 				state: 'granted',
 				legal_basis: 'consent',
 				occurred_at_unix_seconds: expect.any(Number),

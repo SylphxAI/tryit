@@ -9,7 +9,7 @@
 
 import { canonicalizeGameSlug, gamePath } from '@/lib/game-slug'
 import { isValidDayKey, productDayKey } from '@/lib/product-day'
-import { canonicalOrigin } from '@/lib/site-origin'
+import { PRODUCTION_SITE_ORIGIN } from '@/lib/site-origin'
 import { getPuzzleNumber } from './puzzle-utils'
 
 export type RitualShareInput = {
@@ -36,11 +36,13 @@ export type RitualShareInput = {
 /** Keep the origin with its scheme (defaulting to `https://`) and strip trailing slashes for linkifiable URLs. */
 export function shareOrigin(origin: string): string {
 	const trimmed = origin.trim().replace(/\/+$/, '')
-	if (!trimmed) return 'https://tryit.fun'
-	if (/^https?:\/\//i.test(trimmed)) {
-		return canonicalOrigin(trimmed.replace(/^https?:\/\//i, (scheme) => scheme.toLowerCase()))
-	}
-	return canonicalOrigin(`https://${trimmed}`)
+	if (!trimmed) return PRODUCTION_SITE_ORIGIN
+	const absolute = /^https?:\/\//i.test(trimmed)
+		? trimmed.replace(/^https?:\/\//i, (scheme) => scheme.toLowerCase())
+		: `https://${trimmed}`
+	// The retired domain already redirects to Tryit at the edge. Normalize only
+	// the hosts that can serve a browser share link here.
+	return /^https?:\/\/(?:www\.)?tryit\.fun$/i.test(absolute) ? PRODUCTION_SITE_ORIGIN : absolute
 }
 
 /** Only past product days use the archive. Today opens the free daily module. */

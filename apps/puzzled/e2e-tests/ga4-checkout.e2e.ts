@@ -33,7 +33,7 @@ for (const [country, consent, gpc, entry, expected] of [
 		const origin = baseURL ?? 'http://localhost:3000'
 		await context.addCookies([
 			{ name: '_ga', value: 'GA1.1.12345.67890', url: origin },
-			{ name: 'puzzled_currency', value: 'usd', url: origin },
+			{ name: 'tryit_currency', value: 'usd', url: origin },
 		])
 		await page.addInitScript(
 			({ consent, key }) => {

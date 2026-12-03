@@ -42,7 +42,7 @@ export function passOfferFor(cards: readonly PlanCard[] | null, locale: string):
 	}
 }
 
-const KEY = 'puzzled.passOffer.'
+const KEY = 'tryit:pass-offer:'
 
 type DayStore = Pick<Storage, 'getItem' | 'setItem'>
 

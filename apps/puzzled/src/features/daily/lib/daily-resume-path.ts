@@ -3,7 +3,7 @@ import { asDifficulty } from './difficulty-completion'
 import { todayPlayPath } from './today-play-path'
 
 // A claim is game-wide. This hint returns to the level this tab last opened.
-const levelKey = (slug: string) => `puzzled:daily-level:${slug}`
+const levelKey = (slug: string) => `tryit:daily-level:${slug}`
 
 export function rememberDailyLevel(dayKey: string, slug: string, difficulty?: PuzzleDifficulty) {
 	if (!difficulty) return

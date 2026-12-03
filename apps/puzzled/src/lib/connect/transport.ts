@@ -114,7 +114,7 @@ export function ensureGuestSession(base = resolveConnectBaseUrl()): Promise<Gues
 	// Serialize across tabs so concurrent first visits keep the same cookie.
 	const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
 	const pending = (async (): Promise<GuestSessionResult> =>
-		locks ? await locks.request('puzzled-guest-session', bootstrap) : await bootstrap())()
+		locks ? await locks.request('tryit-guest-session', bootstrap) : await bootstrap())()
 	guestSession = pending
 	void pending.catch(() => {
 		if (guestSession === pending) guestSession = null

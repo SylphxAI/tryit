@@ -29,7 +29,7 @@ test('only fresh Auth-issued proof bound to the current session yields one stabl
 		expect(consume(`${session}; ${pair}`).signup).toEqual(valid.signup)
 		expect(consume(session).signup).toBeUndefined() // Reload / returning account.
 		expect(consume(pair).signup).toBeUndefined() // Guest.
-		expect(consume(`${session}; puzzled_signup=email`).signup).toBeUndefined()
+		expect(consume(`${session}; tryit_signup=email`).signup).toBeUndefined()
 		expect(consume(`${session}; ${pair.replace('=email.', '=oauth.')}`).signup).toBeUndefined()
 		expect(consume(`${session}; ${pair}`, 'same-site').signup).toBeUndefined()
 	} finally {

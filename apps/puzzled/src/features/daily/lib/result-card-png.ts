@@ -40,6 +40,6 @@ export function resultCardFileName(model: ResultCardModel): string {
 		model.gameSlug
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, '-')
-			.replace(/^-+|-+$/g, '') || 'puzzled'
+			.replace(/^-+|-+$/g, '') || 'puzzle'
 	return model.dayKey ? `tryit-result-${slug}-${model.dayKey}.png` : `tryit-result-${slug}.png`
 }

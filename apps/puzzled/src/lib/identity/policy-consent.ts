@@ -4,7 +4,7 @@ export const POLICY_ACCEPTANCE = {
 	terms_accepted: true,
 	terms_version: TERMS_VERSION,
 	privacy_version: PRIVACY_VERSION,
-	surface: 'puzzled_web',
+	surface: 'tryit_web',
 } as const
 export type PolicyAcceptance = Omit<typeof POLICY_ACCEPTANCE, 'privacy_version'> & {
 	privacy_version: typeof PRIVACY_VERSION | typeof PREVIOUS_PRIVACY_VERSION

@@ -102,7 +102,7 @@ describe('display currency', () => {
 
 	test('cookie is first-party, a year long and secure when asked', () => {
 		expect(serializeCurrencyCookie('gbp', true)).toBe(
-			'puzzled_currency=gbp; Path=/; Max-Age=31536000; SameSite=Lax; Secure',
+			'tryit_currency=gbp; Path=/; Max-Age=31536000; SameSite=Lax; Secure',
 		)
 	})
 })

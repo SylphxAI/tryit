@@ -117,6 +117,12 @@ jobs:
           NODE_ENV: production
           SYLPHX_PUBLIC_URL: https://puzzled.gg
 
+      - name: Verify the served web build exposes no internal vendor or legacy names
+        working-directory: apps/puzzled
+        run: |
+          bun test scripts/verify-public-boundary.test.ts
+          bun scripts/verify-public-boundary.ts
+
       # The SEO and browser jobs serve the same Nitro production build.
       - name: Pack the web build
         run: tar -C apps/puzzled -cf web-build.tar .output

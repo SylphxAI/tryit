@@ -33,7 +33,7 @@ export function afterSignUpDestination(callbackUrl: string | null | undefined): 
  * Its value is the sign-in method for the `sign_up` conversion. A link cannot
  * set it, so only a real new account fires; the landing reads and deletes it.
  */
-export const SIGNUP_COOKIE = 'puzzled_signup'
+export const SIGNUP_COOKIE = 'tryit_signup'
 
 const SIGNUP_METHODS = ['email', 'oauth'] as const
 export type SignUpMethod = (typeof SIGNUP_METHODS)[number]

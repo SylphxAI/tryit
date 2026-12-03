@@ -10,7 +10,7 @@ import type { ListPlansResponse } from '@/gen/connect/puzzled/v1/billing_pb'
 import { currencyForLocale } from './plus'
 
 /** Strictly necessary preference: remembers the currency the visitor picked. No identifier, never sent to analytics. */
-export const CURRENCY_COOKIE = 'puzzled_currency'
+export const CURRENCY_COOKIE = 'tryit_currency'
 
 /**
  * Country header set by the edge. tryit.fun is served through Cloudflare

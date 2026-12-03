@@ -3,17 +3,17 @@ import catalogue from '../../../../../../config/commercial/catalogue.json'
 import { FAMILY_SEATS, type ListedPriceKey, listPrice, offerPrice } from './catalogue-prices'
 
 const KEYS: ListedPriceKey[] = [
-	'puzzled_starter_unlock',
-	'plus_individual_monthly',
-	'plus_individual_yearly',
-	'plus_family_monthly',
-	'plus_family_yearly',
+	'individual_once',
+	'individual_monthly',
+	'individual_yearly',
+	'family_monthly',
+	'family_yearly',
 ]
 
 describe('catalogue list prices', () => {
 	test('format every quoted plan from the catalogue minor units', () => {
 		for (const key of KEYS) {
-			const plan = catalogue.plans.find((entry) => entry.price_key === key)
+			const plan = catalogue.plans.find((entry) => entry.plan_id === key)
 			expect(plan).toBeDefined()
 			for (const [currency, symbol] of [
 				['usd', '$'],

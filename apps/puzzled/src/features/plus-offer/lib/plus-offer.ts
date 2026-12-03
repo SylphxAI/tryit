@@ -126,7 +126,7 @@ export function dueMilestone(playedDays: number, seen: readonly number[]): numbe
 }
 
 /**
- * Fixed ids, one per milestone, kept in the existing `puzzled_dismissed_notices`
+ * Fixed ids, one per milestone, kept in the existing `tryit_dismissed_notices`
  * cookie (features/announcements/lib/dismissed.ts). No account id is stored, and
  * the server can leave a seen prompt out of the page.
  */

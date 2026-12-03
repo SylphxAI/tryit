@@ -18,7 +18,7 @@ export function trustedEntrySurface(value: unknown): string | undefined {
 		return value
 }
 
-export const ENTRY_SURFACE_KEY = 'puzzled:attr:entry-surface'
+export const ENTRY_SURFACE_KEY = 'tryit:attr:entry-surface'
 
 export function syncEntrySurface(search: string, granted: boolean) {
 	try {

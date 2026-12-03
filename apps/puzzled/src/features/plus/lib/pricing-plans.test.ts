@@ -77,7 +77,7 @@ test.each([
 ] as const)(
 	'fourth-game lock orders the same %s cards yearly, pass, monthly',
 	(currency, saving) => {
-		const headers = new Headers({ cookie: `puzzled_currency=${currency}`, 'CF-IPCountry': 'GB' })
+		const headers = new Headers({ cookie: `tryit_currency=${currency}`, 'CF-IPCountry': 'GB' })
 		const pricing = selectPricingPlans(fixture, headers, 'en-GB')
 		expect(pricing.currency).toBe(currency)
 		const unlock = individualUnlockPlans(pricing.cards)
@@ -103,11 +103,11 @@ test('never compares annual and monthly amounts across a currency fallback', () 
 })
 
 test('a published URL quote overrides both geo and a saved preference without changing the cookie', () => {
-	const headers = new Headers({ cookie: 'puzzled_currency=jpy', 'CF-IPCountry': 'JP' })
+	const headers = new Headers({ cookie: 'tryit_currency=jpy', 'CF-IPCountry': 'JP' })
 	const selected = selectPricingPlans(fixture, headers, 'en-US', 'USD')
 	expect(selected.currency).toBe('usd')
 	expect(selected.cards.every((card) => card.currency === 'usd')).toBe(true)
-	expect(headers.get('cookie')).toBe('puzzled_currency=jpy')
+	expect(headers.get('cookie')).toBe('tryit_currency=jpy')
 	for (const missing of ['cad', 'USD<script>']) {
 		expect(selectPricingPlans(fixture, headers, 'en-US', missing).currency).toBe('jpy')
 	}

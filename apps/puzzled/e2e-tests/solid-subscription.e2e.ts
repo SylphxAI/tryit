@@ -107,7 +107,7 @@ test.describe('Solid subscription and family settings', () => {
 		baseURL,
 	}) => {
 		const sessionId = 'fixture_checkout_delayed'
-		const quoteKey = 'puzzled:ads:checkout-quote'
+		const quoteKey = 'tryit:ads:checkout-quote'
 		const returnPath = `/settings/subscription?session_id=${sessionId}&callbackUrl=%2Fgames%2Fsudoku`
 		await context.addCookies([
 			{ url: baseURL!, name: 'puzzled_session', value: fixtureToken },
@@ -221,7 +221,7 @@ test.describe('Solid subscription and family settings', () => {
 					if (previouslyReported)
 						localStorage.setItem(`puzzled:ads:conversion:paid:${session}`, '1')
 					localStorage.setItem(
-						'puzzled:ads:checkout-quote',
+						'tryit:ads:checkout-quote',
 						JSON.stringify({ plan: 'bogus', value: 999, currency: 'USD' }),
 					)
 				},
@@ -246,7 +246,7 @@ test.describe('Solid subscription and family settings', () => {
 				])
 			} else if (previouslyReported || consent === 'denied' || gpc) {
 				await expect
-					.poll(() => page.evaluate(() => localStorage.getItem('puzzled:ads:checkout-quote')))
+					.poll(() => page.evaluate(() => localStorage.getItem('tryit:ads:checkout-quote')))
 					.toBeNull()
 				if (previouslyReported) await expect.poll(() => googleRequests.length).toBe(1)
 				else expect(googleRequests).toEqual([])

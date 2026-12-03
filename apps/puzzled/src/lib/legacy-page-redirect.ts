@@ -4,7 +4,10 @@ import { localeFromPathname } from '@/lib/i18n/page-locale'
 import { localizedPath } from '@/lib/seo/urls'
 
 // These are historical page URLs, not aliases for gameplay or API slugs.
-const LEGACY_PAGES = new Map<string, `/games/${GameSlug}` | '/games/quartet' | '/vs' | '/stats'>([
+const LEGACY_PAGES = new Map<
+	string,
+	`/games/${GameSlug}` | '/games/quartet' | '/vs' | '/stats' | '/privacy#cookies'
+>([
 	['/games/threads', '/games/quartet'],
 	['/games/word-groups', '/games/quartet'],
 	['/games/tango', '/games/duo'],
@@ -26,6 +29,7 @@ const LEGACY_PAGES = new Map<string, `/games/${GameSlug}` | '/games/quartet' | '
 	['/games/spellbee', '/games/word-hive'],
 	['/games/mini', '/games/crossword'],
 	['/compare', '/vs'],
+	['/cookies', '/privacy#cookies'],
 	['/leaderboard', '/stats'],
 ])
 
@@ -54,13 +58,14 @@ export function legacyPageRedirect(request: Request): Response | undefined {
 	const retiredPath = oldLocale ? path.slice(3) : path
 	const target = exactTarget ?? retiredPageTarget(retiredPath)
 	if (!target) return
+	const [targetPath, fragment] = target.split('#')
 
 	// Only a fixed target and a known locale set the path. The query is kept
 	// verbatim for attribution and cannot change the origin.
 	return new Response(null, {
 		status: 301,
 		headers: {
-			Location: `${localizedPath(locale ?? (oldLocale === 'zh' ? 'zh-TW' : defaultLocale), target)}${search}`,
+			Location: `${localizedPath(locale ?? (oldLocale === 'zh' ? 'zh-TW' : defaultLocale), targetPath)}${search}${fragment ? `#${fragment}` : ''}`,
 		},
 	})
 }
