@@ -26,9 +26,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    # Reference captures are public-only; execution remains self-hosted.
+    # Reference captures are public-only and run on the Playwright-supported Ubuntu image.
     if: github.event.repository.private == false
-    runs-on: sylphx-linux-standard
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04' || 'sylphx-linux-standard' }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
