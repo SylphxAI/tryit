@@ -1,0 +1,103 @@
+import { expect, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+import { getGameSlugs } from '@/games/registry'
+import { gamePath } from '@/lib/game-slug'
+import { locales } from '@/lib/i18n/config'
+import { DOCUMENT_VARY, isSharedDocumentRequest, PRIVATE_CACHE } from '@/lib/public-document'
+import { localizedPath } from '@/lib/seo/urls'
+import { documentResponse } from './document-cache'
+
+const origin = 'https://tryit.fun'
+const nonce = 'anExampleNonce=='
+const inline = 'window.ready = true;'
+const digest = `sha256-${createHash('sha256').update('export {};').digest('base64')}`
+const assetPath = '/_build/assets/entry-TestFile.js'
+const assetDigest = (path: string) => (path === assetPath ? digest : undefined)
+const doc = `<!doctype html><html><head><script nonce="${nonce}">${inline}</script></head><body><main>TryIt</main><script type="module" nonce="${nonce}" src="${assetPath}"></script></body></html>`
+const request = (path = '/games', init?: RequestInit) => new Request(origin + path, init)
+const response = (body = doc, init: ResponseInit = {}) =>
+	new Response(body, {
+		...init,
+		headers: {
+			'content-type': 'text/html',
+			'content-security-policy': `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'; object-src 'none'`,
+			...init.headers,
+		},
+	})
+const date = new Date('2026-12-03T15:59:54Z')
+
+test('canonical catalogue and all 19 passive landings are eligible in all eight locales', () => {
+	for (const locale of locales) {
+		for (const path of ['/games', ...getGameSlugs().map(gamePath)]) {
+			expect(isSharedDocumentRequest(request(localizedPath(locale, path)))).toBe(true)
+		}
+	}
+})
+
+test('credentialed and dynamic requests never receive shared headers', async () => {
+	const cases = [
+		request('/', {}),
+		request('/archive'),
+		request('/zh-TW/archive'),
+		request('/vs/nyt-games'),
+		request('/account'),
+		request('/profile'),
+		request('/pricing'),
+		request('/games?start=1'),
+		request('/games', { method: 'HEAD' }),
+		request('/games', { method: 'POST' }),
+		new Request('https://preview.tryit.fun/games'),
+		...DOCUMENT_VARY.split(', ').map((header) =>
+			request('/games', { headers: { [header]: 'synthetic' } }),
+		),
+	]
+	for (const req of cases) {
+		const res = await documentResponse(req, response(), assetDigest)
+		expect(res.headers.get('cache-control')).toBe(PRIVATE_CACHE)
+		expect(res.headers.get('content-security-policy')).toContain(nonce)
+		await res.body?.cancel()
+	}
+})
+
+test('shares the complete document with exact CSP and retention hashes before day reset', async () => {
+	const result = await documentResponse(
+		request(),
+		response(),
+		assetDigest,
+		date,
+		() => date.valueOf() + 2000,
+	)
+	expect(result.headers.get('cache-control')).toContain('s-maxage=4')
+	expect(result.headers.has('set-cookie')).toBe(false)
+	expect(result.headers.get('vary')).toBe(DOCUMENT_VARY)
+	const csp = result.headers.get('content-security-policy')
+	expect(csp).toContain(`'sha256-${createHash('sha256').update(inline).digest('base64')}'`)
+	expect(csp).toContain(digest)
+	expect(csp).toContain("object-src 'none'")
+	expect(csp).not.toContain('nonce-')
+	const body = await result.text()
+	expect(body).not.toContain('nonce=')
+	expect(body).toContain(`integrity="${digest}"`)
+	expect(body).toContain(inline)
+})
+
+test('retention gaps, partial renders, explicit private verdicts, cookies and rollover fail closed', async () => {
+	for (const [res, lookup, now] of [
+		[response(), undefined, date.valueOf()],
+		[response(), () => undefined, date.valueOf()],
+		[response(doc.replace('</html>', '')), assetDigest, date.valueOf()],
+		[response(doc, { status: 500 }), assetDigest, date.valueOf()],
+		[
+			response(doc, { headers: { 'set-cookie': 'example=1; HttpOnly' } }),
+			assetDigest,
+			date.valueOf(),
+		],
+		[response(doc, { headers: { 'cache-control': PRIVATE_CACHE } }), assetDigest, date.valueOf()],
+		[response(), assetDigest, date.valueOf() + 6000],
+	] as const) {
+		const result = await documentResponse(request(), res, lookup, date, () => now)
+		expect(result.headers.get('cache-control')).toBe(PRIVATE_CACHE)
+		expect(result.headers.get('set-cookie')).toBe(res.headers.get('set-cookie'))
+		await result.body?.cancel()
+	}
+})

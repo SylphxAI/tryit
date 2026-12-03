@@ -15,6 +15,10 @@ preview_deploys = true
 merge = "optimistic"
 on_red = "revert"
 
+# Public HTML is admitted only after the production build verifies retained browser bytes.
+[environments.production.build.secrets]
+public_assets = { from_secret = "PUZZLED_PUBLIC_ASSETS_KEY" }
+
 [environments.production.env.GA_MEASUREMENT_ID]
 value = "G-J5P11P794N"
 

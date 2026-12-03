@@ -30,7 +30,6 @@ export default createMiddleware({
 		headers.set('X-Content-Type-Options', 'nosniff')
 		headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
 		headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-		headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload')
 		headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
 		return (
 			retiredOpenGraphImage(event.request) ??

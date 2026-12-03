@@ -18,7 +18,7 @@ const forbidden =
 // guest credentials, conversion deduplication, or native Connect traffic.
 const browserContracts = [
 	/^puzzled\.v1\.funnelservice\/recordevent$/,
-	/^puzzled(?:_checkout_claim|_signup_attr|_attr|-return-to|-idempotency-key|-entry-surface|-signal-(?:attribution|consent))$/,
+	/^puzzled-(?:return-to|idempotency-key|entry-surface|signal-(?:attribution|consent))$/,
 	/^puzzled:(?:signal(?:\.consent)?|consent:(?:cookie|marketing)|ads:(?:checkout-quote|sent:|conversion:)|attr:session)$/,
 	/^puzzled-offline-$/,
 	/^sylphx\.signal\.v1$/, // SDK default only; app supplies its own storage key.

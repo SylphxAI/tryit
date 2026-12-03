@@ -18,7 +18,6 @@ const getCatalogPage = query(async (locale: string) => {
 	const event = getRequestEvent()
 	if (!event) throw new Error('Catalog requires a request')
 	const { request } = event
-	event.response.headers.set('Cache-Control', 'private, no-store')
 	const { readSignedIn } = await import('@/lib/identity/signed-in')
 	return {
 		data: buildCatalogPage(

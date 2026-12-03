@@ -46,8 +46,6 @@ export async function startCheckout(
 	return res.url
 }
 
-export { CHECKOUT_CLAIM_COOKIE } from '@/lib/billing/checkout-claim-cookie'
-
 export async function claimCheckout(checkoutSessionId = '', locale = '') {
 	const res = await client().claimCheckout(
 		create(ClaimCheckoutRequestSchema, { checkoutSessionId, locale }),

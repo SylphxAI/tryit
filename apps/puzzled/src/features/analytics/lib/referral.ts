@@ -1,7 +1,7 @@
 import type { SignalAttribution } from '@sylphx/sdk/signal'
 import { safeReturnPath } from '@/lib/identity/return-path'
 
-export const SIGNUP_ATTRIBUTION_COOKIE = 'puzzled_signup_attr'
+export const SIGNUP_ATTRIBUTION_COOKIE = 'tryit_signup_attr'
 const MAX_AGE = 30 * 24 * 60 * 60
 
 /** Only the product-specific referral identifier is outside the Signal contract.
@@ -20,10 +20,6 @@ export function syncReferral({
 	const cookie = document.cookie
 	const has = (name: string) => cookie.split(';').some((pair) => pair.trim().startsWith(`${name}=`))
 	const attrs = `; Path=/; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`
-	if (has('puzzled_attr')) {
-		// biome-ignore lint/suspicious/noDocumentCookie: remove retired tracking cookie
-		document.cookie = `puzzled_attr=${attrs}; Max-Age=0`
-	}
 	if (!granted) {
 		if (has(SIGNUP_ATTRIBUTION_COOKIE)) {
 			// biome-ignore lint/suspicious/noDocumentCookie: withdraw signup attribution

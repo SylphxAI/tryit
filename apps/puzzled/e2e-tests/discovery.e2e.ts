@@ -233,11 +233,8 @@ test('the sitemap index serves one canonical XML URL set per locale', async ({ p
 	const xhtmlNamespace = 'http://www.w3.org/1999/xhtml'
 	const locales = ['en-US', 'en-GB', 'zh-HK', 'zh-TW', 'zh-CN', 'ja', 'es', 'pt-BR']
 	const getXml = async (path: string, root: 'sitemapindex' | 'urlset') => {
-		const headers = {
-			...googlebot,
-			cookie: 'NEXT_LOCALE=es; puzzled_session=ignored-fixture',
-		}
-		const response = await request.get(path, { maxRedirects: 0, headers })
+		const cookie = 'NEXT_LOCALE=es; puzzled_session=ignored-fixture'
+		const response = await request.get(path, { maxRedirects: 0, headers: googlebot })
 		expect(response.status(), path).toBe(200)
 		expect(response.headers()['content-type']).toBe('application/xml; charset=utf-8')
 		expect(response.headers()['cache-control']).toBe('public, max-age=3600')
@@ -246,9 +243,18 @@ test('the sitemap index serves one canonical XML URL set per locale', async ({ p
 		const bytes = await response.body()
 		expect(bytes.subarray(0, 38).toString('ascii')).toBe('<?xml version="1.0" encoding="UTF-8"?>')
 		expect(bytes.length).toBeLessThan(52_428_800)
-		const head = await request.head(path, { maxRedirects: 0, headers })
+		const credentialed = await request.get(path, {
+			maxRedirects: 0,
+			headers: { ...googlebot, cookie },
+		})
+		expect(credentialed.status(), path).toBe(200)
+		expect(credentialed.headers()['cache-control']).toBe('private, no-store')
+		expect(credentialed.headers()['set-cookie']).toBeUndefined()
+		expect((await credentialed.body()).equals(bytes)).toBe(true)
+		const head = await request.head(path, { maxRedirects: 0, headers: googlebot })
 		expect(head.status(), path).toBe(200)
-		for (const name of ['content-type', 'cache-control', 'x-robots-tag', 'set-cookie']) {
+		expect(head.headers()['cache-control']).toBe('private, no-store')
+		for (const name of ['content-type', 'x-robots-tag', 'set-cookie']) {
 			expect(head.headers()[name], name).toBe(response.headers()[name])
 		}
 		expect(await head.body()).toHaveLength(0)

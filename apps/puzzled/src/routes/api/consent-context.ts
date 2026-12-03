@@ -4,6 +4,7 @@ import { metaPixelId } from '@/features/analytics/lib/meta-pixel'
 import { env } from '@/lib/env'
 import { readSessionToken } from '@/lib/identity/session-cookie'
 import { takeSignalSignUp } from '@/lib/identity/signal-sign-up'
+import { migrateSignupAttribution } from '@/lib/identity/signup-attribution-cookie'
 import { signalStreamConfig } from '@/lib/signal-config'
 
 // Tryit adds South Korea, European territories, and regional aliases to the SDK's opt-in set.
@@ -23,6 +24,7 @@ export function GET({ request }: { request: Request }) {
 	const headers = new Headers({ 'cache-control': 'private, no-store' })
 	const signal = request.headers.get('Sec-GPC')
 	const gpc = signal !== null && signal !== '0'
+	migrateSignupAttribution(request, headers, gpc)
 	const signup = takeSignalSignUp(request, headers)
 	// Match the API's verification-traffic exclusion; a publishable key cannot attest QA.
 	const verification =

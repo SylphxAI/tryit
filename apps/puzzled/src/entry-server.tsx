@@ -5,9 +5,11 @@ import displayFont from '@/app/fonts/bricolage-grotesque-latin.woff2?url'
 import textFont from '@/app/fonts/figtree-latin.woff2?url'
 import { defaultLocale } from '@/lib/i18n/config'
 import { pageLocale } from '@/lib/i18n/page-locale'
+import { documentResponse } from '@/server/document-cache'
+import { retainedAssetDigest, retainedBrowserAsset } from '@/server/retained-browser-assets'
 import { initialThemeScript } from '@/shared/solid/theme'
 
-export default createHandler(
+const app = createHandler(
 	() => (
 		<StartServer
 			document={({ assets, children, scripts }) => {
@@ -54,3 +56,15 @@ export default createHandler(
 	),
 	({ locals }) => ({ nonce: typeof locals.cspNonce === 'string' ? locals.cspNonce : undefined }),
 )
+
+export default {
+	async fetch(request: Request) {
+		const startedAt = new Date()
+		const digest = retainedAssetDigest()
+		if (digest) {
+			const asset = await retainedBrowserAsset(request)
+			if (asset) return asset
+		}
+		return documentResponse(request, await app.fetch(request), digest, startedAt)
+	},
+}
