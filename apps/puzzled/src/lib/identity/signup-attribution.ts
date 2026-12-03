@@ -3,7 +3,6 @@ import 'server-only'
 import { create } from '@bufbuild/protobuf'
 import { createClient } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
-import { SIGNUP_ATTRIBUTION_COOKIE } from '@/features/analytics/lib/referral'
 import {
 	PreferencesService,
 	RecordSignupAttributionRequestSchema,
@@ -11,6 +10,7 @@ import {
 import { mergeServerConnectInit } from '@/lib/api/connect-fetch'
 import { resolveServerConnectBaseUrl } from '@/lib/connect/transport'
 import { logger } from '@/lib/logger'
+import { API_SIGNUP_ATTRIBUTION_COOKIE, signupAttributionValue } from './signup-attribution-cookie'
 
 /**
  * After a new account's first sign-in, ask the api to store the landing's campaign tags on the new
@@ -29,11 +29,8 @@ export async function recordSignupAttribution(
 		.get('Sec-GPC')
 		?.split(',')
 		.some((value) => value.trim() === '1')
-	const cookie = (gpc ? '' : (browserHeaders.get('Cookie') ?? ''))
-		.split(';')
-		.map((pair) => pair.trim())
-		.filter((pair) => pair.startsWith(`${SIGNUP_ATTRIBUTION_COOKIE}=`))
-		.join('; ')
+	const tag = gpc ? undefined : signupAttributionValue(browserHeaders.get('cookie') ?? '')
+	const cookie = tag ? `${API_SIGNUP_ATTRIBUTION_COOKIE}=${tag}` : ''
 	try {
 		const transport = createConnectTransport({
 			baseUrl: resolveServerConnectBaseUrl(),

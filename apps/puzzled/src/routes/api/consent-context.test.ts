@@ -87,3 +87,26 @@ for (const verification of [
 		}
 	})
 }
+
+test('migrates first-touch attribution without granting fresh retention, and respects GPC', () => {
+	const call = (cookie: string, extra?: Record<string, string>) =>
+		GET({
+			request: new Request('https://tryit.fun/api/consent-context', {
+				headers: { 'sec-fetch-site': 'same-origin', cookie, ...extra },
+			}),
+		}).headers.getSetCookie()
+	const previous = 'puzzled_signup_attr=s%3Dshare; puzzled_attr=obsolete'
+	const cookies = call(previous)
+	expect(cookies).toContain('tryit_signup_attr=s%3Dshare; Path=/; SameSite=Lax; Secure')
+	expect(
+		cookies.filter((cookie) => /puzzled_(?:signup_)?attr=; Max-Age=0/.test(cookie)),
+	).toHaveLength(2)
+	expect(
+		call(previous + '; tryit_signup_attr=s%3Dother').some((cookie) =>
+			cookie.startsWith('tryit_signup_attr='),
+		),
+	).toBe(false)
+	const gpc = call(previous + '; tryit_signup_attr=s%3Dother', { 'sec-gpc': '1' })
+	expect(gpc.find((cookie) => cookie.startsWith('tryit_signup_attr='))).toContain('Max-Age=0')
+	expect(call(previous, { 'sec-fetch-site': 'cross-site' })).toEqual([])
+})
