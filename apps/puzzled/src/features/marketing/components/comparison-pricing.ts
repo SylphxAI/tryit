@@ -1,3 +1,4 @@
+import { ARCHIVE_WINDOW_DAYS } from '@/features/daily/lib/archive-days'
 import type { selectPricingPlans } from '@/features/plus/lib/pricing-plans'
 import { getAllGameMetadata } from '@/games/registry'
 import { formatPrice, minorUnitsToMajor, type PlanId } from '@/lib/billing/plus'
@@ -46,7 +47,7 @@ export function comparisonPricing(
 			: 'Current Tryit prices are unavailable. Check the pricing page for availability.'
 	const rows: Record<ComparisonPricingRow, string> = {
 		pass: pass
-			? `${pass.name}: ${pass.text} once, no renewal. All ${gameCount} games and every past day.`
+			? `${pass.name}: ${pass.text} once, no renewal. All ${gameCount} games and puzzles from the past ${ARCHIVE_WINDOW_DAYS} days.`
 			: prices.length
 				? 'The 3-Day Pass is not currently listed.'
 				: unavailable,

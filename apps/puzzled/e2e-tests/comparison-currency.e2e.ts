@@ -86,6 +86,13 @@ test('switching currency persists across rivals, locale prefixes and pricing', a
 	const select = page.getByLabel('Currency', { exact: true })
 	await expect(select).toHaveValue('gbp')
 	await expect(page.locator('#side-by-side')).toContainText('3-Day Pass: £3 once')
+	await expect(page.locator('#side-by-side')).toContainText('puzzles from the past 30 days')
+	const archiveFaq = page.locator('#faq details').filter({ hasText: 'Is Tryit a free alternative' })
+	await archiveFaq.locator('summary').click()
+	await expect(archiveFaq.locator('p')).toContainText(
+		'Tryit Plus and the 3-Day Pass both open every game and puzzles from the past 30 days.',
+	)
+	await expect(page.locator('main')).not.toContainText(/every past day/i)
 	await Promise.all([
 		page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
 		select.selectOption('jpy'),

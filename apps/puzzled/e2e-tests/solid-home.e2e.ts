@@ -115,3 +115,54 @@ test('home only marks completion proved for the current viewer and day', async (
 	const anonymous = await request.get('/')
 	expect(await anonymous.text()).not.toContain('data-home-status="solved"')
 })
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+	test(`a late font does not shift Home; language tray motion respects ${reducedMotion}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await page.emulateMedia({ reducedMotion })
+		await page.addInitScript(() => {
+			const shifts: number[] = []
+			Reflect.set(window, 'homeShifts', shifts)
+			new PerformanceObserver(({ getEntries }) => {
+				for (const entry of getEntries() as (PerformanceEntry & {
+					value: number
+					hadRecentInput: boolean
+				})[]) {
+					if (!entry.hadRecentInput) shifts.push(entry.value)
+				}
+			}).observe({ type: 'layout-shift', buffered: true })
+		})
+		const fonts = Promise.withResolvers<void>()
+		await page.route('**/*.woff2', async (route) => {
+			await fonts.promise
+			await route.continue()
+		})
+		try {
+			await page.goto('/', { waitUntil: 'domcontentloaded' })
+			await expect(page.locator('head link[rel="preload"][as="font"]')).toHaveCount(2)
+			await expect(page.locator('[data-day-primary-action]')).toBeInViewport()
+			// Confirm fallback text has painted before delivering either web font.
+			await page.waitForFunction(() =>
+				performance
+					.getEntriesByName('first-contentful-paint')
+					.some(({ startTime }) => startTime > 0),
+			)
+		} finally {
+			fonts.resolve()
+		}
+		await page.evaluate(async () => {
+			await document.fonts.ready
+			await new Promise<void>((done) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => done())),
+			)
+		})
+		expect(await page.evaluate(() => Reflect.get(window, 'homeShifts'))).toEqual([])
+		await page.locator('.site-header-language summary').click()
+		const tray = page.locator('.site-header-language [data-language-options]')
+		await expect(tray).toBeVisible()
+		if (reducedMotion === 'reduce') await expect(tray).toHaveCSS('animation-name', 'none')
+		else await expect(tray).toHaveCSS('animation-duration', '0.18s')
+	})
+}

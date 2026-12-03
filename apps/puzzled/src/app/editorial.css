@@ -40,7 +40,7 @@
 		font-weight: 650;
 		line-height: 1.2;
 		text-decoration: none;
-		transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out);
+		transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
 	}
 	.chrome-control svg { flex-shrink: 0; }
 	.chrome-control:hover,
@@ -67,6 +67,8 @@
 		box-shadow: 0 1px 2px rgb(20 20 19 / 0.09), 0 5px 12px -5px rgb(134 75 14 / 0.32);
 	}
 	.chrome-primary:hover { background-color: var(--color-cta-hover); }
+	.home-featured-card .family-field { background-color: color-mix(in srgb, var(--game-paper) 63%, var(--color-card)); }
+	.dark .home-featured-card .family-field { background-color: color-mix(in srgb, var(--game-paper) 25%, var(--color-card)); }
 	.home-day-grid .editorial-title { font-size: clamp(2.375rem, 1.8rem + 2.35vw, 3.75rem); }
 	@media (width >= 1024px) and (height < 980px) {
 		.home-hero .home-featured-art { aspect-ratio: 16 / 5.5; }
@@ -94,9 +96,34 @@
 	}
 }
 
+/* Small, local motion only. Nothing moves the page or delays an input. */
+@keyframes tray-enter {
+	from { opacity: 0.9; transform: translateY(4px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+/* Keep the board and its hit targets stationary from the first input frame. */
+@keyframes board-enter {
+	from { opacity: 0.94; }
+	to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:is(.site-header, .site-tab-bar) a > svg {
+		transition: color 160ms var(--ease-out), transform 160ms var(--ease-out);
+	}
+	.site-tab-bar a:active > svg { transform: translateY(1px) scale(0.94); }
+	:is(details[open] > [data-language-options], details[open] > [data-header-nav], .chrome-dialog[open]) {
+		animation: tray-enter 180ms var(--ease-out);
+	}
+	[data-play-canvas][data-game-stage="board"] .play-body > :has(.play-board) {
+		animation: board-enter 160ms var(--ease-out);
+	}
+}
+
 @media (prefers-reduced-motion: no-preference) {
 	.editorial-interactive {
-		transition: transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+		transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
 	}
 	@media (hover: hover) {
 		.editorial-interactive:hover {

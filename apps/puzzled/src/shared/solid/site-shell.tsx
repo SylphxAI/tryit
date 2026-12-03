@@ -64,7 +64,10 @@ export function SiteShell(props: ParentProps<{ data: SiteShellData; signedIn?: b
 							>
 								<Menu size={21} aria-hidden="true" />
 							</summary>
-							<div class="absolute top-full left-0 z-10 min-w-40 rounded-xl border border-hairline bg-background p-1.5 shadow-md">
+							<div
+								data-header-nav
+								class="absolute top-full left-0 z-10 min-w-40 rounded-xl border border-hairline bg-background p-1.5 shadow-md"
+							>
 								<For each={props.data.tabs}>
 									{(tab) => (
 										<a

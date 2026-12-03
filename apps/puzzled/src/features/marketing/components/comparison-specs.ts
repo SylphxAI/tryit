@@ -1,3 +1,4 @@
+import { ARCHIVE_WINDOW_DAYS } from '@/features/daily/lib/archive-days'
 import { getAllGameMetadata } from '@/games/registry'
 import type { GameCategory } from '@/games/types'
 import { FAMILY_SEATS } from './catalogue-prices'
@@ -83,12 +84,12 @@ const NEW_PUZZLES_FAQ: MarketingFaqItem = {
 
 const PASS_STRENGTH: ComparisonPoint = {
 	title: 'A pass, not a subscription',
-	body: 'The 3-Day Pass opens every game and every past day for 3 days with one payment and no renewal. Perfect for a long weekend of catching up.',
+	body: `The 3-Day Pass gives you 3 days to play every game and catch up on puzzles from the past ${ARCHIVE_WINDOW_DAYS} days. Pay once, with no renewal.`,
 }
 
 const SOFTWARE = {
 	softwareName: 'Tryit',
-	softwareDescription: `${TOTAL_GAMES} daily word, logic, number and spatial puzzles in one web app. Pick any 3 to play free every day with no account; Tryit Plus opens every game and the full archive.`,
+	softwareDescription: `${TOTAL_GAMES} daily word, logic, number and spatial puzzles in one web app. Pick any 3 to play free every day with no account; Tryit Plus opens every game and puzzles from the past ${ARCHIVE_WINDOW_DAYS} days.`,
 } satisfies Pick<ComparisonSpec, 'softwareName' | 'softwareDescription'>
 
 /**
@@ -259,7 +260,7 @@ export const COMPARISON_SPECS = {
 		faqs: [
 			{
 				question: 'Is Tryit a free alternative to NYT Games?',
-				answer: `Tryit is free to start: pick any 3 of its ${TOTAL_GAMES} daily games every day, with no account and no ads while you play. Tryit Plus or a 3-Day Pass opens every game and the archive. Tryit is independent and not affiliated with The New York Times.`,
+				answer: `Tryit is free to start: pick any 3 of its ${TOTAL_GAMES} daily games every day, with no account and no ads while you play. Tryit Plus and the 3-Day Pass both open every game and puzzles from the past ${ARCHIVE_WINDOW_DAYS} days. Tryit is independent and not affiliated with The New York Times.`,
 			},
 			{
 				question: 'Can I play Wordle, Connections or Spelling Bee on Tryit?',
