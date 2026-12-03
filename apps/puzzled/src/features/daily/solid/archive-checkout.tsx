@@ -11,7 +11,6 @@ import { ARCHIVE_CHECKOUT_TRIGGER, archiveCheckoutPath } from '../lib/archive-ch
 import { ARCHIVE_WINDOW_DAYS } from '../lib/archive-days'
 
 export function ArchiveCheckout(props: {
-	ref: (element: HTMLDialogElement) => void
 	locale: Locale
 	signedIn: boolean
 	selectedDay: string
@@ -27,7 +26,7 @@ export function ArchiveCheckout(props: {
 		)
 	return (
 		<dialog
-			ref={props.ref}
+			id="archive-checkout"
 			aria-labelledby="archive-pass-title"
 			aria-describedby="archive-pass-description"
 			class="chrome-dialog max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]"

@@ -99,6 +99,27 @@ test('archive calendar and category link to the chosen past day without starting
 	expect(progressRequests).toEqual([{}])
 })
 
+test.describe('cold archive unlock before hydration', () => {
+	test.use({ javaScriptEnabled: false })
+
+	test('the first tap opens the price sheet without waiting for JavaScript', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE' })
+		await page.goto('/archive', { waitUntil: 'domcontentloaded' })
+		const trigger = page
+			.locator('[data-archive-unlock]')
+			.getByRole('button', { name: 'Unlock archive' })
+		await trigger.click()
+		const sheet = page.getByRole('dialog', { name: '3-Day Archive Pass' })
+		await expect(sheet).toBeVisible()
+		await expect(sheet.locator('[data-archive-pass-quote]')).toHaveText('€3 once · no renewal')
+		await expect(sheet.getByRole('button', { name: 'Continue to payment' })).toBeDisabled()
+		await sheet.getByRole('button', { name: 'Close' }).click()
+		await expect(sheet).toBeHidden()
+		await expect(trigger).toBeFocused()
+	})
+})
+
 for (const [width, height, country, currency, price, locale] of [
 	[1440, 900, 'FR', 'usd', '$3', 'en-US'],
 	[390, 844, 'DE', 'eur', '€3', 'en-GB'],
