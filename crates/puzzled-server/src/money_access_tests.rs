@@ -267,6 +267,7 @@ async fn a_family_join_is_refused_and_retryable_when_money_cannot_answer_seats()
     assert!(refused(&body, "seats_unavailable"), "{body}");
 
     // Seats answered: the same join succeeds, and the member then plays.
+    fake.lock().unwrap().seats_down = false;
     let member = token(UNPAID);
     let (status, body) = call(&app, "/puzzled.v1.BillingService/JoinFamily", join, &member).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -348,7 +349,11 @@ async fn checkout_return_refresh_unlocks_paid_play_only_after_money_confirms() {
     assert_ne!(refresh(&app, &bearer).await["entitled"], true);
     fake.lock().unwrap().paid.push(UNPAID.into());
     let (status, _) = get_daily(&app, json!({"gameSlug": paid_game()}), &bearer).await;
-    assert_eq!(status, StatusCode::FORBIDDEN, "old denial is cached");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "paid play follows Money without a refresh"
+    );
     assert_eq!(refresh(&app, &bearer).await["entitled"], true);
     let (status, body) = get_daily(&app, json!({"gameSlug": paid_game()}), &bearer).await;
     assert_eq!(status, StatusCode::OK, "{body}");

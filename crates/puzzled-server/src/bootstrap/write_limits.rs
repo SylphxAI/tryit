@@ -22,6 +22,8 @@ const MAX_KEYS: usize = 8192;
 enum Lane {
     Play,
     Checkout,
+    // Graded guesses already have a stricter per-player, per-board budget.
+    Guess,
 }
 
 const ROUTES: &[(&str, Lane, usize)] = &[
@@ -41,10 +43,14 @@ const ROUTES: &[(&str, Lane, usize)] = &[
         Lane::Play,
         4 * 1024,
     ),
-    ("/puzzled.v1.PuzzleService/CheckGuess", Lane::Play, 4 * 1024),
+    (
+        "/puzzled.v1.PuzzleService/CheckGuess",
+        Lane::Guess,
+        4 * 1024,
+    ),
     (
         "/puzzled.v1.PuzzleService/CheckPracticeGuess",
-        Lane::Play,
+        Lane::Guess,
         4 * 1024,
     ),
     (
@@ -94,6 +100,11 @@ impl Default for Budget {
 
 impl Budget {
     fn take(&self, lane: Lane, principal: String, now: Instant) -> bool {
+        let ceiling = match lane {
+            Lane::Play => 120,
+            Lane::Checkout => 12,
+            Lane::Guess => return true,
+        };
         let Ok(mut window) = self.0.counters.lock() else {
             return false;
         };
@@ -105,10 +116,6 @@ impl Budget {
             return false;
         }
         let count = window.1.entry(key).or_default();
-        let ceiling = match lane {
-            Lane::Play => 120,
-            Lane::Checkout => 12,
-        };
         if *count >= ceiling {
             return false;
         }
@@ -136,7 +143,7 @@ pub(super) async fn admit(
         (StatusCode::TOO_MANY_REQUESTS, [("retry-after", "1")], Json(serde_json::json!({"code":"resource_exhausted", "message":"write_budget_exhausted"}))).into_response()
     };
     let semaphore = match lane {
-        Lane::Play => &budget.0.play,
+        Lane::Play | Lane::Guess => &budget.0.play,
         Lane::Checkout => &budget.0.checkout,
     };
     let Ok(_permit) = semaphore.try_acquire() else {
