@@ -1,9 +1,10 @@
 # Public page delivery
 
-TryIt shares complete anonymous GET documents for the game catalogue, passive
-puzzle landings, comparison index, and editorial guides. Locale is part of the
-URL. Home, Archive, priced comparisons and checkout remain private: their
-server-rendered offer prices can depend on the visitor's market or preference.
+TryIt shares complete anonymous GET documents for Home, the game catalogue,
+passive puzzle landings, the comparison index, and editorial guides. Locale
+is part of the URL. Shared Home uses locale-only discovery prices and no
+viewer state. Archive, pricing, priced comparisons and checkout remain private:
+their offers can depend on the visitor's market or preference.
 Account, auth, API writes and query-selected play are never shared.
 
 ## Edge rule
@@ -24,7 +25,9 @@ bypass shared documents first. Verify both repeat-hit and credentialed controls.
 Only a complete 200 HTML response without Set-Cookie can be admitted. The
 origin replaces the request nonce with exact inline-script hashes and byte-
 verified script integrity. Cache life is at most 300 seconds and ends before
-the product-day reset at midnight Asia/Hong_Kong. No stale serving.
+the product-day reset at midnight Asia/Hong_Kong. Home also expires before
+its announcement snapshot becomes stale or a displayed notice ends. Fallback
+Home documents remain private. No stale serving.
 
 The production image publishes only hashed browser assets using its build-only
 secret, through the canonical Sylphx API. Admission requires a successful

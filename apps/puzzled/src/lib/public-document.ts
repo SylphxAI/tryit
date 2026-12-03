@@ -18,6 +18,7 @@ const privateSelectors = [
 export const DOCUMENT_VARY = privateSelectors.join(', ')
 
 const marketInvariantPaths = new Set([
+	'/',
 	'/games',
 	...getGameSlugs().map(gamePath),
 	'/vs',

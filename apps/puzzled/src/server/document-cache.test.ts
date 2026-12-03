@@ -27,9 +27,9 @@ const response = (body = doc, init: ResponseInit = {}) =>
 	})
 const date = new Date('2026-12-03T15:59:54Z')
 
-test('canonical catalogue and all 19 passive landings are eligible in all eight locales', () => {
+test('canonical homes, catalogue and all 19 passive landings are eligible in all eight locales', () => {
 	for (const locale of locales) {
-		for (const path of ['/games', ...getGameSlugs().map(gamePath)]) {
+		for (const path of ['/', '/games', ...getGameSlugs().map(gamePath)]) {
 			expect(isSharedDocumentRequest(request(localizedPath(locale, path)))).toBe(true)
 		}
 	}
@@ -37,7 +37,7 @@ test('canonical catalogue and all 19 passive landings are eligible in all eight 
 
 test('credentialed and dynamic requests never receive shared headers', async () => {
 	const cases = [
-		request('/', {}),
+		request('/?utm_source=fixture'),
 		request('/archive'),
 		request('/zh-TW/archive'),
 		request('/vs/nyt-games'),
@@ -49,7 +49,7 @@ test('credentialed and dynamic requests never receive shared headers', async () 
 		request('/games', { method: 'POST' }),
 		new Request('https://preview.tryit.fun/games'),
 		...DOCUMENT_VARY.split(', ').map((header) =>
-			request('/games', { headers: { [header]: 'synthetic' } }),
+			request('/', { headers: { [header]: 'synthetic' } }),
 		),
 	]
 	for (const req of cases) {
@@ -99,6 +99,27 @@ test('retention gaps, partial renders, explicit private verdicts, cookies and ro
 		const result = await documentResponse(request(), res, lookup, date, () => now)
 		expect(result.headers.get('cache-control')).toBe(PRIVATE_CACHE)
 		expect(result.headers.get('set-cookie')).toBe(res.headers.get('set-cookie'))
+		await result.body?.cancel()
+	}
+})
+
+test('home edge freshness never outlives its data and HSTS survives both cache verdicts', async () => {
+	const hsts = 'max-age=63072000; includeSubDomains; preload'
+	const started = new Date('2026-12-03T08:00:00Z')
+	for (const [expires, policy] of [
+		['Thu, 03 Dec 2026 08:00:03 GMT', 'public, max-age=0, s-maxage=2'],
+		['Thu, 03 Dec 2026 08:00:01 GMT', PRIVATE_CACHE],
+		['invalid', PRIVATE_CACHE],
+	] as const) {
+		const result = await documentResponse(
+			request('/'),
+			response(doc, { headers: { expires, 'strict-transport-security': hsts } }),
+			assetDigest,
+			started,
+			() => started.valueOf() + 1000,
+		)
+		expect(result.headers.get('cache-control')).toStartWith(policy)
+		expect(result.headers.get('strict-transport-security')).toBe(hsts)
 		await result.body?.cancel()
 	}
 })

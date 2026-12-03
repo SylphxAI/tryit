@@ -117,6 +117,21 @@ jobs:
           NODE_ENV: production
           SYLPHX_PUBLIC_URL: https://puzzled.gg
 
+      - name: Reject the retired brand prefix in every built browser JS asset
+        working-directory: apps/puzzled
+        shell: bash
+        run: |
+          shopt -s nullglob
+          assets=(.output/public/_build/assets/*.js)
+          test "${#assets[@]}" -gt 0
+          if grep -ilF -- 'puzzled_' "${assets[@]}"; then
+            echo '::error::Built browser JS contains the retired brand prefix'
+            exit 1
+          else
+            status=$?
+            test "$status" -eq 1
+          fi
+
       - name: Verify the served web build exposes no internal vendor or legacy names
         working-directory: apps/puzzled
         run: |
