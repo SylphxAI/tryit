@@ -102,6 +102,12 @@
 	to { opacity: 1; transform: translateY(0); }
 }
 
+/* Keep the board and its hit targets stationary from the first input frame. */
+@keyframes board-enter {
+	from { opacity: 0.94; }
+	to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
 	:is(.site-header, .site-tab-bar) a > svg {
 		transition: color 160ms var(--ease-out), transform 160ms var(--ease-out);
@@ -111,7 +117,7 @@
 		animation: tray-enter 180ms var(--ease-out);
 	}
 	[data-play-canvas][data-game-stage="board"] .play-body > :has(.play-board) {
-		animation: tray-enter 160ms var(--ease-out);
+		animation: board-enter 160ms var(--ease-out);
 	}
 }
 
