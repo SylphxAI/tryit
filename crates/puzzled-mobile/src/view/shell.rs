@@ -51,10 +51,9 @@ impl Default for Prefs {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Screen {
     #[default]
-    Home,
-    Practice,
-    Daily,
-    Settings,
+    Today,
+    Archive,
+    Stats,
     Paywall,
     Delete,
 }
@@ -71,7 +70,7 @@ pub(super) fn settings(
 ) -> Component {
     let l = current.locale;
     let mut list = vec![
-        heading(l.t("Settings", "設定", "设置")).text_size(36.),
+        super::editorial::display(l.t("Preferences", "設定", "设置"), 23.),
         text(l.t("Appearance", "外觀", "外观")).font_weight(800),
         row![
             secondary(l.t("System", "跟隨系統", "跟随系统"))
@@ -241,7 +240,7 @@ pub(super) fn delete(
         );
     }
     parts.push(
-        secondary(l.t("Cancel", "取消", "取消")).on_press(move |_| screen.set(Screen::Settings)),
+        secondary(l.t("Cancel", "取消", "取消")).on_press(move |_| screen.set(Screen::Stats)),
     );
     column(parts).gap(SpaceRole::Md)
 }
@@ -268,7 +267,7 @@ pub(super) fn paywall(
                 "登入後購買或還原",
                 "登录后购买或恢复",
             ))
-            .on_press(move |_| screen.set(Screen::Settings)),
+            .on_press(move |_| screen.set(Screen::Stats)),
         );
     } else {
         for (sku, title, _) in PRODUCTS {

@@ -19,6 +19,7 @@ pub enum Host {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Error {
     Offline,
+    UncertainStart,
     Rejected(u16),
     Invalid,
 }
@@ -35,6 +36,7 @@ pub fn call(
     let agent = ureq::Agent::config_builder()
         .max_redirects(0)
         .http_status_as_error(false)
+        .timeout_connect(Some(Duration::from_millis(1500)))
         .timeout_global(Some(Duration::from_secs(8)))
         .build()
         .new_agent();

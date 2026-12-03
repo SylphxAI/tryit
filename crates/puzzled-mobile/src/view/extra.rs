@@ -42,6 +42,7 @@ pub(super) fn game(
     entry: Signal<String, Write>,
     dark: bool,
 ) -> Component {
+    let p = editorial::Palette::new(dark);
     let cursor = focus.get();
     let data = &run.data;
     let mut parts = Vec::new();
@@ -85,9 +86,8 @@ pub(super) fn game(
             let next_focus = focus;
             let lens: Vec<_> = letters.iter().map(Vec::len).collect();
             actions.push(entry_row(
-                "crossword-letter",
-                "Letter",
-                "Set",
+                run,
+                p,
                 entry,
                 input.clone(),
                 move |word| Action::Entry(cursor.cell, word),
@@ -196,7 +196,7 @@ pub(super) fn game(
             );
             parts.push(keel::ui::row(panels.collect::<Vec<_>>()).gap(SpaceRole::Md));
             parts.push(text(format!("{} / 9 guesses", guesses.len())));
-            actions.push(word_entry(entry, input.clone()));
+            actions.push(word_entry(run, p, entry, input.clone()));
         }
         Progress::Words(words) => {
             match run.game {
@@ -272,7 +272,7 @@ pub(super) fn game(
             } else {
                 " → "
             })));
-            actions.push(word_entry(entry, input.clone()));
+            actions.push(word_entry(run, p, entry, input.clone()));
         }
         Progress::Groups(groups) => {
             for (name, words) in &groups.solved {
@@ -373,9 +373,8 @@ pub(super) fn game(
                 );
             }
             actions.push(entry_row(
-                "cipher-letter",
-                "Letter",
-                "Set",
+                run,
+                p,
                 entry,
                 input.clone(),
                 move |word| Action::Map(cursor.cipher.clone().unwrap_or_default(), word),
@@ -430,38 +429,41 @@ fn board_actions(input: &Input, check: Option<&str>, clear: bool, undo: bool) ->
 }
 
 fn entry_row(
-    key: &'static str,
-    label: &'static str,
-    submit: &'static str,
+    run: &Run,
+    p: editorial::Palette,
     entry: Signal<String, Write>,
     input: Input,
     action: impl Fn(String) -> Action + 'static,
     after: impl Fn() + 'static,
 ) -> Component {
-    col![
-        keel::ui::kit::text_field(
-            key,
-            entry,
-            keel::ui::kit::TextFieldProps {
-                label: label.into(),
-                ..Default::default()
-            }
-        ),
-        secondary(submit).on_press(move |_| {
-            if input.act(action(entry.get())) {
-                entry.set(String::new());
+    let model = input.rank.model.clone();
+    keyboard::entry(
+        entry,
+        &model,
+        p,
+        keyboard::Layout::for_game(run.game),
+        keyboard::marks(run),
+        true,
+        move |word| {
+            if input.act(action(word)) {
                 after();
+                true
+            } else {
+                false
             }
-        }),
-    ]
-    .gap(SpaceRole::Xs)
+        },
+    )
 }
 
-fn word_entry(entry: Signal<String, Write>, input: Input) -> Component {
+fn word_entry(
+    run: &Run,
+    p: editorial::Palette,
+    entry: Signal<String, Write>,
+    input: Input,
+) -> Component {
     entry_row(
-        "extra-word",
-        "Your word",
-        "Add word",
+        run,
+        p,
         entry,
         input,
         |word| Action::Entry(None, word),

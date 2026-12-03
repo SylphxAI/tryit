@@ -45,6 +45,42 @@ pub struct Snapshot {
     pub daily: Option<(u64, Result<Value, Error>)>,
     pub streak: Option<u64>,
     pub reminder: Option<bool>,
+    pub progress: Option<Value>,
+    pub records: Option<Value>,
+}
+
+impl Snapshot {
+    fn progress_for(&self, day: chrono::NaiveDate) -> Option<&Value> {
+        let progress = self.progress.as_ref()?;
+        (progress["dayKey"].as_str()? == day.to_string()).then_some(progress)
+    }
+    pub fn pick_count(&self, day: chrono::NaiveDate) -> Option<u8> {
+        Some(
+            self.progress_for(day)?["freePicks"]["gameSlugs"]
+                .as_array()
+                .map_or(0, |p| p.len().min(3) as u8),
+        )
+    }
+    pub fn picked(&self, day: chrono::NaiveDate, game: crate::practice::Game) -> bool {
+        self.progress_for(day)
+            .and_then(|v| v["freePicks"]["gameSlugs"].as_array())
+            .is_some_and(|p| p.iter().any(|slug| slug.as_str() == Some(game.slug())))
+    }
+    pub fn completion(
+        &self,
+        day: chrono::NaiveDate,
+        game: crate::practice::Game,
+    ) -> Option<(bool, Option<u64>)> {
+        let completed = self.progress_for(day)?["games"]
+            .as_array()?
+            .iter()
+            .find(|g| g["gameSlug"].as_str() == Some(game.slug()) && g["hasCompleted"] == true)?;
+        let result = &completed["completedSession"];
+        Some((
+            result["status"] == "won",
+            crate::practice::completion_time(result),
+        ))
+    }
 }
 
 #[derive(Clone)]
@@ -64,7 +100,6 @@ pub enum Intent {
 
 #[derive(Clone)]
 pub enum Daily {
-    Catalog,
     Open {
         game: String,
         difficulty: String,
@@ -84,6 +119,7 @@ enum Job {
     Access,
     Verify(Vec<Proof>, Option<String>, bool),
     Daily(u64, Daily),
+    Progress,
 }
 struct Proof {
     product: ProductId,
@@ -98,7 +134,12 @@ enum Done {
     IapAccount(String, Result<String, Error>),
     Access(Result<bool, Error>),
     Verify(Vec<Proof>, Result<bool, Error>),
-    Daily(u64, Result<Value, Error>, Option<u64>),
+    Daily(u64, Result<Value, Error>, bool),
+    Progress {
+        progress: Option<Value>,
+        streak: Option<u64>,
+        records: Option<Value>,
+    },
 }
 
 pub struct Native {
@@ -176,6 +217,7 @@ impl Native {
             otp_sent: None,
         };
         result.send(Job::Load);
+        result.send(Job::Progress);
         result
     }
 
@@ -424,6 +466,7 @@ impl Native {
                         "Signed in. Sync guest progress to finish moving your games."
                     };
                     self.send(Job::Access);
+                    self.send(Job::Progress);
                 } else {
                     self.ui.message = "Could not finish sign-in. Check the code or try again.";
                 }
@@ -431,6 +474,7 @@ impl Native {
             Done::Adopt(result) => {
                 self.ui.busy = false;
                 self.ui.message = if result.is_ok() {
+                    self.send(Job::Progress);
                     "Guest progress is synced."
                 } else {
                     "Couldn't sync guest progress. Please retry."
@@ -441,6 +485,9 @@ impl Native {
                 if server_erased || result.is_ok() {
                     self.ui.signed_in = false;
                     self.ui.entitled = false;
+                    self.ui.progress = None;
+                    self.ui.records = None;
+                    self.ui.streak = None;
                     self.pending.clear();
                     self.awaiting_proof = None;
                     self.app_jws = None;
@@ -507,10 +554,25 @@ impl Native {
                     self.ui.message = "The purchase could not be verified. Use Restore Purchases to retry; don't buy it again.";
                 }
             }
-            Done::Daily(id, reply, streak) => {
+            Done::Daily(id, reply, sync) => {
                 self.ui.daily = Some((id, reply));
-                if streak.is_some() {
-                    self.ui.streak = streak;
+                if sync {
+                    self.send(Job::Progress);
+                }
+            }
+            Done::Progress {
+                progress,
+                streak,
+                records,
+            } => {
+                if let Some(value) = progress {
+                    self.ui.progress = Some(value);
+                }
+                if let Some(value) = streak {
+                    self.ui.streak = Some(value);
+                }
+                if let Some(value) = records {
+                    self.ui.records = Some(value);
                 }
             }
         }
@@ -726,35 +788,75 @@ fn drive(requests: mpsc::Receiver<Job>, replies: mpsc::Sender<Done>) {
                 Done::Verify(proofs, result)
             }
             Job::Daily(n, action) => {
-                let mut streak = None;
-                let result = if matches!(action, Daily::Catalog) {
-                    let response = api::call(Host::Game, "GET", "/v1/daily", None, None, None);
-                    if let Ok(id) = account()
-                        && (id.token().is_some() || id.guest().is_some())
-                    {
-                        streak = read_streak(&id);
-                    }
-                    response
-                } else {
-                    account().and_then(|mut id|{
-                        id.ensure_guest()?;
-                        let result=match action {
-                            Daily::Catalog=>unreachable!(),
-                            Daily::Open{game,difficulty,day}=>{
-                                let request=json!({"gameSlug":game,"difficulty":difficulty,"puzzleDate":day});
-                                let preview=api::rpc("PuzzleService/GetDaily",request.clone(),id.token(),id.guest())?;
-                                if preview["requiresStart"]==true {
-                                    api::rpc("PuzzleService/StartDaily",request,id.token(),id.guest())?.get("daily").cloned().ok_or(Error::Invalid)
-                                } else {Ok(preview)}
+                let mut sync = matches!(action, Daily::Open { .. } | Daily::Finish(_));
+                let reply = account().and_then(|mut id| {
+                    id.ensure_guest()?;
+                    let rpc = |method, request| api::rpc(method, request, id.token(), id.guest());
+                    match action {
+                        Daily::Open { game, difficulty, day } => {
+                            let request = json!({"gameSlug":game,"difficulty":difficulty,"puzzleDate":day});
+                            let preview = rpc("PuzzleService/GetDaily", request.clone())?;
+                            if preview["hasCompleted"] == true || preview["stub"] == true {
+                                return Ok(preview);
                             }
-                            Daily::Grade(payload)=>api::rpc("PuzzleService/CheckGuess",payload,id.token(),id.guest()).and_then(|v| serde_json::from_str(v["resultJson"].as_str().ok_or(Error::Invalid)?).map_err(|_|Error::Invalid)),
-                            Daily::Finish(payload)=>api::rpc("PuzzleService/SubmitGuess",payload,id.token(),id.guest()),
-                        };
-                        if result.as_ref().is_ok_and(|r| r["valid"]==true){streak=read_streak(&id);}
-                        result
-                    })
-                };
-                Done::Daily(n, result, streak)
+                            // Start also sets the authoritative clock on boards already picked
+                            // on the web or opened under Plus. It never resets an existing clock.
+                            rpc("PuzzleService/StartDaily", request)
+                                .map_err(|error| if error == Error::Offline { Error::UncertainStart } else { error })?
+                                .get("daily").cloned().ok_or(Error::Invalid)
+                        }
+                        Daily::Grade(payload) => rpc("PuzzleService/CheckGuess", payload).and_then(|v| {
+                            serde_json::from_str(v["resultJson"].as_str().ok_or(Error::Invalid)?).map_err(|_| Error::Invalid)
+                        }),
+                        Daily::Finish(payload) => {
+                            let lookup = json!({"gameSlug":payload["gameSlug"],"difficulty":payload["difficulty"],"puzzleDate":payload["puzzleDate"]});
+                            let result = rpc("PuzzleService/SubmitGuess", payload);
+                            if result.as_ref().is_ok_and(|v| v["valid"] == true) || result == Err(Error::Rejected(409)) {
+                                // Recover the authoritative elapsed time, including if the previous
+                                // response was lost after the server committed the same finish.
+                                if let Ok(board) = rpc("PuzzleService/GetDaily", lookup)
+                                    && board["hasCompleted"] == true
+                                    && let Some(mut accepted) = board.get("completedSession").cloned()
+                                {
+                                    accepted["valid"] = json!(true);
+                                    return Ok(accepted);
+                                }
+                            }
+                            result
+                        }
+                    }
+                });
+                sync &= reply.is_ok();
+                Done::Daily(n, reply, sync)
+            }
+            Job::Progress => {
+                if let Ok(id) = account() {
+                    let rpc = |method, body| api::rpc(method, body, id.token(), id.guest());
+                    let games: Vec<_> = crate::practice::Game::ALL
+                        .into_iter()
+                        .map(|g| g.slug())
+                        .collect();
+                    let progress =
+                        rpc("PuzzleService/GetTodayProgress", json!({"gameSlugs":games})).ok();
+                    let known = id.token().is_some() || id.guest().is_some();
+                    let streak = if known { read_streak(&id) } else { None };
+                    let records = if known {
+                        rpc("StatsService/GetUserStats", json!({})).ok()
+                    } else {
+                        None
+                    };
+                    Done::Progress {
+                        progress,
+                        streak,
+                        records,
+                    }
+                } else {
+                    Done::Progress {
+                        progress: None,
+                        streak: None,
+                        records: None,
+                    }
+                }
             }
         };
         if replies.send(reply).is_err() {
