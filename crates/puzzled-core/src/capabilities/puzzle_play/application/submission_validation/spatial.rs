@@ -16,7 +16,7 @@ struct BlockSlideSubmission {
     move_count: u32,
 }
 
-pub(super) fn block_slide(
+pub(in crate::capabilities::puzzle_play) fn block_slide(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -83,7 +83,7 @@ fn parse_number_path_clues(puzzle_data: &Value) -> Option<Vec<Vec<Option<u32>>>>
     Some(grid)
 }
 
-pub(super) fn number_path(
+pub(in crate::capabilities::puzzle_play) fn number_path(
     puzzle_data: &Value,
     _solution: &Value,
     env: &SubmissionEnvelope,
@@ -195,7 +195,7 @@ fn parse_pip_place_puzzle(
     })
 }
 
-pub(super) fn pip_place(
+pub(in crate::capabilities::puzzle_play) fn pip_place(
     puzzle_data: &Value,
     _solution: &Value,
     env: &SubmissionEnvelope,

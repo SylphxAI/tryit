@@ -128,7 +128,7 @@ impl PuzzleConnectService {
         }
         let billing_user = platform.as_ref().map(|identity| identity.user_id.as_str());
         let admission = self
-            .enforce_play_access(&ctx, billing_user, game_slug, date)
+            .enforce_play_access(&ctx, billing_user, game_slug, date, today)
             .await?;
         let difficulty = {
             let d = req.difficulty.trim();

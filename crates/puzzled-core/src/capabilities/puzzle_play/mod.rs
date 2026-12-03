@@ -3,6 +3,7 @@
 pub mod application;
 pub mod domain;
 pub mod generate;
+mod registry;
 
 pub use application::game_flows;
 pub use domain::arithmo;

@@ -34,11 +34,6 @@ pub(super) async fn get_subscription(
     }
     let request = request.to_owned_message();
     let money = billing.state.money.as_ref();
-    if let Some(money) = money.filter(|_| request.refresh) {
-        for subj in billing.player_subjects(&identity.user_id).await {
-            money.refresh_grants(&subj);
-        }
-    }
     let entitlement = service::access(pool, money, &identity.user_id)
         .await
         .map_err(internal("subscription_unavailable"))?;

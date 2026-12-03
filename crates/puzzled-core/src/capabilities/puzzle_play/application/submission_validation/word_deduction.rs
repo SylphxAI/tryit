@@ -16,7 +16,7 @@ struct WordGuessSubmission {
     guesses: Vec<String>,
 }
 
-pub(super) fn word_guess(
+pub(in crate::capabilities::puzzle_play) fn word_guess(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -52,7 +52,7 @@ struct QuadWordsSubmission {
     solved_boards: Option<Vec<bool>>,
 }
 
-pub(super) fn quad_words(
+pub(in crate::capabilities::puzzle_play) fn quad_words(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -154,7 +154,7 @@ fn cryptogram_required_letters(
     }
 }
 
-pub(super) fn cryptogram(
+pub(in crate::capabilities::puzzle_play) fn cryptogram(
     puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,

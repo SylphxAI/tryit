@@ -159,7 +159,7 @@ impl PuzzleConnectService {
         }
 
         let admission = self
-            .enforce_play_access(ctx, billing_user, game_slug, puzzle_date)
+            .enforce_play_access(ctx, billing_user, game_slug, puzzle_date, today)
             .await?;
 
         // The stored puzzle for this day, generated and stored first on a miss

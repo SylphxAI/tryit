@@ -116,12 +116,20 @@ pub(crate) async fn record(
     tx.commit().await.map_err(unavailable)
 }
 
+// A verified full void is terminal even if the purchase snapshot has not caught up.
+// This also handles a void arriving before a purchase is first projected.
+pub(crate) async fn void(pool: &PgPool, provider: &str, token: &str) -> Result<()> {
+    sqlx::query("INSERT INTO store_voids (provider, receipt_hash) VALUES ($1, $2) ON CONFLICT (provider, receipt_hash) DO UPDATE SET receipt_hash = EXCLUDED.receipt_hash")
+        .bind(provider).bind(fingerprint(token)).execute(pool).await.map_err(unavailable)?;
+    Ok(())
+}
+
 pub(crate) async fn active(
     pool: &PgPool,
     user_id: &str,
     family_owner: bool,
     now: DateTime<Utc>,
 ) -> std::result::Result<bool, sqlx::Error> {
-    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM store_purchases WHERE user_id = $1::uuid AND NOT revoked AND NOT detached AND starts_at <= $2 AND expires_at > $2 AND (NOT $3 OR (ownership = 'PURCHASED' AND sku IN ('tryit_family_monthly','tryit_family_annual'))))")
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM store_purchases WHERE user_id = $1::uuid AND NOT revoked AND NOT detached AND NOT EXISTS (SELECT 1 FROM store_voids v WHERE v.provider = store_purchases.provider AND v.receipt_hash = store_purchases.receipt_hash) AND starts_at <= $2 AND expires_at > $2 AND (NOT $3 OR (ownership = 'PURCHASED' AND sku IN ('tryit_family_monthly','tryit_family_annual'))))")
         .bind(user_id).bind(now).bind(family_owner).fetch_one(pool).await
 }

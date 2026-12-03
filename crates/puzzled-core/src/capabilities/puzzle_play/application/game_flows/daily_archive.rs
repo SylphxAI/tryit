@@ -6,8 +6,7 @@ use serde_json::Value;
 
 use super::types::RouteDifficulty;
 use crate::capabilities::puzzle_play::daily_time::{
-    expand_archive_dates, get_puzzle_number, is_valid_archive_date, parse_date_yyyy_mm_dd,
-    puzzle_date_string_utc,
+    expand_archive_dates, get_puzzle_number, puzzle_date_string_utc,
 };
 use crate::capabilities::puzzle_play::game_slugs::is_valid_game_slug;
 
@@ -69,67 +68,6 @@ pub fn build_daily_status(
         mode: "daily",
         slice: "api-v1-hono-monolith",
     })
-}
-
-/// Archive access policy (premium + past date).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ArchiveAccessError {
-    NotPremium,
-    UnknownGame,
-    InvalidDate,
-    FutureOrToday,
-    AlreadyPlayed,
-}
-
-impl ArchiveAccessError {
-    #[must_use]
-    pub fn message(&self) -> &'static str {
-        match self {
-            Self::NotPremium => "Archive access requires premium subscription",
-            Self::UnknownGame => "Unknown game",
-            Self::InvalidDate => "Invalid date",
-            Self::FutureOrToday => "Cannot access future puzzles",
-            Self::AlreadyPlayed => "Already played this archive puzzle",
-        }
-    }
-
-    #[must_use]
-    pub fn status_code(&self) -> u16 {
-        match self {
-            Self::NotPremium => 403,
-            Self::UnknownGame => 404,
-            Self::AlreadyPlayed => 409,
-            _ => 400,
-        }
-    }
-}
-
-/// Validate archive-puzzle access (pure).
-///
-/// # Errors
-///
-/// Returns [`ArchiveAccessError`] when policy rejects the request.
-pub fn check_archive_access(
-    game_slug: &str,
-    date: &str,
-    today: NaiveDate,
-    is_premium: bool,
-    already_played: bool,
-) -> Result<NaiveDate, ArchiveAccessError> {
-    if !is_premium {
-        return Err(ArchiveAccessError::NotPremium);
-    }
-    if !is_valid_game_slug(game_slug) {
-        return Err(ArchiveAccessError::UnknownGame);
-    }
-    let d = parse_date_yyyy_mm_dd(date).map_err(|_| ArchiveAccessError::InvalidDate)?;
-    if !is_valid_archive_date(d, today) {
-        return Err(ArchiveAccessError::FutureOrToday);
-    }
-    if already_played {
-        return Err(ArchiveAccessError::AlreadyPlayed);
-    }
-    Ok(d)
 }
 
 /// Build archive-dates calendar with played flags (pure).

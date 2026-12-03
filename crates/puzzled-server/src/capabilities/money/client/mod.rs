@@ -21,12 +21,11 @@ use serde_json::Value;
 use crate::shared::public_origin::{parse_public_origin, DEFAULT_PUBLIC_URL};
 
 use self::catalog::CatalogSlot;
-use self::entitlements::GrantCache;
 use self::transport::REQUEST_TIMEOUT;
 
 pub use self::catalog::CATALOG_CACHE_TTL;
 pub use self::checkout::{ClaimedCheckout, CreatedCheckout};
-pub use self::entitlements::{Grant, DENIED_CACHE_TTL, FAILED_CACHE_TTL, GRANT_CACHE_TTL};
+pub use self::entitlements::Grant;
 pub use self::error::MoneyError;
 pub use self::subscriptions::Subscription;
 pub use self::transport::resolve_env_url;
@@ -49,7 +48,6 @@ pub struct Money {
     secret_key: String,
     publishable_key: Option<String>,
     public_url: String,
-    grants: Arc<Mutex<GrantCache>>,
     catalog: Arc<Mutex<CatalogSlot>>,
 }
 
@@ -146,7 +144,6 @@ impl Money {
             secret_key: secret_key.to_string(),
             publishable_key: None,
             public_url: public_url.trim_end_matches('/').to_string(),
-            grants: Arc::default(),
             catalog: Arc::default(),
         }
     }

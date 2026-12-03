@@ -50,11 +50,21 @@ pub(super) async fn join_family(
         &owner,
         &identity.user_id,
         max_members(billing, &owner).await?,
+        &code,
+        crate::capabilities::identity_access::adapters::auth_session::verified_identity(
+            ctx.headers(),
+        )
+        .is_some(),
     )
     .await
     .map_err(internal("family_unavailable"))?
     {
         Ok(()) => Response::ok(JoinFamilyResponse::default()),
+        Err(JoinRefused::InviteChanged) => Err(not_found()),
+        Err(JoinRefused::AccountGone) => Err(ConnectError::new(
+            ErrorCode::Unauthenticated,
+            "identity_required",
+        )),
         Err(JoinRefused::Full) => Err(ConnectError::new(
             ErrorCode::ResourceExhausted,
             "family_full",

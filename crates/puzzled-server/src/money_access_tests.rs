@@ -1,7 +1,7 @@
 //! The play gate through the router with Sylphx Money as the only source of
 //! access: a paid user plays a fourth game and the archive, an unpaid user who
 //! has used today's three free picks is refused with `plus_required`, and
-//! Money being unreachable locks nothing.
+//! Money outages cannot unlock paid content or block a free pick.
 //! Needs `PUZZLED_TEST_DATABASE_URL` (CI sets it).
 
 use std::sync::{Arc, Mutex};
@@ -93,6 +93,13 @@ async fn spawn_money(fake: Fake) -> Money {
     )
 }
 
+fn archive_day() -> String {
+    puzzled_core::puzzle_play::daily_time::product_day_key(chrono::Utc::now())
+        .pred_opt()
+        .unwrap()
+        .to_string()
+}
+
 async fn get_daily(app: &Router, body: Value, bearer: &str) -> (StatusCode, Value) {
     let response = app
         .clone()
@@ -157,7 +164,7 @@ async fn money_alone_decides_who_plays_paid_games_and_the_archive() {
     fake.lock().unwrap().paid.push(PAID.to_string());
     let money = spawn_money(fake.clone()).await;
     let app = router(AppState::new(Some(pool.clone())).with_money(Some(money)));
-    let archive = json!({"gameSlug": free_game(), "puzzleDate": "2026-01-01"});
+    let archive = json!({"gameSlug": free_game(), "puzzleDate": archive_day()});
 
     // Paid: a Plus-only game and the archive both open.
     let paid_token = token(PAID);
@@ -181,14 +188,13 @@ async fn money_alone_decides_who_plays_paid_games_and_the_archive() {
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
     assert!(refused(&body, "plus_required_archive"), "{body}");
 
-    // Money unreachable: it cannot vouch for anyone, so nothing free today is
-    // locked (Money's outage never takes content away); the free daily puzzle
-    // never reads billing and still plays.
+    // Billing failure is not a grant. Free picks still bypass billing.
     fake.lock().unwrap().down = true;
     let outage_token = token(OUTAGE);
     spend_free_picks(&pool, OUTAGE).await;
     let (status, body) = get_daily(&app, json!({"gameSlug": paid_game()}), &outage_token).await;
-    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert!(refused(&body, "plus_required"), "{body}");
     let (status, _) = get_daily(&app, json!({"gameSlug": free_game()}), &outage_token).await;
     assert_eq!(status, StatusCode::OK);
 }
@@ -261,13 +267,7 @@ async fn a_family_join_is_refused_and_retryable_when_money_cannot_answer_seats()
     assert!(refused(&body, "seats_unavailable"), "{body}");
 
     // Seats answered: the same join succeeds, and the member then plays.
-    // The failed check is remembered for FAILED_CACHE_TTL; wait it out.
     fake.lock().unwrap().seats_down = false;
-    tokio::time::sleep(
-        crate::capabilities::money::client::FAILED_CACHE_TTL
-            + std::time::Duration::from_millis(300),
-    )
-    .await;
     let member = token(UNPAID);
     let (status, body) = call(&app, "/puzzled.v1.BillingService/JoinFamily", join, &member).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -349,13 +349,17 @@ async fn checkout_return_refresh_unlocks_paid_play_only_after_money_confirms() {
     assert_ne!(refresh(&app, &bearer).await["entitled"], true);
     fake.lock().unwrap().paid.push(UNPAID.into());
     let (status, _) = get_daily(&app, json!({"gameSlug": paid_game()}), &bearer).await;
-    assert_eq!(status, StatusCode::FORBIDDEN, "old denial is cached");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "paid play follows Money without a refresh"
+    );
     assert_eq!(refresh(&app, &bearer).await["entitled"], true);
     let (status, body) = get_daily(&app, json!({"gameSlug": paid_game()}), &bearer).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let (status, body) = get_daily(
         &app,
-        json!({"gameSlug": free_game(), "puzzleDate": "2026-01-01"}),
+        json!({"gameSlug": free_game(), "puzzleDate": archive_day()}),
         &bearer,
     )
     .await;

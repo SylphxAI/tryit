@@ -84,7 +84,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             info!("Sylphx Money configured: entitlements, checkout and prices come from Money")
         }
         None => {
-            info!("Sylphx Money not configured: Puzzled Plus is not on sale and nothing is locked")
+            info!("Sylphx Money not configured: Plus purchase offers unavailable")
         }
     }
     let state = AppState::new(pool).with_money(money);

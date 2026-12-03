@@ -83,10 +83,44 @@ value = "cor_01a221e9b1657e01ac307bd76795337f"
 [env.PUZZLED_REVERSE_TRIAL]
 value = "on"
 
+# Runtime secret bindings are projected only into services that list them.
+[env.EMAIL_UNSUBSCRIBE_SECRET]
+from_secret = "EMAIL_UNSUBSCRIBE_SECRET"
+
+[env.SYLPHX_MONEY_API_KEY]
+from_secret = "SYLPHX_MONEY_API_KEY"
+
 [[services]]
 name = "web"
 instance_type = "micro"
 port = 3000
+# Request-driven service; allow a replacement replica without reserving idle capacity.
+max_instances = 2
+env_isolation = "strict"
+env = [
+  "API_INTERNAL_URL",
+  "PUZZLED_PUBLIC_URL",
+  "PUZZLED_REVERSE_TRIAL",
+  "SYLPHX_PUBLIC_URL",
+  "SYLPHX_API_URL",
+  "SYLPHX_ENVIRONMENT_TYPE",
+  "SYLPHX_AUTH_URL",
+  "SYLPHX_AUTH_SECRET_KEY",
+  "SYLPHX_API_KEY",
+  "SYLPHX_AUTH_ORGANIZATION_ID",
+  "SYLPHX_PUBLISHABLE_KEY",
+  "SYLPHX_SERVICE_NAME",
+  "SYLPHX_GIT_COMMIT_SHA",
+  "GA_MEASUREMENT_ID",
+  "GOOGLE_ADS_ID",
+  "GOOGLE_ADS_PURCHASE_LABEL",
+  "META_PIXEL_ID",
+  "EVENTS_API_ORIGIN",
+  "EVENTS_API_KEY",
+  "ADS_ADSENSE_CLIENT_ID",
+  "ADS_SLOT_ID",
+  "LOG_LEVEL",
+]
 # Readiness answers from the Nitro process and calls nothing. Probing "/"
 # rendered the home page (about 20 api reads) every 5 seconds.
 health = { path = "/api/health" }
@@ -103,6 +137,58 @@ connect = { services = ["api"] }
 name = "api"
 instance_type = "nano"
 port = 8080
+# Request-driven service; allow a replacement replica without reserving idle capacity.
+max_instances = 2
+env_isolation = "strict"
+env = [
+  "DATABASE_URL",
+  "POSTGRES_URL",
+  "PUZZLED_HTTP_PORT",
+  "PUZZLED_PUBLIC_URL",
+  "PUZZLED_REVERSE_TRIAL",
+  "PUZZLED_ENV",
+  "PUZZLED_ADMIN_CUSTOMER_ORGANIZATION_ID",
+  "PUZZLED_METRICS_CUSTOMER_ORGANIZATION_ID",
+  "PUZZLED_GUEST_START_WRITERS_VERIFIED_AT",
+  "SYLPHX",
+  "SYLPHX_API_URL",
+  "SYLPHX_API_KEY",
+  "SYLPHX_SERVICE_NAME",
+  "SYLPHX_SERVICE_PRIVATE_ORIGIN",
+  "SYLPHX_GIT_COMMIT_SHA",
+  "SYLPHX_ENVIRONMENT_TYPE",
+  "SYLPHX_AUTH_URL",
+  "SYLPHX_AUTH_ORGANIZATION_ID",
+  "SYLPHX_AUTH_SECRET_KEY",
+  "SYLPHX_PUBLISHABLE_KEY",
+  "SYLPHX_MONEY_API_KEY",
+  "EMAIL_UNSUBSCRIBE_SECRET",
+  "VAPID_PRIVATE_KEY",
+  "VAPID_PUBLIC_KEY",
+  "VAPID_SUBJECT",
+  "EVENTS_API_KEY",
+  "EVENTS_API_ORIGIN",
+  "EVENTS_EMAIL_CONNECTOR_ID",
+  "EVENTS_EMAIL_FROM",
+  "TRYIT_URL",
+  "TRYIT_NATIVE_GUEST_KEY",
+  "TRYIT_ANDROID_SHA256_FINGERPRINTS",
+  "TRYIT_APPLE_APP_ID",
+  "TRYIT_IOS_APP_ID_PREFIX",
+  "TRYIT_APPLE_IAP_ENVIRONMENT",
+  "TRYIT_PLAY_IAP_ENVIRONMENT",
+  "TRYIT_PLAY_RTDN_AUDIENCE",
+  "TRYIT_PLAY_RTDN_EMAIL",
+  "TRYIT_PLAY_SERVICE_ACCOUNT_JSON",
+  "COMPUTE_TICK_RECEIPT_JWKS_URL",
+  "PLATFORM_JWKS_URL",
+  "PLATFORM_JWT_AUDIENCE",
+  "PLATFORM_JWT_ISSUER",
+  "PUZZLED_CHECKOUT_ENVIRONMENT",
+  "PUZZLED_CHECKOUT_FIXTURE_KEY",
+  "PUZZLED_CHECKOUT_FIXTURE_SUBJECT",
+  "PUZZLED_FIXTURE_AUTH_READ_KEY",
+]
 # Public API and signed Compute callbacks route to Rust.
 path_prefixes = [
   "/v1/guest/session",
@@ -138,13 +224,6 @@ watch_paths = [
   "Cargo.lock",
   "sylphx.toml",
 ]
-
-# Dedicated email-link verification key; the web route needs only API_INTERNAL_URL.
-[services.env.EMAIL_UNSUBSCRIBE_SECRET]
-from_secret = "EMAIL_UNSUBSCRIBE_SECRET"
-
-[services.env.SYLPHX_MONEY_API_KEY]
-from_secret = "SYLPHX_MONEY_API_KEY"
 
 [services.health]
 mode = "http"

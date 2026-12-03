@@ -116,7 +116,7 @@ async fn a_refusal_logs_the_problem_reason_and_processor_code() {
         }),
     )
     .await;
-    let error = money.check_uncached(USER, "premium").await.unwrap_err();
+    let error = money.try_check(USER, "premium").await.unwrap_err();
     let text = error.to_string();
     assert!(text.contains("INVALID_STATE"), "{text}");
     assert!(text.contains("reason=processor_refused"), "{text}");

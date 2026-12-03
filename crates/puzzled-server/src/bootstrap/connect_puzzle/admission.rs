@@ -1,10 +1,8 @@
-use chrono::{NaiveDate, Utc};
+use chrono::NaiveDate;
 use connectrpc::{ConnectError, ErrorCode, RequestContext};
 use tracing::warn;
 
-use puzzled_core::billing_access::policy::play_access;
 use puzzled_core::identity_policy::guest_day_id::user_id_to_storage_uuid;
-use puzzled_core::puzzle_play::daily_time::product_day_key;
 
 use super::{PuzzleConnectService, TRACE_TARGET};
 use crate::bootstrap::identity::RequestAccess;
@@ -14,7 +12,7 @@ use crate::capabilities::puzzle_play::adapters::daily_free_picks::{self, Picks};
 /// How a request for a puzzle was admitted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Admission {
-    /// Open without spending a pick: Plus, sales closed, Money unanswerable,
+    /// Open without spending a pick: Plus, sales closed,
     /// or a game already picked today.
     Open,
     /// Today's game on a free pick not yet taken; active play claims it.
@@ -49,23 +47,27 @@ impl PuzzleConnectService {
         user_id: Option<&str>,
         game_slug: &str,
         date: NaiveDate,
+        today: NaiveDate,
     ) -> Result<Admission, ConnectError> {
-        let today = product_day_key(Utc::now());
         if date > today {
             return Err(ConnectError::new(
                 ErrorCode::InvalidArgument,
                 "future_puzzle_date",
             ));
         }
+        if (today - date).num_days() > crate::capabilities::daily_pipeline::ARCHIVE_DAYS {
+            return Err(ConnectError::new(ErrorCode::NotFound, "puzzle_unavailable"));
+        }
         let is_today = date == today;
         if is_today {
             match self.read_picks(ctx, user_id, game_slug, today).await {
                 Ok(picks) => return self.admit_today_from_picks(user_id, picks).await,
                 Err(error) => {
-                    // Keep the free floor open: the claim on write, under the
-                    // player's lock, is the authority.
-                    warn!(target: TRACE_TARGET, %error, "free pick read failed; the write claim decides");
-                    return Ok(Admission::FreePick);
+                    warn!(target: TRACE_TARGET, %error, "free pick read failed");
+                    return Err(ConnectError::new(
+                        ErrorCode::Unavailable,
+                        "free_picks_unavailable",
+                    ));
                 }
             }
         }
@@ -147,8 +149,7 @@ impl PuzzleConnectService {
     /// The paid part of the gate: sales, the Plus entitlement, and the Money
     /// outage policy.
     async fn paid_access(&self, user_id: Option<&str>, is_today: bool) -> Result<(), ConnectError> {
-        let sales_open = self.state.sales_open().await;
-        if !sales_open {
+        if matches!(self.state.try_sales_open().await, Ok(false)) {
             return Ok(());
         }
         let entitled = match (user_id, &self.state.pool) {
@@ -163,28 +164,17 @@ impl PuzzleConnectService {
             }
             _ => false,
         };
-        // Money unreachable: it cannot vouch for anyone, so nothing that is
-        // open today is locked behind it.
-        if !entitled {
-            if let (Some(uid), Some(money)) = (user_id, self.state.money.as_ref()) {
-                if money
-                    .try_check(uid, crate::capabilities::money::access::FEATURE_PLUS)
-                    .await
-                    .is_err()
-                {
-                    // Intended: player experience over a small leak while Money
-                    // is down. Counted so an outage-long free ride is visible.
-                    tracing::warn!(
-                        target: TRACE_TARGET,
-                        event = "money_entitlement_unanswerable_allowed",
-                        feature = crate::capabilities::money::access::FEATURE_PLUS,
-                        "Money could not answer the Plus check; play allowed"
-                    );
-                    return Ok(());
-                }
-            }
+        if entitled {
+            Ok(())
+        } else {
+            Err(ConnectError::new(
+                ErrorCode::PermissionDenied,
+                if is_today {
+                    "plus_required"
+                } else {
+                    "plus_required_archive"
+                },
+            ))
         }
-        play_access(sales_open, entitled, is_today, false)
-            .map_err(|denied| ConnectError::new(ErrorCode::PermissionDenied, denied.code()))
     }
 }

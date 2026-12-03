@@ -41,13 +41,7 @@ pub mod word_ladder;
 pub mod word_search;
 
 /// Games with a daily difficulty choice (one puzzle per difficulty per day).
-pub const DIFFICULTY_GAMES: [&str; 5] = [
-    "block-slide",
-    "crowns",
-    "killer-sudoku",
-    "nonogram",
-    "sudoku",
-];
+pub const DIFFICULTY_GAMES: [&str; 5] = super::registry::DIFFICULTY_SLUGS;
 
 /// Difficulties of a difficulty game, in seed-offset order.
 pub const DIFFICULTIES: [&str; 3] = ["easy", "medium", "hard"];
@@ -73,11 +67,9 @@ pub const DAILY_SEED_V2_START: NaiveDate = match NaiveDate::from_ymd_opt(2026, 1
 /// Current board algorithm, independent of the forward-only seed version.
 #[must_use]
 fn current_generator_version(game_slug: &str) -> &'static str {
-    match super::domain::game_slugs::canonicalize_game_slug(game_slug) {
-        "crossword" => GENERATOR_CROSSWORD_V2,
-        "nonogram" => GENERATOR_NONOGRAM_V2,
-        _ => GENERATOR_V1,
-    }
+    super::registry::game(game_slug)
+        .and_then(|game| game.upgraded)
+        .map_or(GENERATOR_V1, |(version, _)| version)
 }
 
 /// Only board algorithm upgrades are eligible for same-seed refresh.
@@ -146,93 +138,64 @@ fn generate_seeded_as(
     seed: i64,
     difficulty: Option<&str>,
 ) -> Result<(Value, Value), String> {
-    use super::domain::{
-        crossword_generate::generate_crossword_puzzle, crossword_v2::generate_crossword_puzzle_v2,
-        queens_generate::try_generate_queens_puzzle_with_size, sudoku::generate_sudoku_puzzle,
-        word_groups_generate::generate_word_groups_puzzle,
-        word_guess_generate::generate_word_guess_puzzle,
-    };
-    use crate::SudokuDifficulty;
     let slug = super::domain::game_slugs::canonicalize_game_slug(game_slug);
-    match (version, slug) {
-        (GENERATOR_V1, _) => {}
-        (GENERATOR_NONOGRAM_V2 | GENERATOR_DAILY_SEED_V2, "nonogram") => {
-            return nonogram::generate_line_solvable(seed, difficulty);
-        }
-        (GENERATOR_DAILY_SEED_V2, _) if DIFFICULTY_GAMES.contains(&slug) => {}
-        (GENERATOR_CROSSWORD_V2, "crossword") => {
-            return Ok(generate_crossword_puzzle_v2(seed));
-        }
-        _ => return Err(format!("no generator version {version} for {slug}")),
-    }
-    match slug {
-        "sudoku" => {
-            let d = match difficulty {
-                Some("easy") => SudokuDifficulty::Easy,
-                Some("hard") => SudokuDifficulty::Hard,
-                _ => SudokuDifficulty::Medium,
-            };
-            let r = generate_sudoku_puzzle(seed, d);
-            let data = serde_json::to_value(&r.puzzle_data).map_err(|e| e.to_string())?;
-            let solution = serde_json::to_value(&r.solution).map_err(|e| e.to_string())?;
-            Ok((data, solution))
-        }
-        "crowns" => {
-            let size = match difficulty {
-                Some("easy") => 5,
-                Some("hard") => 8,
-                _ => 6,
-            };
-            try_generate_queens_puzzle_with_size(seed, size)
-        }
-        "crossword" => Ok(generate_crossword_puzzle(seed)),
-        "word-groups" => Ok(generate_word_groups_puzzle(seed)),
-        "word-guess" => Ok(generate_word_guess_puzzle(seed)),
-        "arithmo" => arithmo::generate(seed, difficulty),
-        "block-slide" => block_slide::generate(seed, difficulty),
-        "cryptogram" => cryptogram::generate(seed, difficulty),
-        "duo" => duo::generate(seed, difficulty),
-        "killer-sudoku" => killer_sudoku::generate(seed, difficulty),
-        "nonogram" => nonogram::generate(seed, difficulty),
-        "number-path" => number_path::generate(seed, difficulty),
-        "pattern-match" => pattern_match::generate(seed, difficulty),
-        "pip-place" => pip_place::generate(seed, difficulty),
-        "quad-words" => quad_words::generate(seed, difficulty),
-        "word-box" => word_box::generate(seed, difficulty),
-        "word-hive" => word_hive::generate(seed, difficulty),
-        "word-ladder" => word_ladder::generate(seed, difficulty),
-        "word-search" => word_search::generate(seed, difficulty),
-        other => Err(format!("no generator for {other}")),
-    }
+    let game = super::registry::game(slug).ok_or_else(|| format!("no generator for {slug}"))?;
+    let generate = if version == GENERATOR_V1 {
+        game.generate
+    } else if version == GENERATOR_DAILY_SEED_V2 && game.difficulty {
+        game.upgraded
+            .map_or(game.generate, |(_, generate)| generate)
+    } else if let Some((_, generate)) = game.upgraded.filter(|(name, _)| *name == version) {
+        generate
+    } else {
+        return Err(format!("no generator version {version} for {slug}"));
+    };
+    generate(seed, difficulty)
 }
 
-/// The solution as the submission the game's validator grades, where the
-/// game defines one.
-fn solution_submission(game_slug: &str, solution: &Value) -> Option<Value> {
-    Some(match game_slug {
-        // The grid the player submits is the solution grid.
-        "crossword" => serde_json::json!({ "finalGrid": solution.get("grid") }),
-        "arithmo" => arithmo::solution_submission(solution),
-        "block-slide" => block_slide::solution_submission(solution),
-        "cryptogram" => cryptogram::solution_submission(solution),
-        "duo" => duo::solution_submission(solution),
-        "killer-sudoku" => killer_sudoku::solution_submission(solution),
-        "nonogram" => nonogram::solution_submission(solution),
-        "number-path" => number_path::solution_submission(solution),
-        "pattern-match" => pattern_match::solution_submission(solution),
-        "pip-place" => pip_place::solution_submission(solution),
-        "quad-words" => quad_words::solution_submission(solution),
-        "word-box" => word_box::solution_submission(solution),
-        "word-hive" => word_hive::solution_submission(solution),
-        "word-ladder" => word_ladder::solution_submission(solution),
-        "word-search" => word_search::solution_submission(solution),
-        _ => return None,
-    })
+pub(super) fn sudoku_v1(seed: i64, difficulty: Option<&str>) -> Result<(Value, Value), String> {
+    use crate::SudokuDifficulty;
+    let d = match difficulty {
+        Some("easy") => SudokuDifficulty::Easy,
+        Some("hard") => SudokuDifficulty::Hard,
+        _ => SudokuDifficulty::Medium,
+    };
+    let r = super::domain::sudoku::generate_sudoku_puzzle(seed, d);
+    let data = serde_json::to_value(&r.puzzle_data).map_err(|e| e.to_string())?;
+    let solution = serde_json::to_value(&r.solution).map_err(|e| e.to_string())?;
+    Ok((data, solution))
+}
+
+pub(super) fn crowns_v1(seed: i64, difficulty: Option<&str>) -> Result<(Value, Value), String> {
+    let size = match difficulty {
+        Some("easy") => 5,
+        Some("hard") => 8,
+        _ => 6,
+    };
+    super::domain::queens_generate::try_generate_queens_puzzle_with_size(seed, size)
+}
+
+pub(super) fn crossword_v1(seed: i64, _: Option<&str>) -> Result<(Value, Value), String> {
+    Ok(super::domain::crossword_generate::generate_crossword_puzzle(seed))
+}
+pub(super) fn crossword_v2(seed: i64, _: Option<&str>) -> Result<(Value, Value), String> {
+    Ok(super::domain::crossword_v2::generate_crossword_puzzle_v2(
+        seed,
+    ))
+}
+pub(super) fn word_groups_v1(seed: i64, _: Option<&str>) -> Result<(Value, Value), String> {
+    Ok(super::domain::word_groups_generate::generate_word_groups_puzzle(seed))
+}
+pub(super) fn word_guess_v1(seed: i64, _: Option<&str>) -> Result<(Value, Value), String> {
+    Ok(super::domain::word_guess_generate::generate_word_guess_puzzle(seed))
+}
+pub(super) fn crossword_submission(solution: &Value) -> Value {
+    serde_json::json!({"finalGrid": solution.get("grid")})
 }
 
 /// The game's own validator must accept the generator's solution as a win.
 pub fn self_check(game_slug: &str, puzzle_data: &Value, solution: &Value) -> Result<(), String> {
-    let Some(submission) = solution_submission(game_slug, solution) else {
+    let Some(encode) = super::registry::game(game_slug).and_then(|game| game.solution) else {
         return Ok(());
     };
     let verdict = validate_submission(
@@ -243,7 +206,7 @@ pub fn self_check(game_slug: &str, puzzle_data: &Value, solution: &Value) -> Res
             status: SubmissionStatus::Won,
             attempts: 1,
             time_spent_ms: 60_000,
-            data: submission,
+            data: encode(solution),
         },
     );
     if verdict.valid && verdict.status == Some(SubmissionStatus::Won) {
@@ -265,47 +228,37 @@ pub fn served_payload(game_slug: &str, puzzle_data: &Value, solution: &Value) ->
     let Some(map) = served.as_object_mut() else {
         return served;
     };
-    match game_slug {
-        "word-search" => {
-            if let Some(words) = solution.get("words") {
-                map.insert("words".to_string(), words.clone());
-            }
-        }
-        // Rows made before crossword V2 carry down clues that describe the row
-        // words, which are wrong where a column spells another word. They are
-        // hidden (the grid, across clues and scoring are unchanged); the board
-        // plays across-only.
-        "crossword" => hide_wrong_down_clues(map, solution),
-        // The stored data is the four answers; the board needs none of it.
-        "quad-words" => {
-            map.remove("words");
-        }
-        // The valid words and pangrams are the answers: serve their counts.
-        "word-hive" => {
-            let count = |key: &str| {
-                map.get(key)
-                    .and_then(Value::as_array)
-                    .map(|a| Value::from(a.len()))
-            };
-            let (words, pangrams) = (count("validWords"), count("pangrams"));
-            map.remove("validWords");
-            map.remove("pangrams");
-            if let Some(n) = words {
-                map.insert("totalWords".to_string(), n);
-            }
-            if let Some(n) = pangrams {
-                map.insert("totalPangrams".to_string(), n);
-            }
-        }
-        _ => {}
+    if let Some(project) = super::registry::game(game_slug).and_then(|game| game.serve) {
+        project(map, solution);
     }
     served
+}
+
+pub(super) fn serve_word_search(map: &mut serde_json::Map<String, Value>, solution: &Value) {
+    if let Some(words) = solution.get("words") {
+        map.insert("words".to_string(), words.clone());
+    }
+}
+
+pub(super) fn serve_quad_words(map: &mut serde_json::Map<String, Value>, _: &Value) {
+    map.remove("words");
+}
+
+pub(super) fn serve_word_hive(map: &mut serde_json::Map<String, Value>, _: &Value) {
+    for (private, public) in [("validWords", "totalWords"), ("pangrams", "totalPangrams")] {
+        if let Some(n) = map
+            .remove(private)
+            .and_then(|v| v.as_array().map(|a| a.len()))
+        {
+            map.insert(public.to_string(), Value::from(n));
+        }
+    }
 }
 
 /// Empty `clues.down` of a crossword row whose down clues do not describe its
 /// columns. A V2 row (`clueSet == "rows-columns"`) is left alone, and so is a
 /// V1 row whose columns all spell the row words (the clues are then right).
-fn hide_wrong_down_clues(map: &mut serde_json::Map<String, Value>, solution: &Value) {
+pub(super) fn hide_wrong_down_clues(map: &mut serde_json::Map<String, Value>, solution: &Value) {
     use super::domain::crossword_v2::CLUE_SET_ROWS_COLUMNS;
     if map.get("clueSet").and_then(Value::as_str) == Some(CLUE_SET_ROWS_COLUMNS) {
         return;

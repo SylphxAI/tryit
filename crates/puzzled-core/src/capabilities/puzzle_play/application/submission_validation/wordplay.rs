@@ -20,7 +20,7 @@ struct WordGroupsSubmission {
     mistakes: Option<u32>,
 }
 
-pub(super) fn word_groups(
+pub(in crate::capabilities::puzzle_play) fn word_groups(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -85,7 +85,7 @@ struct WordHiveSubmission {
     found_words: Vec<String>,
 }
 
-pub(super) fn word_hive(
+pub(in crate::capabilities::puzzle_play) fn word_hive(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -130,7 +130,7 @@ struct WordLadderSubmission {
     path: Vec<String>,
 }
 
-pub(super) fn word_ladder(
+pub(in crate::capabilities::puzzle_play) fn word_ladder(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,
@@ -179,7 +179,7 @@ struct WordBoxSubmission {
     words: Vec<String>,
 }
 
-pub(super) fn word_box(
+pub(in crate::capabilities::puzzle_play) fn word_box(
     _puzzle_data: &Value,
     solution: &Value,
     env: &SubmissionEnvelope,

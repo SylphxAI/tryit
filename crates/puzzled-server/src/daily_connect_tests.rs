@@ -55,7 +55,7 @@ async fn connect_get_daily_serves_archive_without_a_paid_tier() {
     let response = match app
         .oneshot(build_connect_request_with_auth(
             "/puzzled.v1.PuzzleService/GetDaily",
-            Body::from(r#"{"gameSlug":"word-guess","puzzleDate":"2026-01-01"}"#),
+            Body::from(serde_json::json!({"gameSlug":"word-guess", "puzzleDate": puzzled_core::puzzle_play::daily_time::product_day_key(chrono::Utc::now()).pred_opt().unwrap().to_string()}).to_string()),
             &token,
         ))
         .await
