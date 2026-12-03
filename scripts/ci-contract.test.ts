@@ -284,7 +284,7 @@ describe('causal CI selection and verdicts', () => {
 	const ci = workflow('ci').jobs
 	const verify = workflow('verify').jobs
 	const builtWeb = ['seo-contract', 'a11y', 'lighthouse', 'vitals', 'craft']
-	const selectedJobs = ['build', 'rust-api', ...builtWeb]
+	const selectedJobs = ['build', 'rust-api', 'rust-release', ...builtWeb]
 
 	test('the caller shares its resolved range and ready PRs use only the full Rust lane', () => {
 		expect(ci['fast-gate'].outputs).toEqual({
@@ -342,6 +342,7 @@ describe('causal CI selection and verdicts', () => {
 			'craft',
 			'lighthouse',
 			'rust-api',
+			'rust-release',
 			'seo-contract',
 			'vitals',
 		])
@@ -362,6 +363,7 @@ describe('causal CI selection and verdicts', () => {
 				'lighthouse',
 				'plan',
 				'rust-api',
+				'rust-release',
 				'seo-contract',
 				'vitals',
 			])
@@ -370,7 +372,7 @@ describe('causal CI selection and verdicts', () => {
 
 	test('complementary selections omit only their unselected producers and transfers', () => {
 		for (const [lanes, selected] of [
-			[{ build: false, rust: true, browser: true }, ['rust-api']],
+			[{ build: false, rust: true, browser: true }, ['rust-api', 'rust-release']],
 			[{ build: true, rust: false, browser: false }, ['build', 'seo-contract']],
 			[{ build: false, rust: false, browser: false }, []],
 		] as const) {
@@ -392,7 +394,10 @@ describe('causal CI selection and verdicts', () => {
 			const standalone = context('push', false, false)
 			standalone.needs.plan = { result, outputs: { run: '' } }
 			expect(enabled(verify.build, standalone)).toBe(false)
-			expect(enabled(verify['rust-api'], standalone)).toBe(false)
+			for (const name of ['rust-api', 'rust-release']) {
+				expect(enabled(verify[name], standalone)).toBe(false)
+				expect(required(verify.verified, context())).toContain(name)
+			}
 			expect(required(verify.verified, standalone)).toContain('plan')
 			const supplied = context()
 			supplied.needs.build.result = result
@@ -450,10 +455,15 @@ describe('causal CI selection and verdicts', () => {
 		expect(b.build.split(' ')).toContain('apps/puzzled/bunfig.toml')
 	})
 
-	test('release compilation stays with database-backed Rust and every served-build consumer verifies the handoff', () => {
+	test('release and database proof run independently and served builds verify their handoff', () => {
 		expect(verify['rust-api'].env?.PUZZLED_REQUIRE_DB_TESTS).toBe('1')
 		const commands = (job: Job) => job.steps?.map((step) => step.run || '').join('\n') || ''
-		expect(commands(verify['rust-api'])).toContain(
+		for (const name of ['rust-api', 'rust-release']) {
+			expect(verify[name].needs).toBe('plan')
+			expect(verify.verified.needs).toContain(name)
+		}
+		expect(commands(verify['rust-api'])).not.toContain('cargo build --locked --release')
+		expect(commands(verify['rust-release'])).toContain(
 			'cargo build --locked --release -p puzzled-server',
 		)
 		expect(commands(verify['rust-api'])).toContain(

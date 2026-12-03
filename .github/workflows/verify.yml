@@ -161,12 +161,14 @@ jobs:
     needs: plan
     if: always() && !cancelled() && (inputs.run != '' || needs.plan.result == 'success') && fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
-    timeout-minutes: 30
+    # Hosted cold runs must finish clippy and every PostgreSQL-backed test.
+    timeout-minutes: 45
     env:
       PUZZLED_REQUIRE_DB_TESTS: "1"
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout-rust
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Postgres for the Puzzled Plus flow test (buy, unlock, family, cancel,
       # refund); it creates its own throwaway database. Our runners cannot run
@@ -188,17 +190,21 @@ jobs:
             -o "-p ${PGPORT} -k ${RUNNER_TEMP} -c listen_addresses=127.0.0.1" start
           echo "PUZZLED_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:${PGPORT}/postgres" >> "$GITHUB_ENV"
 
-      - name: Install Rust toolchain
+      - &install-rust-toolchain
+        name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           components: clippy, rustfmt
 
-      - name: Put cargo on PATH
+      - &cargo-on-path
+        name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
-      - uses: SylphxAI/.github/.github/actions/rust-sccache@main
+      - &rust-sccache
+        uses: SylphxAI/.github/.github/actions/rust-sccache@main
 
-      - name: Install protoc
+      - &install-rust-protoc
+        name: Install protoc
         run: |
           set -euo pipefail
           curl -fsSL https://github.com/protocolbuffers/protobuf/releases/download/v36.1/protoc-36.1-linux-x86_64.zip -o protoc.zip
@@ -210,12 +216,6 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "PROTOC=$HOME/.local/bin/protoc" >> "$GITHUB_ENV"
           protoc --version
-      - name: Dockerfile copies puzzled-core
-        run: bash scripts/check-dockerfile-puzzled-core.sh
-
-      - name: Build Rust api binary (locked release)
-        run: cargo build --locked --release -p puzzled-server
-
       - name: cargo fmt
         run: |
           export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
@@ -230,6 +230,29 @@ jobs:
         run: |
           export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
           cargo test --locked -p puzzled-core -p puzzled-server
+
+  # Release compilation and the database suite prove different things. Run them
+  # concurrently; verified requires both on the same workflow revision.
+  rust-release:
+    permissions:
+      contents: read
+      id-token: write
+    name: Rust API (locked release build)
+    needs: plan
+    if: always() && !cancelled() && (inputs.run != '' || needs.plan.result == 'success') && fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
+    timeout-minutes: 35
+    steps:
+      - *checkout-rust
+      - *install-rust-toolchain
+      - *cargo-on-path
+      - *rust-sccache
+      - *install-rust-protoc
+      - name: Dockerfile copies puzzled-core
+        run: bash scripts/check-dockerfile-puzzled-core.sh
+
+      - name: Build Rust api binary (locked release)
+        run: cargo build --locked --release -p puzzled-server
 
   seo-contract:
     permissions:
@@ -954,7 +977,7 @@ jobs:
   verified:
     name: verified
     if: always()
-    needs: [plan, build, rust-api, seo-contract, a11y, lighthouse, vitals, craft]
+    needs: [plan, build, rust-api, rust-release, seo-contract, a11y, lighthouse, vitals, craft]
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
     timeout-minutes: 5
     steps:
@@ -965,7 +988,7 @@ jobs:
           required: |
             ${{ inputs.run == '' && 'plan' || '' }},
             ${{ fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && 'build,seo-contract' || '' }},
-            ${{ fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust && 'rust-api' || '' }},
+            ${{ fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust && 'rust-api,rust-release' || '' }},
             ${{ (fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)) && 'a11y,lighthouse,vitals,craft' || '' }}
       - name: Cancellation is not a passing verdict
         if: cancelled()
