@@ -35,6 +35,59 @@ test('canonical homes, catalogue and all 19 passive landings are eligible in all
 	}
 })
 
+const listener = 'http://web:3000'
+const publicEdge = {
+	'sylphx-edge': 'public',
+	'x-forwarded-host': 'tryit.fun',
+	'x-forwarded-proto': 'https',
+}
+
+test.each(['/', '/games'])('shares anonymous %s at the internal Hosting listener', async (path) => {
+	const res = await documentResponse(
+		new Request(listener + path, { headers: publicEdge }),
+		response(),
+		assetDigest,
+		date,
+		() => date.valueOf(),
+	)
+	expect(res.headers.get('cache-control')).toStartWith('public, max-age=0, s-maxage=6')
+	expect(res.headers.get('content-security-policy')).toContain(digest)
+	expect(res.headers.get('content-security-policy')).not.toContain('nonce-')
+	expect(res.headers.has('set-cookie')).toBe(false)
+	const body = await res.text()
+	expect(body).toContain(`integrity="${digest}"`)
+	expect(body).not.toContain('nonce=')
+})
+
+test.each(['/', '/games'])(
+	'keeps credentialed or off-contract %s requests private',
+	async (path) => {
+		const cases = [
+			new Request(listener + path),
+			new Request(`${listener}${path}?verify=1`, { headers: publicEdge }),
+			new Request(listener + path, { headers: { 'x-forwarded-host': 'tryit.fun' } }),
+			new Request(listener + path, { headers: { ...publicEdge, 'sylphx-edge': 'private' } }),
+			new Request(origin + path, { headers: { ...publicEdge, 'x-forwarded-proto': 'http' } }),
+			new Request(listener + path, {
+				headers: { ...publicEdge, 'x-forwarded-host': 'staging.tryit.fun' },
+			}),
+			new Request(listener + path, {
+				headers: { ...publicEdge, 'x-forwarded-host': 'tryit.fun, tryit.fun' },
+			}),
+			...DOCUMENT_VARY.split(', ').map(
+				(header) =>
+					new Request(listener + path, { headers: { ...publicEdge, [header]: 'synthetic' } }),
+			),
+		]
+		for (const req of cases) {
+			const res = await documentResponse(req, response(), assetDigest)
+			expect(res.headers.get('cache-control')).toBe(PRIVATE_CACHE)
+			expect(res.headers.get('content-security-policy')).toContain(nonce)
+			await res.body?.cancel()
+		}
+	},
+)
+
 test('credentialed and dynamic requests never receive shared headers', async () => {
 	const cases = [
 		request('/?utm_source=fixture'),
