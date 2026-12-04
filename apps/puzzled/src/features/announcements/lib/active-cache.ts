@@ -35,11 +35,7 @@ export function createActiveAnnouncementsCache(options: ActiveCacheOptions) {
 	let value: BannerAnnouncement[] | null = null
 	let validUntil = 0
 	let fetchedAt = 0
-	const snapshot = () => ({
-		notices: value !== null && now() - fetchedAt < maxStaleMs ? value : [],
-		// Stale-on-error is safe for the current response, not for seeding the edge.
-		freshUntil: value === null ? 0 : fetchedAt + Math.min(freshMs, maxStaleMs),
-	})
+	const current = () => (value !== null && now() - fetchedAt < maxStaleMs ? value : [])
 	let inflight: Promise<void> | null = null
 
 	function refresh(): Promise<void> {
@@ -62,12 +58,12 @@ export function createActiveAnnouncementsCache(options: ActiveCacheOptions) {
 	}
 
 	return {
-		async get() {
-			if (value !== null && now() < validUntil) return snapshot()
+		async get(): Promise<BannerAnnouncement[]> {
+			if (value !== null && now() < validUntil) return current()
 			const pending = refresh()
 			// A list older than the limit is not trusted: it may show a notice the
 			// admin has since switched off, so wait (briefly) for a fresh one.
-			if (value !== null && now() - fetchedAt < maxStaleMs) return snapshot()
+			if (value !== null && now() - fetchedAt < maxStaleMs) return current()
 			let timer: ReturnType<typeof setTimeout> | undefined
 			await Promise.race([
 				pending,
@@ -76,7 +72,7 @@ export function createActiveAnnouncementsCache(options: ActiveCacheOptions) {
 				}),
 			])
 			if (timer) clearTimeout(timer)
-			return snapshot()
+			return current()
 		},
 		/** Drop the memo so the next read fetches (in-process admin writes, tests). */
 		invalidate() {

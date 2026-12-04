@@ -112,7 +112,11 @@ export function homeDocument(
 	}
 }
 
-export async function readHomeFacts(request: Request, dayKey: string) {
+export async function readHomeFacts(
+	request: Request,
+	dayKey: string,
+	readAnnouncements = getServerActiveAnnouncements,
+) {
 	const hasIdentity = hasProgressCookie(request.headers)
 	const hasSession = hasPlayAccountCookie(request.headers)
 	const publicTransport = requestConnectTransport()
@@ -148,7 +152,7 @@ export async function readHomeFacts(request: Request, dayKey: string) {
 		hasSession
 			? withPresentationDeadline(requestBilling(request.headers).subscription(), null)
 			: null,
-		withPresentationDeadline(getServerActiveAnnouncements(), { notices: [], freshUntil: 0 }),
+		withPresentationDeadline(readAnnouncements(), []),
 	])
 	const picks = claimedDailyPicks(daily, dayKey)
 	const results: Record<string, HomePersonalResult> =
@@ -167,15 +171,14 @@ export async function readHomeFacts(request: Request, dayKey: string) {
 		member && subscription?.salesOpen && !subscription.entitled && productDayKey() === dayKey
 			? dueMilestone(playedDays, seenMilestones(dismissed))
 			: null
-	const notices = visibleAnnouncements(announcements.notices, dismissed, now.getTime())
-	// A degraded count or stale announcement read must never prime the shared cache.
-	const freshUntil =
-		playerCount === null
-			? 0
-			: notices.reduce((until, notice) => {
-					const end = Date.parse(notice.endsAt ?? '')
-					return Number.isFinite(end) ? Math.min(until, end) : until
-				}, announcements.freshUntil)
+	const notices = visibleAnnouncements(announcements, dismissed, now.getTime())
+	// Clamp shared edge freshness only to an explicitly scheduled notice end time;
+	// never tie shared HTML cacheability to the in-process SWR memo or optional player count.
+	const noticeEndsAt = notices.reduce<number | null>((until, notice) => {
+		const end = Date.parse(notice.endsAt ?? '')
+		if (!Number.isFinite(end)) return until
+		return until === null ? end : Math.min(until, end)
+	}, null)
 	const facts = {
 		member,
 		milestone: milestone === null ? null : { day: milestone, playedDays },
@@ -188,7 +191,7 @@ export async function readHomeFacts(request: Request, dayKey: string) {
 		streak: productDayKey(now) === dayKey && productDayKey() === dayKey ? streak : null,
 		notices,
 	}
-	return { facts, freshUntil }
+	return { facts, noticeEndsAt }
 }
 
 export type HomeDocument = ReturnType<typeof homeDocument>
