@@ -21,12 +21,16 @@ type Job = {
 		with?: Record<string, string>
 	}[]
 }
-type Workflow = { on?: Record<string, unknown> | string[] | string; jobs: Record<string, Job> }
+type Workflow = {
+	on?: Record<string, unknown> | string[] | string
+	concurrency?: { group?: string; 'cancel-in-progress'?: unknown }
+	jobs: Record<string, Job>
+}
 const workflow = (name: string) => Bun.YAML.parse(read(`.github/workflows/${name}.yml`)) as Workflow
 const reusable = new Set([
+	'SylphxAI/.github/.github/workflows/app-fast-ci.yml@main',
 	'SylphxAI/.github/.github/workflows/red-main.yml@main',
 	'SylphxAI/.github/.github/workflows/rust-check.yml@main',
-	'./.github/workflows/verify.yml',
 ])
 const publicMain =
 	"github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'"
@@ -128,15 +132,20 @@ describe('public CI runner contract', () => {
 			],
 			[{ 'runs-on': 'sylphx-linux-standard' }, { browser: true }],
 			[{ uses: 'example/workflows/test.yml@main' }, {}],
+			[{ uses: './.github/workflows/verify.yml' }, {}],
 			[{}, {}],
 		] as const)
 			expect(allowedRunner(job, options)).toBe(false)
 	})
 
-	test('the fast gate runs these contracts with file isolation', () => {
-		expect(read('.github/workflows/ci.yml')).toContain(
-			'bun test --isolate scripts/ci-contract.test.ts',
-		)
+	test('the fast gate runs these contracts with file isolation and zero Actions artifacts', () => {
+		const ciText = read('.github/workflows/ci.yml')
+		expect(ciText).toContain('bun test --isolate scripts/ci-contract.test.ts')
+		expect(ciText).toContain('bun test --isolate apps/puzzled/tests/verify-workflow.test.ts')
+		for (const file of readdirSync(join(root, '.github/workflows'))) {
+			if (!file.endsWith('.yml')) continue
+			expect(read(`.github/workflows/${file}`), file).not.toContain('actions/upload-artifact')
+		}
 	})
 
 	test('the fixture craft specs gate the verified marker and cannot skip', () => {
@@ -208,21 +217,33 @@ for (const ci of [false, true]) {
 // actionlint and workflow-lint remain the authoritative syntax/context validators.
 type Context = {
 	github: { event_name: string; event: { pull_request: { draft: boolean } } }
-	inputs: { run: string }
-	needs: Record<string, { result: string; outputs: { run: string } }>
+	needs: Record<string, { result: string; outputs: Record<string, string> }>
 }
-const context = (event = 'pull_request', draft = false, supplied = true): Context => ({
+const context = (
+	event = 'pull_request',
+	draft = false,
+	shortCircuit = false,
+	lanes: Record<string, boolean> = {
+		contracts: true,
+		web: true,
+		rust: true,
+		mobile: true,
+		migrations: true,
+		build: true,
+	},
+): Context => ({
 	github: { event_name: event, event: { pull_request: { draft } } },
-	inputs: { run: supplied ? JSON.stringify({ build: true, rust: true, browser: true }) : '' },
 	needs: Object.fromEntries(
 		[
 			'main-state',
-			'fast-gate',
 			'plan',
-			'build',
+			'contracts',
+			'web',
 			'rust-api',
+			'mobile',
 			'migrations',
-			'suite',
+			'build',
+			'rust-release',
 			'seo-contract',
 			'a11y',
 			'lighthouse',
@@ -233,7 +254,8 @@ const context = (event = 'pull_request', draft = false, supplied = true): Contex
 			{
 				result: 'success',
 				outputs: {
-					run: JSON.stringify({ build: true, rust: true, browser: true, migrations: true }),
+					'short-circuit': shortCircuit ? 'true' : 'false',
+					run: JSON.stringify(lanes),
 				},
 			},
 		]),
@@ -242,10 +264,10 @@ const context = (event = 'pull_request', draft = false, supplied = true): Contex
 const evaluate = (source: string, ctx: Context, cancelled = false): unknown => {
 	const expression = source
 		.replace(/^\$\{\{\s*|\s*\}\}$/g, '')
+		.replace(/needs\.([\w-]+)\.outputs\.([\w-]+)/g, 'needs["$1"].outputs["$2"]')
 		.replace(/needs\.([\w-]+)/g, 'needs["$1"]')
 	return new Function(
 		'github',
-		'inputs',
 		'needs',
 		'fromJSON',
 		'always',
@@ -253,7 +275,6 @@ const evaluate = (source: string, ctx: Context, cancelled = false): unknown => {
 		`return (${expression})`,
 	)(
 		ctx.github,
-		ctx.inputs,
 		ctx.needs,
 		JSON.parse,
 		() => true,
@@ -270,8 +291,10 @@ const enabled = (job: Job, ctx: Context, cancelled = false) => {
 	return Boolean(job.if ? evaluate(job.if, ctx, cancelled) : true)
 }
 const required = (job: Job, ctx: Context) => {
-	const source = job.steps?.find((step) => step.uses?.includes('/needs-pass@'))?.with?.required
-	if (!source) throw new Error('Aggregate must use needs-pass with explicit required jobs')
+	const source = job.steps?.find(
+		(step) => step.uses?.includes('/ci-ok@') || step.uses?.includes('/needs-pass@'),
+	)?.with?.required
+	if (!source) throw new Error('Aggregate must use ci-ok or needs-pass with explicit required jobs')
 	return source
 		.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, expression) => String(evaluate(expression, ctx)))
 		.split(',')
@@ -281,158 +304,171 @@ const required = (job: Job, ctx: Context) => {
 }
 
 describe('causal CI selection and verdicts', () => {
-	const ci = workflow('ci').jobs
-	const verify = workflow('verify').jobs
+	const ciWorkflow = workflow('ci')
+	const verifyWorkflow = workflow('verify')
+	const ci = ciWorkflow.jobs
+	const verify = verifyWorkflow.jobs
 	const builtWeb = ['seo-contract', 'a11y', 'lighthouse', 'vitals', 'craft']
-	const selectedJobs = ['build', 'rust-api', 'rust-release', ...builtWeb]
+	const selectedVerifyJobs = ['build', 'rust-api', 'rust-release', ...builtWeb]
+	const ciLaneJobs = ['contracts', 'web', 'rust-api', 'mobile', 'migrations']
 
-	test('the caller shares its resolved range and ready PRs use only the full Rust lane', () => {
-		expect(ci['fast-gate'].outputs).toEqual({
-			base: `\${{ steps.range.outputs.base }}`,
-			run: `\${{ steps.range.outputs.run }}`,
-		})
-		expect(ci.suite.needs).toBe('fast-gate')
-		expect(ci.suite.with?.run).toBe(`\${{ needs.fast-gate.outputs.run }}`)
-		for (const [event, draft, suite, rust, main] of [
-			['pull_request', false, true, false, false],
-			['pull_request', true, false, true, false],
-			['merge_group', false, false, true, true],
-			['workflow_dispatch', false, false, true, false],
+	test('ci converges onto app-fast-ci.yml@main with zero synchronous verify.yml calls', () => {
+		expect(ci.plan.uses).toBe('SylphxAI/.github/.github/workflows/app-fast-ci.yml@main')
+		expect(ci.plan.with?.['check-name']).toBe('ci-ok')
+		expect(ci.plan.with?.runner).toBe('ubuntu-latest')
+		expect(ci.plan.with?.['global-patterns']).toBe('')
+		expect(ci.plan.with?.['workflow-lint-mode']).toBe('enforce')
+		expect(ci.suite).toBeUndefined()
+		for (const job of Object.values(ci)) {
+			expect(job.uses).not.toBe('./.github/workflows/verify.yml')
+		}
+		for (const controlJob of [
+			ci['main-state'],
+			ci.contracts,
+			ci['ci-ok'],
+			verify.plan,
+			verify.verified,
+		]) {
+			expect(visibilityGuardedControl.test(String(controlJob['runs-on']))).toBe(true)
+		}
+	})
+
+	test('PRs and non-reused merge groups run only affected lanes; exact-tree merge groups short-circuit', () => {
+		for (const [event, draft, shortCircuit, mainState, expectedLanes] of [
+			['pull_request', false, false, false, ciLaneJobs],
+			['pull_request', true, false, false, ciLaneJobs],
+			['merge_group', false, false, true, ciLaneJobs],
+			['merge_group', false, true, true, []],
+			['workflow_dispatch', false, false, false, ciLaneJobs],
 		] as const) {
-			const ctx = context(event, draft)
-			expect(enabled(ci.suite, ctx)).toBe(suite)
-			expect(enabled(ci['rust-api'], ctx)).toBe(rust)
-			expect(enabled(ci['main-state'], ctx)).toBe(main)
-			expect(enabled(ci.migrations, ctx)).toBe(true)
+			const ctx = context(event, draft, shortCircuit)
+			expect(enabled(ci['main-state'], ctx)).toBe(mainState)
+			for (const laneJob of ciLaneJobs) {
+				expect(enabled(ci[laneJob], ctx), `${event}:${shortCircuit}:${laneJob}`).toBe(
+					(expectedLanes as readonly string[]).includes(laneJob),
+				)
+			}
 			expect(required(ci['ci-ok'], ctx)).toEqual(
-				[
-					'fast-gate',
-					'stack',
-					...(suite ? ['suite'] : []),
-					...(rust ? ['rust-api'] : []),
-					...(main ? ['main-state'] : []),
-					'migrations',
-				].sort(),
+				['plan', ...(mainState ? ['main-state'] : []), ...expectedLanes].sort(),
 			)
 		}
 	})
 
-	test('main-push ci-ok requires Stack conformance without rerunning Verify lanes', () => {
-		const ctx = context('push')
-		expect(enabled(ci['fast-gate'], ctx)).toBe(false)
-		ctx.needs['fast-gate'] = { result: 'skipped', outputs: { run: '' } }
-		expect(enabled(ci.stack, ctx)).toBe(true)
-		expect(ci['ci-ok'].needs).toContain('stack')
-		expect(required(ci['ci-ok'], ctx)).toEqual(['stack'])
-	})
-
-	test('supplied lanes skip Plan without skipping selected jobs or build consumers', () => {
-		const ctx = context()
-		ctx.needs.plan.result = 'skipped'
-		ctx.needs.lighthouse.result = 'failure'
-		expect(verify.vitals.needs).toEqual(['plan', 'build'])
-		for (const lane of ['lighthouse', 'vitals']) expect(verify.verified.needs).toContain(lane)
-		expect(enabled(verify.plan, ctx)).toBe(false)
-		for (const name of selectedJobs) {
-			expect(enabled(verify[name], ctx), name).toBe(true)
+	test('affected-only lane isolation runs zero build seats for docs and one seat per single-domain PR', () => {
+		for (const [lanes, expectedJobs] of [
+			[{ contracts: false, web: false, rust: false, mobile: false, migrations: false }, []],
+			[{ contracts: false, web: true, rust: false, mobile: false, migrations: false }, ['web']],
+			[
+				{ contracts: false, web: false, rust: true, mobile: false, migrations: false },
+				['rust-api'],
+			],
+			[{ contracts: false, web: false, rust: false, mobile: true, migrations: false }, ['mobile']],
+			[
+				{ contracts: false, web: false, rust: true, mobile: false, migrations: true },
+				['migrations', 'rust-api'],
+			],
+		] as const) {
+			const ctx = context('pull_request', false, false, lanes)
+			for (const laneJob of ciLaneJobs) {
+				expect(enabled(ci[laneJob], ctx), laneJob).toBe(
+					(expectedJobs as readonly string[]).includes(laneJob),
+				)
+			}
+			expect(required(ci['ci-ok'], ctx)).toEqual(['plan', ...expectedJobs].sort())
 		}
-		expect(required(verify.verified, ctx)).toEqual([
-			'a11y',
-			'build',
-			'craft',
-			'lighthouse',
-			'rust-api',
-			'rust-release',
-			'seo-contract',
-			'vitals',
-		])
 	})
 
-	test('standalone push and dispatch use Plan, and browser acceptance is not PR-only', () => {
-		for (const event of ['push', 'workflow_dispatch']) {
-			const ctx = context(event, false, false)
+	test('main-push ci-ok requires plan conformance without rerunning build lanes', () => {
+		const ctx = context('push')
+		expect(enabled(ci['main-state'], ctx)).toBe(false)
+		for (const laneJob of ciLaneJobs) {
+			expect(enabled(ci[laneJob], ctx), laneJob).toBe(false)
+		}
+		expect(ci['ci-ok'].needs).toContain('plan')
+		expect(required(ci['ci-ok'], ctx)).toEqual(['plan'])
+	})
+
+	test('verify.yml runs asynchronously on push: main, daily schedule canary, and dispatch only', () => {
+		const triggers = Object.keys(verifyWorkflow.on as Record<string, unknown>).sort()
+		expect(triggers).toEqual(['push', 'schedule', 'workflow_dispatch'])
+		expect(verifyWorkflow.concurrency?.['cancel-in-progress']).toBe(false)
+		for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+			const ctx = context(event, false, false, { build: true, rust: true })
 			expect(enabled(verify.plan, ctx)).toBe(true)
-			ctx.needs.plan.outputs.run = JSON.stringify({ build: true, rust: true, browser: false })
-			for (const name of selectedJobs) {
+			for (const name of selectedVerifyJobs) {
 				expect(enabled(verify[name], ctx), `${event}:${name}`).toBe(true)
 			}
-			expect(required(verify.verified, ctx)).toEqual([
-				'a11y',
-				'build',
-				'craft',
-				'lighthouse',
-				'plan',
-				'rust-api',
-				'rust-release',
-				'seo-contract',
-				'vitals',
-			])
+			expect(required(verify.verified, ctx)).toEqual(['plan', ...selectedVerifyJobs].sort())
 		}
 	})
 
-	test('complementary selections omit only their unselected producers and transfers', () => {
+	test('verify.yml complementary selections omit only unselected producers and transfers', () => {
 		for (const [lanes, selected] of [
-			[{ build: false, rust: true, browser: true }, ['rust-api', 'rust-release']],
-			[{ build: true, rust: false, browser: false }, ['build', 'seo-contract']],
-			[{ build: false, rust: false, browser: false }, []],
+			[{ build: false, rust: true }, ['rust-api', 'rust-release']],
+			[
+				{ build: true, rust: false },
+				['build', 'seo-contract', 'a11y', 'lighthouse', 'vitals', 'craft'],
+			],
+			[{ build: false, rust: false }, []],
 		] as const) {
-			const ctx = context()
-			ctx.inputs.run = JSON.stringify(lanes)
-			ctx.needs.plan.result = 'skipped'
+			const ctx = context('push', false, false, lanes)
 			ctx.needs.build.result = lanes.build ? 'success' : 'skipped'
-			for (const name of selectedJobs) {
+			for (const name of selectedVerifyJobs) {
 				expect(enabled(verify[name], ctx), name).toBe(
 					(selected as readonly string[]).includes(name),
 				)
 			}
-			expect(required(verify.verified, ctx)).toEqual([...selected].sort())
+			expect(required(verify.verified, ctx)).toEqual(['plan', ...selected].sort())
 		}
 	})
 
 	test('failed, cancelled, skipped or missing selected evidence cannot become an intentional skip', () => {
 		for (const result of ['failure', 'cancelled', 'skipped', '']) {
-			const standalone = context('push', false, false)
-			standalone.needs.plan = { result, outputs: { run: '' } }
-			expect(enabled(verify.build, standalone)).toBe(false)
+			const verifyCtx = context('push', false, false, { build: true, rust: true })
+			verifyCtx.needs.plan = { result, outputs: { run: '' } }
+			expect(enabled(verify.build, verifyCtx)).toBe(false)
 			for (const name of ['rust-api', 'rust-release']) {
-				expect(enabled(verify[name], standalone)).toBe(false)
-				expect(required(verify.verified, context())).toContain(name)
+				expect(enabled(verify[name], verifyCtx)).toBe(false)
 			}
-			expect(required(verify.verified, standalone)).toContain('plan')
-			const supplied = context()
-			supplied.needs.build.result = result
+			expect(required(verify.verified, verifyCtx)).toContain('plan')
+
+			const brokenBuild = context('push', false, false, { build: true, rust: true })
+			brokenBuild.needs.build.result = result
 			for (const name of builtWeb) {
-				expect(enabled(verify[name], supplied), name).toBe(false)
-				expect(required(verify.verified, supplied), name).toContain(name)
+				expect(enabled(verify[name], brokenBuild), name).toBe(false)
+				expect(required(verify.verified, brokenBuild), name).toContain(name)
 			}
-			expect(required(verify.verified, supplied)).toContain('build')
-			supplied.needs['fast-gate'] = { result, outputs: { run: '' } }
-			expect(enabled(ci.suite, supplied)).toBe(false)
-			expect(required(ci['ci-ok'], supplied)).toEqual(['fast-gate', 'stack', 'suite'])
+			expect(required(verify.verified, brokenBuild)).toContain('build')
+
+			const brokenPlan = context('pull_request')
+			brokenPlan.needs.plan = { result, outputs: { 'short-circuit': 'false', run: '' } }
+			for (const laneJob of ciLaneJobs) {
+				expect(enabled(ci[laneJob], brokenPlan), laneJob).toBe(false)
+			}
+			expect(required(ci['ci-ok'], brokenPlan)).toEqual(['plan'])
 		}
 	})
 
 	test('both terminal verdicts always run, cancel their work and explicitly refuse cancellation', () => {
 		for (const job of [ci['ci-ok'], verify.verified]) {
 			expect(job.if).toBe('always()')
-			expect(job.steps?.find((step) => step.uses?.includes('/needs-pass@'))?.if).toBe(
-				`\${{ !cancelled() }}`,
-			)
+			expect(
+				job.steps?.find(
+					(step) => step.uses?.includes('/ci-ok@') || step.uses?.includes('/needs-pass@'),
+				)?.if,
+			).toBe(`\${{ !cancelled() }}`)
 			expect(job.steps?.some((step) => step.if === 'cancelled()' && step.run === 'exit 1')).toBe(
 				true,
 			)
 		}
-		const ctx = context()
-		for (const name of selectedJobs) {
+		const ctx = context('push', false, false, { build: true, rust: true })
+		for (const name of selectedVerifyJobs) {
 			expect(enabled(verify[name], ctx, true), name).toBe(false)
 		}
 	})
 
-	test('caller and standalone range selection use the same shared action and overlapping lane inputs', () => {
-		const range = (job: Job) => job.steps?.find((step) => step.id === 'range')
-		const caller = range(ci['fast-gate'])
-		const standalone = range(verify.plan)
-		const lanes = (value: string) =>
+	test('ci and verify lanes include workspace bunfig and use cache-toolchain@main', () => {
+		const parseLanes = (value: string) =>
 			Object.fromEntries(
 				value
 					.trim()
@@ -442,17 +478,38 @@ describe('causal CI selection and verdicts', () => {
 						return [name, patterns.join(':').trim()]
 					}),
 			)
-		expect(caller?.uses).toBe('SylphxAI/.github/.github/actions/ci-range@main')
-		expect(standalone?.uses).toBe(caller?.uses)
-		expect(caller?.with?.['global-patterns']).toBe('')
-		expect(standalone?.with?.['global-patterns']).toBe('')
-		const a = lanes(caller?.with?.lanes || '')
-		const b = lanes(standalone?.with?.lanes || '')
-		expect(Object.keys(b).sort()).toEqual(['browser', 'build', 'rust'])
-		for (const [name, patterns] of Object.entries(b)) expect(a[name], name).toBe(patterns)
+		const ciLanes = parseLanes(ci.plan.with?.lanes || '')
+		const verifyRange = verify.plan.steps?.find((step) => step.id === 'range')
+		expect(verifyRange?.uses).toBe('SylphxAI/.github/.github/actions/ci-range@main')
+		expect(verifyRange?.with?.['global-patterns']).toBe('')
+		const verifyLanes = parseLanes(verifyRange?.with?.lanes || '')
+		expect(Object.keys(ciLanes).sort()).toEqual([
+			'contracts',
+			'migrations',
+			'mobile',
+			'rust',
+			'web',
+		])
+		expect(Object.keys(verifyLanes).sort()).toEqual(['build', 'rust'])
 		// Bun reads this workspace config to preload the unit-test setup.
-		expect(a.web.split(' ')).toContain('apps/puzzled/bunfig.toml')
-		expect(b.build.split(' ')).toContain('apps/puzzled/bunfig.toml')
+		expect(ciLanes.web.split(' ')).toContain('apps/puzzled/bunfig.toml')
+		expect(verifyLanes.build.split(' ')).toContain('apps/puzzled/bunfig.toml')
+
+		const usesCacheToolchain = (job: Job, toolchain: string) =>
+			Boolean(
+				job.steps?.some(
+					(step) =>
+						step.uses === 'SylphxAI/.github/.github/actions/cache-toolchain@main' &&
+						step.with?.toolchain === toolchain,
+				),
+			)
+		expect(usesCacheToolchain(ci.web, 'bun')).toBe(true)
+		expect(usesCacheToolchain(ci['rust-api'], 'cargo')).toBe(true)
+		expect(usesCacheToolchain(ci.mobile, 'cargo')).toBe(true)
+		expect(usesCacheToolchain(ci.migrations, 'cargo')).toBe(true)
+		expect(usesCacheToolchain(verify.build, 'bun')).toBe(true)
+		expect(usesCacheToolchain(verify['rust-api'], 'cargo')).toBe(true)
+		expect(usesCacheToolchain(verify['rust-release'], 'cargo')).toBe(true)
 	})
 
 	test('release and database proof run independently and served builds verify their handoff', () => {

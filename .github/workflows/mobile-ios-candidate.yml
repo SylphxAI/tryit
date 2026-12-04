@@ -1,3 +1,4 @@
+# optimistic-merge: advisory — Main-branch iOS release candidate dispatcher; never gates PRs or merge groups.
 name: Start Tryit iOS internal candidate
 on:
   push:

@@ -1,16 +1,22 @@
 name: CI
 
-# Optimistic merge (SylphxAI/.github docs/optimistic-merge.md): the merge queue
-# and drafts run only the fast gate below; a pull request marked ready also
-# runs the affected full suite (verify.yml). The main push runs Stack conformance
-# here and the existing post-merge suite in verify.yml. ci-ok aggregates the
-# lanes for its event; the independent
-# migration-guard workflow keeps its required check name.
+# HQ #695 Fast Affected-Only PR & Merge-Queue Gate:
+# - Control-plane planning, exact-tree merge_group short-circuiting, stack
+#   conformance, workflow-lint (enforce), identifiers, and chat-senders run in
+#   ONE control job via SylphxAI/.github/.github/workflows/app-fast-ci.yml@main.
+# - Affected-only lanes split lightweight Python/bash contracts (control pool)
+#   from Web/Bun, Rust API, Native mobile, and DB Migration Integrity (standard
+#   pool, -merge on merge_group; visibility-guarded ubuntu-latest on public).
+# - Heavy production Nitro build, full DB Rust suite, locked release build, SEO,
+#   WCAG 2.2 a11y, Lighthouse, Web Vitals, and Fixture craft matrices run
+#   asynchronously post-merge on `push: main` + daily canary in `verify.yml`.
+# - `ci-ok` aggregates the lanes and scans added commits for secrets via
+#   `ci-ok@main`; standalone `migration-guard.yml` keeps its required check name.
 
 on:
   pull_request:
     branches: [main, dev]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   merge_group:
   push:
     branches: [main]
@@ -34,11 +40,7 @@ permissions:
   pull-requests: read
 
 jobs:
-  # Stop the line on a red trunk (merge groups only). While the trunk's newest
-  # conclusive Verify run is red and its way back is in motion, a merge group is
-  # admitted only for a revert, a live-outage fix or a pull request labelled
-  # `main-red-fix`. `observe` prints what it would refuse and refuses nothing;
-  # switch to `enforce` after a few merge groups have been read.
+  # Stop the line on a red trunk (merge groups only, optimistic-merge R5).
   main-state:
     if: github.event_name == 'merge_group'
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
@@ -48,20 +50,37 @@ jobs:
         with:
           mode: observe
 
-  # One checkout, range and install; standards and secret scanning always run.
-  fast-gate:
-    name: Fast gate
-    if: github.event_name != 'push'
-    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
-    timeout-minutes: 35
-    outputs:
-      base: ${{ steps.range.outputs.base }}
-      run: ${{ steps.range.outputs.run }}
+  # Single control-plane job: exact-tree merge_group reuse, affected lane plan,
+  # stack-conformance, workflow-lint (enforce), identifiers, and chat-senders.
+  plan:
+    uses: SylphxAI/.github/.github/workflows/app-fast-ci.yml@main
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    with:
+      check-name: ci-ok
+      runner: ubuntu-latest
+      global-patterns: ''
+      workflow-lint-mode: enforce
+      lanes: |
+        contracts: product-standard.toml .github/scripts/* .github/workflows/* .github/actionlint.yaml brand/* apps/puzzled/public/* crates/puzzled-server/Dockerfile apps/puzzled/Dockerfile scripts/check-dockerfile-puzzled-core.sh
+        web: apps/puzzled/src/* apps/puzzled/tests/* apps/puzzled/e2e-tests/* apps/puzzled/scripts/* apps/puzzled/public/* apps/puzzled/*.ts apps/puzzled/*.json apps/puzzled/*.mts apps/puzzled/*.mjs apps/puzzled/*.cjs apps/puzzled/*.css apps/puzzled/bunfig.toml apps/puzzled/Dockerfile proto/* brand/* config/commercial/* package.json bun.lock bunfig.toml turbo.json biome.json buf.yaml buf.gen.yaml scripts/* .github/workflows/ci.yml .github/workflows/verify.yml .github/workflows/first-session-captures.yml .github/scripts/*
+        rust: crates/* proto/* Cargo.toml Cargo.lock rust-toolchain* .cargo/* apps/puzzled/atlas/* apps/puzzled/atlas.hcl scripts/check-dockerfile-puzzled-core.sh scripts/check-migration-order* .github/workflows/ci.yml
+        mobile: crates/puzzled-mobile/* crates/puzzled-core/* apps/mobile/* brand/app-icon/* apps/puzzled/src/app/fonts/* .github/workflows/ci.yml
+        migrations: apps/puzzled/atlas/* apps/puzzled/atlas.hcl crates/puzzled-server/src/*_tests.rs crates/puzzled-server/src/capabilities/preferences/* scripts/check-migration-order* .github/workflows/ci.yml
+
+  # Zero-install Python/bash static contracts on the control pool (~6s).
+  contracts:
+    name: Product & runner contracts
+    needs: plan
+    if: github.event_name != 'push' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').contracts
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-          filter: blob:none
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -73,63 +92,29 @@ jobs:
           python3 .github/scripts/check_product_standard.py
           python3 -B -m unittest discover -s .github/scripts -p 'test_product_standard.py'
 
-      - id: range
-        uses: SylphxAI/.github/.github/actions/ci-range@main
+      - name: No job selects a billed runner
+        run: bash .github/scripts/check-ci-runner-profile.sh
+
+      - name: Dockerfile copies puzzled-core
+        run: bash scripts/check-dockerfile-puzzled-core.sh
+
+      # Brand home is SSOT for mark, icons, and colours; fails if masters or public copies drift.
+      - name: Brand home is current (masters, generated files, surface copies)
+        run: python3 brand/build.py --check
+
+  # Affected Web / Proto / CI-contract fast gate (1 standard seat; skipped on docs/Rust/mobile-only PRs & exact-tree MQ).
+  web:
+    name: Web fast gate
+    needs: plan
+    if: github.event_name != 'push' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').web
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          global-patterns: ''
-          lanes: |
-            web: apps/puzzled/src/* apps/puzzled/tests/* apps/puzzled/e2e-tests/* apps/puzzled/scripts/* apps/puzzled/public/* apps/puzzled/*.ts apps/puzzled/*.json apps/puzzled/*.mts apps/puzzled/*.mjs apps/puzzled/*.cjs apps/puzzled/*.css apps/puzzled/bunfig.toml apps/puzzled/Dockerfile proto/* brand/* config/commercial/* package.json bun.lock bunfig.toml turbo.json biome.json buf.yaml buf.gen.yaml scripts/* .github/workflows/ci.yml .github/workflows/verify.yml
-            build: apps/puzzled/src/* apps/puzzled/tests/* apps/puzzled/e2e-tests/* apps/puzzled/scripts/* apps/puzzled/public/* apps/puzzled/*.ts apps/puzzled/*.json apps/puzzled/*.mts apps/puzzled/*.mjs apps/puzzled/*.cjs apps/puzzled/*.css apps/puzzled/bunfig.toml apps/puzzled/Dockerfile proto/* brand/* config/commercial/* package.json bun.lock bunfig.toml turbo.json biome.json buf.yaml buf.gen.yaml scripts/* .github/workflows/ci.yml .github/workflows/verify.yml
-            rust: crates/* proto/* Cargo.toml Cargo.lock rust-toolchain* .cargo/* apps/puzzled/atlas/* apps/puzzled/atlas.hcl scripts/check-dockerfile-puzzled-core.sh scripts/check-migration-order* .github/workflows/ci.yml .github/workflows/verify.yml
-            mobile: crates/puzzled-mobile/* crates/puzzled-core/* apps/mobile/* brand/app-icon/* apps/puzzled/src/app/fonts/* .github/workflows/ci.yml
-            browser: apps/puzzled/playwright.config.ts apps/puzzled/e2e-tests/* apps/puzzled/scripts/serve-puzzle-fixture.ts scripts/ci-contract.test.ts package.json apps/puzzled/package.json bun.lock .github/workflows/ci.yml .github/workflows/verify.yml
-            migrations: apps/puzzled/atlas/* apps/puzzled/atlas.hcl crates/puzzled-server/src/*_tests.rs crates/puzzled-server/src/capabilities/preferences/* scripts/check-migration-order* .github/workflows/ci.yml
-
-      - name: Non-v7 ids on added lines
-        uses: SylphxAI/.github/.github/actions/identifiers@main
-
-      - uses: SylphxAI/.github/.github/actions/chat-senders@main
-        with:
-          mode: fail
-
-      - name: Secret detection
-        # Binary install (not the GH Action docker path): self-hosted
-        # sylphx-linux-standard runners may lack a Docker daemon; docker-based
-        # trufflehog then exits 125 and blocks required Security Scan + Auto Deploy.
-        # Keep fail-closed verified secret scan semantics.
-        run: |
-          set -euo pipefail
-          VER=3.88.33
-          ARCH=$(uname -m)
-          case "$ARCH" in
-            x86_64|amd64) TH_ARCH=amd64 ;;
-            aarch64|arm64) TH_ARCH=arm64 ;;
-            *) echo "unsupported arch: $ARCH"; exit 1 ;;
-          esac
-          URL="https://github.com/trufflesecurity/trufflehog/releases/download/v${VER}/trufflehog_${VER}_linux_${TH_ARCH}.tar.gz"
-          TGZ=/tmp/trufflehog.tgz
-          for attempt in 1 2 3 4 5; do
-            if curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$TGZ" "$URL" \
-              && tar -tzf "$TGZ" >/dev/null \
-              && tar -xzf "$TGZ" -C /tmp trufflehog; then
-              break
-            fi
-            echo "trufflehog download attempt ${attempt} failed; retrying..."
-            rm -f "$TGZ" /tmp/trufflehog
-            if [ "$attempt" -eq 5 ]; then
-              echo "trufflehog download failed after retries"
-              exit 1
-            fi
-            sleep $((attempt * 3))
-          done
-          chmod +x /tmp/trufflehog
-          BASE="${{ steps.range.outputs.base }}"
-          HEAD="${{ github.sha }}"
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            BASE="$(git rev-list --max-parents=0 HEAD | head -1)"
-          fi
-          echo "trufflehog scan base=$BASE head=$HEAD"
-          /tmp/trufflehog git file://. --since-commit "$BASE" --branch "$HEAD" --only-verified --fail --no-update
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -140,11 +125,9 @@ jobs:
           node-version: '22'
 
       - name: Cache bun modules
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
+          toolchain: bun
 
       # Outer retry: fetch-retries does not cover "Fail extracting tarball" (MQ flakes).
       - name: bun install
@@ -155,29 +138,20 @@ jobs:
               exit 0
             fi
             echo "bun install attempt ${attempt} failed; clearing partial cache and retrying..."
-            rm -rf node_modules apps/*/node_modules ~/.bun/install/cache
+            rm -rf node_modules apps/*/node_modules "${BUN_INSTALL_CACHE_DIR:-$HOME/.bun/install/cache}"
             sleep $((attempt * 3))
           done
           echo "bun install failed after retries"
           exit 1
 
-      - name: Workflow parse
-        uses: SylphxAI/.github/.github/actions/workflow-lint@main
-        with:
-          contract-mode: enforce
-
       - name: CI contract tests
-        run: bun test --isolate scripts/ci-contract.test.ts
+        run: |
+          bun test --isolate scripts/ci-contract.test.ts
+          bun test --isolate apps/puzzled/tests/verify-workflow.test.ts
 
       - name: Run Biome lint
         run: bun run lint
         working-directory: apps/puzzled
-
-      # The brand home is the source of truth for the mark, the icons and the
-      # brand colours: fails when a master changed without a rebuild, or when a
-      # surface file in public/ stopped being a copy of the brand file.
-      - name: Brand home is current (masters, generated files, surface copies)
-        run: python3 brand/build.py --check
 
       - name: Proto contract gate (buf lint + breaking)
         run: bun run check:proto-buf
@@ -191,28 +165,18 @@ jobs:
             bunx turbo typecheck --filter=@sylphx/puzzled --concurrency=1
           fi
         env:
-          TURBO_SCM_BASE: ${{ steps.range.outputs.base }}
+          TURBO_SCM_BASE: ${{ needs.plan.outputs.base }}
           TURBO_SCM_HEAD: ${{ github.sha }}
           NODE_OPTIONS: '--max-old-space-size=5120'
           SKIP_ENV_VALIDATION: 'true'
 
-      - name: No job selects a billed runner
-        run: bash .github/scripts/check-ci-runner-profile.sh
-
-      - name: Dockerfile copies puzzled-core
-        run: bash scripts/check-dockerfile-puzzled-core.sh
-
       - name: Strict Turbo preserves pass-through controls
-        if: fromJSON(steps.range.outputs.run).web
         run: bun test --isolate scripts/turbo-env.test.ts
 
       - name: Local ingress route parity
         run: bun test --isolate scripts/local-stack.test.ts
 
-      # bun test has no affected mode: the lane is path-selected (web paths)
-      # and runs the whole unit suite when it runs.
       - name: Run unit tests
-        if: fromJSON(steps.range.outputs.run).web
         run: bun run test:unit
         working-directory: apps/puzzled
         env:
@@ -221,8 +185,8 @@ jobs:
 
   mobile:
     name: Native practice
-    needs: fast-gate
-    if: needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).mobile
+    needs: plan
+    if: github.event_name != 'push' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').mobile
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
     # Hosted runners must finish a cold Keel dependency build on a cache miss.
     timeout-minutes: 30
@@ -234,6 +198,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - name: Cache Cargo registry
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
+        with:
+          toolchain: cargo
       - uses: SylphxAI/.github/.github/actions/rust-sccache@main
       - name: Cold guest play and persisted undo in Keel's native paint host
         run: cargo test --locked --manifest-path crates/puzzled-mobile/Cargo.toml
@@ -246,12 +214,14 @@ jobs:
       pull-requests: read
       id-token: write
     name: Rust API
-    needs: fast-gate
-    if: fromJSON(needs.fast-gate.outputs.run).rust && (github.event_name != 'pull_request' || github.event.pull_request.draft)
+    needs: plan
+    if: github.event_name != 'push' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').rust
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install protoc 36.1 (Edition 2024 floor)
         run: |
@@ -271,11 +241,15 @@ jobs:
       - name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
+      - name: Cache Cargo registry
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
+        with:
+          toolchain: cargo
+
       - uses: SylphxAI/.github/.github/actions/rust-sccache@main
 
       # One workspace of two crates; the server depends on core, so both run.
-      # Database-backed tests skip here (no PUZZLED_TEST_DATABASE_URL); the
-      # migrations lane and verify.yml run them.
+      # Database-backed tests run in the migrations lane and post-merge verify.yml.
       - name: cargo fmt
         run: cargo fmt -p puzzled-core -p puzzled-server -- --check
 
@@ -299,8 +273,8 @@ jobs:
       pull-requests: read
       id-token: write
     name: Migration Integrity
-    needs: fast-gate
-    if: fromJSON(needs.fast-gate.outputs.run).migrations
+    needs: plan
+    if: github.event_name != 'push' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').migrations
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || (github.event_name == 'merge_group' && 'sylphx-linux-standard-merge' || 'sylphx-linux-standard') }}
     timeout-minutes: 30
     env:
@@ -309,6 +283,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Migration versions are free and in order
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
@@ -393,11 +368,14 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-        with:
-          components: 
 
       - name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Cargo registry
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
+        with:
+          toolchain: cargo
 
       - uses: SylphxAI/.github/.github/actions/rust-sccache@main
 
@@ -439,57 +417,26 @@ jobs:
           grep -Eq '^test money_access_tests::checkout_return_refresh_unlocks_paid_play_only_after_money_confirms \.\.\. ok$' "$LOG"
           grep -Eq '^test retention_push_tests::connect_push_foreign_endpoint_returns_404_without_any_writes \.\.\. ok$' "$LOG"
 
-  # The full suite on a ready pull request; never in a merge group or a draft.
-  suite:
-    permissions:
-      contents: read
-      actions: read
-      checks: read
-      pull-requests: read
-      id-token: write
-    name: Suite
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
-    needs: fast-gate
-    with:
-      run: ${{ needs.fast-gate.outputs.run }}
-    uses: ./.github/workflows/verify.yml
-    secrets: inherit
-
-  stack:
-    name: Stack conformance
-    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - uses: SylphxAI/.github/.github/actions/stack-conformance@main # main
-        with:
-          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || '' }}
-
-  # The required aggregate check.
+  # The required aggregate check (secret scan + strict dependency verdict).
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [main-state, fast-gate, stack, mobile, rust-api, migrations, suite]
+    needs: [main-state, plan, contracts, web, rust-api, mobile, migrations]
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
     timeout-minutes: 5
     steps:
       - if: ${{ !cancelled() }}
-        uses: SylphxAI/.github/.github/actions/needs-pass@main
+        uses: SylphxAI/.github/.github/actions/ci-ok@main
         with:
           needs: ${{ toJSON(needs) }}
           required: |
-            stack,
-            ${{ github.event_name != 'push' && 'fast-gate' || '' }},
-            ${{ (needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).mobile) && 'mobile' || '' }},
+            plan,
             ${{ github.event_name == 'merge_group' && 'main-state' || '' }},
-            ${{ (needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).rust && (github.event_name != 'pull_request' || github.event.pull_request.draft)) && 'rust-api' || '' }},
-            ${{ (needs.fast-gate.result == 'success' && fromJSON(needs.fast-gate.outputs.run).migrations) && 'migrations' || '' }},
-            ${{ (github.event_name == 'pull_request' && !github.event.pull_request.draft) && 'suite' || '' }}
+            ${{ (github.event_name != 'push' && needs.plan.result == 'success' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').contracts) && 'contracts' || '' }},
+            ${{ (github.event_name != 'push' && needs.plan.result == 'success' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').web) && 'web' || '' }},
+            ${{ (github.event_name != 'push' && needs.plan.result == 'success' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').rust) && 'rust-api' || '' }},
+            ${{ (github.event_name != 'push' && needs.plan.result == 'success' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').mobile) && 'mobile' || '' }},
+            ${{ (github.event_name != 'push' && needs.plan.result == 'success' && needs.plan.outputs.short-circuit != 'true' && fromJSON(needs.plan.outputs.run || '{}').migrations) && 'migrations' || '' }}
       - name: Cancellation is not a passing verdict
         if: cancelled()
         run: exit 1

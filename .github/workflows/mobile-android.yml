@@ -1,3 +1,4 @@
+# optimistic-merge: advisory — Main-branch signed Android bundle build; never gates PRs or merge groups.
 name: Tryit Android signed bundle
 on:
   push:
