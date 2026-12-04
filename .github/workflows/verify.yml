@@ -1,23 +1,16 @@
-# Post-merge verification (optimistic merge, SylphxAI/.github
-# docs/optimistic-merge.md): everything the gate dropped - the production web
-# build, the release binary, the full database-backed Rust suite and the
-# served-build harnesses - runs here on each push to main, manually via
-# dispatch, and on a pull request marked ready (ci.yml calls this file). The
-# `verified` job is the marker the platform's Release reads.
+# Post-merge verification & daily canary (optimistic merge, SylphxAI/.github
+# docs/optimistic-merge.md): everything the fast PR gate drops - the production
+# web build, the release binary, the full database-backed Rust suite, and the
+# served-build SEO/a11y/Lighthouse/Web Vitals/Fixture craft harnesses - runs
+# asynchronously here on each push to main, daily on schedule, and manually via
+# dispatch. The `verified` job is the marker the platform's Release reads.
 name: Verify
 
 on:
   push:
     branches: [main]
-  workflow_call:
-    inputs:
-      run:
-        description: Resolved lane JSON from the calling fast gate; empty computes a range.
-        type: string
-        default: ""
-      lanes:
-        type: string
-        default: ""
+  schedule:
+    - cron: '17 5 * * *'
   workflow_dispatch:
     inputs:
       lanes:
@@ -33,7 +26,7 @@ env:
 
 concurrency:
   group: verify-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -43,9 +36,8 @@ permissions:
 
 jobs:
   plan:
-    if: inputs.run == ''
     name: Plan
-    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-control' }}
     timeout-minutes: 10
     outputs:
       base: ${{ steps.range.outputs.base }}
@@ -54,6 +46,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
+          persist-credentials: false
 
       - id: range
         uses: SylphxAI/.github/.github/actions/ci-range@main
@@ -61,9 +54,8 @@ jobs:
           only: ${{ inputs.lanes }}
           global-patterns: ''
           lanes: |
-            build: apps/puzzled/src/* apps/puzzled/tests/* apps/puzzled/e2e-tests/* apps/puzzled/scripts/* apps/puzzled/public/* apps/puzzled/*.ts apps/puzzled/*.json apps/puzzled/*.mts apps/puzzled/*.mjs apps/puzzled/*.cjs apps/puzzled/*.css apps/puzzled/bunfig.toml apps/puzzled/Dockerfile proto/* brand/* config/commercial/* package.json bun.lock bunfig.toml turbo.json biome.json buf.yaml buf.gen.yaml scripts/* .github/workflows/ci.yml .github/workflows/verify.yml
-            rust: crates/* proto/* Cargo.toml Cargo.lock rust-toolchain* .cargo/* apps/puzzled/atlas/* apps/puzzled/atlas.hcl scripts/check-dockerfile-puzzled-core.sh scripts/check-migration-order* .github/workflows/ci.yml .github/workflows/verify.yml
-            browser: apps/puzzled/playwright.config.ts apps/puzzled/e2e-tests/* apps/puzzled/scripts/serve-puzzle-fixture.ts scripts/ci-contract.test.ts package.json apps/puzzled/package.json bun.lock .github/workflows/ci.yml .github/workflows/verify.yml
+            build: apps/puzzled/src/* apps/puzzled/tests/* apps/puzzled/e2e-tests/* apps/puzzled/scripts/* apps/puzzled/public/* apps/puzzled/*.ts apps/puzzled/*.json apps/puzzled/*.mts apps/puzzled/*.mjs apps/puzzled/*.cjs apps/puzzled/*.css apps/puzzled/bunfig.toml apps/puzzled/Dockerfile proto/* brand/* config/commercial/* package.json bun.lock bunfig.toml turbo.json biome.json buf.yaml buf.gen.yaml scripts/* .github/workflows/verify.yml
+            rust: crates/* proto/* Cargo.toml Cargo.lock rust-toolchain* .cargo/* apps/puzzled/atlas/* apps/puzzled/atlas.hcl scripts/check-dockerfile-puzzled-core.sh scripts/check-migration-order* .github/workflows/verify.yml
 
   build:
     permissions:
@@ -75,7 +67,7 @@ jobs:
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: plan
-    if: always() && !cancelled() && (inputs.run != '' || needs.plan.result == 'success') && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build
+    if: needs.plan.result == 'success' && fromJSON(needs.plan.outputs.run || '{}').build
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,11 +81,9 @@ jobs:
           node-version: '22'
 
       - name: Cache bun modules
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
+          toolchain: bun
 
       - name: bun install
         run: |
@@ -103,7 +93,7 @@ jobs:
               exit 0
             fi
             echo "bun install attempt ${attempt} failed; clearing partial cache and retrying..."
-            rm -rf node_modules apps/*/node_modules ~/.bun/install/cache
+            rm -rf node_modules apps/*/node_modules "${BUN_INSTALL_CACHE_DIR:-$HOME/.bun/install/cache}"
             sleep $((attempt * 3))
           done
           echo "bun install failed after retries"
@@ -174,7 +164,7 @@ jobs:
       id-token: write
     name: Rust API (full, database-backed)
     needs: plan
-    if: always() && !cancelled() && (inputs.run != '' || needs.plan.result == 'success') && fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust
+    if: needs.plan.result == 'success' && fromJSON(needs.plan.outputs.run || '{}').rust
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     # Hosted cold runs must finish clippy and every PostgreSQL-backed test.
     timeout-minutes: 45
@@ -215,6 +205,12 @@ jobs:
         name: Put cargo on PATH
         run: echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
 
+      - &cache-rust-cargo
+        name: Cache Cargo registry
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
+        with:
+          toolchain: cargo
+
       - &rust-sccache
         uses: SylphxAI/.github/.github/actions/rust-sccache@main
 
@@ -254,13 +250,14 @@ jobs:
       id-token: write
     name: Rust API (locked release build)
     needs: plan
-    if: always() && !cancelled() && (inputs.run != '' || needs.plan.result == 'success') && fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust
+    if: needs.plan.result == 'success' && fromJSON(needs.plan.outputs.run || '{}').rust
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 35
     steps:
       - *checkout-rust
       - *install-rust-toolchain
       - *cargo-on-path
+      - *cache-rust-cargo
       - *rust-sccache
       - *install-rust-protoc
       - name: Dockerfile copies puzzled-core
@@ -279,7 +276,7 @@ jobs:
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: [plan, build]
-    if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && fromJSON(needs.plan.outputs.run || '{}').build
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -293,11 +290,9 @@ jobs:
           node-version: '22'
 
       - name: Cache bun modules
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
+          toolchain: bun
 
       - name: bun install
         run: |
@@ -307,7 +302,7 @@ jobs:
               exit 0
             fi
             echo "bun install attempt ${attempt} failed; clearing partial cache and retrying..."
-            rm -rf node_modules apps/*/node_modules ~/.bun/install/cache
+            rm -rf node_modules apps/*/node_modules "${BUN_INSTALL_CACHE_DIR:-$HOME/.bun/install/cache}"
             sleep $((attempt * 3))
           done
           echo "bun install failed after retries"
@@ -385,8 +380,7 @@ jobs:
       checks: read
       id-token: write
     name: Accessibility (WCAG 2.2 AA)
-    # Browser infrastructure changes are verified before merge as well as on trunk.
-    if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && fromJSON(needs.plan.outputs.run || '{}').build
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04' || 'sylphx-linux-standard' }}
     timeout-minutes: 40
     needs: [plan, build]
@@ -406,11 +400,9 @@ jobs:
           node-version: '22'
 
       - name: Cache bun modules
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
+          toolchain: bun
 
       - name: bun install
         run: |
@@ -420,7 +412,7 @@ jobs:
               exit 0
             fi
             echo "bun install attempt ${attempt} failed; clearing partial cache and retrying..."
-            rm -rf node_modules apps/*/node_modules ~/.bun/install/cache
+            rm -rf node_modules apps/*/node_modules "${BUN_INSTALL_CACHE_DIR:-$HOME/.bun/install/cache}"
             sleep $((attempt * 3))
           done
           echo "bun install failed after retries"
@@ -566,8 +558,7 @@ jobs:
       checks: read
       id-token: write
     name: Lighthouse Budgets
-    # Match the a11y acceptance lane, including browser infrastructure PRs.
-    if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && fromJSON(needs.plan.outputs.run || '{}').build
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: [plan, build]
@@ -595,11 +586,9 @@ jobs:
 
       - &cache-performance-bun
         name: Cache bun modules
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
+          toolchain: bun
 
       - &install-performance-bun
         name: bun install
@@ -610,7 +599,7 @@ jobs:
               exit 0
             fi
             echo "bun install attempt ${attempt} failed; clearing partial cache and retrying..."
-            rm -rf node_modules apps/*/node_modules ~/.bun/install/cache
+            rm -rf node_modules apps/*/node_modules "${BUN_INSTALL_CACHE_DIR:-$HOME/.bun/install/cache}"
             sleep $((attempt * 3))
           done
           echo "bun install failed after retries"
@@ -689,7 +678,6 @@ jobs:
 
       # lhci starts `bun run start` itself on port 3000; timing assertions run post-merge only.
       - name: Lighthouse budget (bun run lighthouse)
-        if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && github.event_name != 'merge_group'
         working-directory: apps/puzzled
         env:
           SKIP_ENV_VALIDATION: 'true'
@@ -718,8 +706,7 @@ jobs:
       checks: read
       id-token: write
     name: Seeded-play Web Vitals
-    # Match the a11y acceptance lane, including browser infrastructure PRs.
-    if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && fromJSON(needs.plan.outputs.run || '{}').build
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: [plan, build]
@@ -800,8 +787,7 @@ jobs:
       checks: read
       id-token: write
     name: Fixture craft (board, home, phone, pricing)
-    # Match the a11y acceptance lane, including browser infrastructure PRs.
-    if: always() && !cancelled() && needs.build.result == 'success' && fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && fromJSON(needs.plan.outputs.run || '{}').build
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04' || 'sylphx-linux-standard' }}
     timeout-minutes: 30
     needs: [plan, build]
@@ -821,11 +807,9 @@ jobs:
           node-version: '22'
 
       - name: Cache bun modules
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: SylphxAI/.github/.github/actions/cache-toolchain@main
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
+          toolchain: bun
 
       - name: bun install
         run: |
@@ -835,7 +819,7 @@ jobs:
               exit 0
             fi
             echo "bun install attempt ${attempt} failed; clearing partial cache and retrying..."
-            rm -rf node_modules apps/*/node_modules ~/.bun/install/cache
+            rm -rf node_modules apps/*/node_modules "${BUN_INSTALL_CACHE_DIR:-$HOME/.bun/install/cache}"
             sleep $((attempt * 3))
           done
           echo "bun install failed after retries"
@@ -1001,10 +985,9 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           required: |
-            ${{ inputs.run == '' && 'plan' || '' }},
-            ${{ fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && 'build,seo-contract' || '' }},
-            ${{ fromJSON(inputs.run || needs.plan.outputs.run || '{}').rust && 'rust-api,rust-release' || '' }},
-            ${{ (fromJSON(inputs.run || needs.plan.outputs.run || '{}').build && (github.event_name != 'pull_request' || fromJSON(inputs.run || needs.plan.outputs.run || '{}').browser)) && 'a11y,lighthouse,vitals,craft' || '' }}
+            plan,
+            ${{ fromJSON(needs.plan.outputs.run || '{}').build && 'build,seo-contract,a11y,lighthouse,vitals,craft' || '' }},
+            ${{ fromJSON(needs.plan.outputs.run || '{}').rust && 'rust-api,rust-release' || '' }}
       - name: Cancellation is not a passing verdict
         if: cancelled()
         run: exit 1
