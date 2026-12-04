@@ -22,9 +22,11 @@ bypass shared documents first. Verify both repeat-hit and credentialed controls.
 
 ## Origin and releases
 
-Only a complete 200 HTML response without Set-Cookie can be admitted. The
-origin replaces the request nonce with exact inline-script hashes and byte-
-verified script integrity. Cache life is at most 300 seconds and ends before
+Only a complete 200 HTML response without Set-Cookie can be admitted. Hosting
+terminates TLS and supplies the public HTTPS authority; the Nitro listener
+URL is not the public URL. Use the same ingress-managed authority contract as
+OAuth. The origin replaces the request nonce with exact inline-script hashes
+and byte-verified script integrity. Cache life is at most 300 seconds and ends before
 the product-day reset at midnight Asia/Hong_Kong. Home also expires before
 its announcement snapshot becomes stale or a displayed notice ends. Fallback
 Home documents remain private. No stale serving.
