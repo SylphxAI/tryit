@@ -25,9 +25,6 @@ value = "G-J5P11P794N"
 [environments.production.env.GOOGLE_ADS_ID]
 value = "AW-18596053831"
 
-[environments.production.env.GOOGLE_ADS_PURCHASE_LABEL]
-value = "didiCKiywr8dEMeGpaNF"
-
 # Meta Pixel (digits). Empty means off: no script, no CSP hosts.
 [environments.production.env.META_PIXEL_ID]
 value = ""
@@ -117,7 +114,6 @@ env = [
   "SYLPHX_GIT_COMMIT_SHA",
   "GA_MEASUREMENT_ID",
   "GOOGLE_ADS_ID",
-  "GOOGLE_ADS_PURCHASE_LABEL",
   "META_PIXEL_ID",
   "EVENTS_API_ORIGIN",
   "EVENTS_API_KEY",

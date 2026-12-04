@@ -102,19 +102,24 @@ impl TryitReporter {
             "event": event.as_str(),
             "occurred_at": occurred_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         });
-        let response = self
-            .client
-            .post(&self.url)
-            .bearer_auth(&self.key)
-            .json(&body)
-            .send()
-            .await;
+        let response = crate::shared::wide_event::attach_traceparent(
+            self.client
+                .post(&self.url)
+                .bearer_auth(&self.key)
+                .json(&body),
+            &self.url,
+        )
+        .send()
+        .await;
         match response {
-            Ok(response) => match response.status().as_u16() {
-                200 | 201 => Outcome::Reported,
-                status @ (429 | 500..=599) => Outcome::Retry(format!("http {status}")),
-                status => Outcome::Rejected(format!("http {status}")),
-            },
+            Ok(response) => {
+                crate::shared::wide_event::record_upstream_status(response.status().as_u16());
+                match response.status().as_u16() {
+                    200 | 201 => Outcome::Reported,
+                    status @ (429 | 500..=599) => Outcome::Retry(format!("http {status}")),
+                    status => Outcome::Rejected(format!("http {status}")),
+                }
+            }
             Err(error) => Outcome::Retry(if error.is_timeout() {
                 "timeout".to_owned()
             } else {

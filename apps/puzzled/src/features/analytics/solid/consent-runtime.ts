@@ -147,8 +147,6 @@ export function ConsentRuntime() {
 				const ids = googleTagIds({
 					GA_MEASUREMENT_ID: typeof data.ids?.ga === 'string' ? data.ids.ga : undefined,
 					GOOGLE_ADS_ID: typeof data.ids?.ads === 'string' ? data.ids.ads : undefined,
-					GOOGLE_ADS_PURCHASE_LABEL:
-						typeof data.ids?.adsPurchaseLabel === 'string' ? data.ids.adsPurchaseLabel : undefined,
 				})
 				if (ids) {
 					tag = createGoogleTag({

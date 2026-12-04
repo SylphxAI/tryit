@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use super::super::checkout_aliases::valid_id;
 
-use super::transport::{segment, WithHeaders};
+use super::transport::segment;
 use super::{Money, MoneyError};
 
 /// A newly created checkout session returned by Money.
@@ -56,11 +56,30 @@ impl Money {
             return None;
         }
         // Dynamic invoke preserves fields newer than the pinned typed SDK schema.
-        let session = self.checkout_session(lookup).await.ok()?;
+        let session = match self.checkout_session(lookup).await {
+            Ok(session) => session,
+            Err(error) => {
+                crate::shared::wide_event::record_money_failure(
+                    "money_checkout_session_failed",
+                    &error,
+                );
+                return None;
+            }
+        };
         let text = |key| session.get(key).and_then(Value::as_str).unwrap_or_default();
         let subject = session.pointer("/subject/end_user")?.as_str()?;
         let (parent, canonical) = text("name").rsplit_once("/checkout_sessions/")?;
-        if parent != self.environment_resource().await.ok()?
+        let env_resource = match self.environment_resource().await {
+            Ok(env_resource) => env_resource,
+            Err(error) => {
+                crate::shared::wide_event::record_money_failure(
+                    "money_environment_resource_failed",
+                    &error,
+                );
+                return None;
+            }
+        };
+        if parent != env_resource
             || !valid_id(canonical)
             || (lookup != returned && canonical != lookup)
             || (canonical != returned && text("processor_session_id") != returned)
@@ -104,14 +123,17 @@ impl Money {
         session: &Value,
     ) -> Result<CreatedCheckout, MoneyError> {
         let env_url = self.env_url().await?;
-        let resp = self
-            .http
-            .post(format!("{env_url}/checkout_sessions"))
-            .bearer_auth(&self.secret_key)
-            .json(session)
-            .send()
-            .await
-            .map_err(|e| MoneyError::Unavailable(self.redact_secrets(&e.to_string())))?;
+        let url = format!("{env_url}/checkout_sessions");
+        let resp = crate::shared::wide_event::attach_traceparent(
+            self.http
+                .post(&url)
+                .bearer_auth(&self.secret_key)
+                .json(session),
+            &url,
+        )
+        .send()
+        .await
+        .map_err(|e| MoneyError::Unavailable(self.redact_secrets(&e.to_string())))?;
         let body = self.read_json_response(resp).await?;
         let url = body
             .get("url")
@@ -224,14 +246,17 @@ impl Money {
         if let Some(sec) = secret_opt {
             payload["claim_secret"] = Value::String(sec.to_string());
         }
-        let resp = self
-            .http
-            .post(format!("{env_url}/checkout_sessions/{id}:claim"))
-            .bearer_auth(&self.secret_key)
-            .json(&payload)
-            .send()
-            .await
-            .map_err(|e| MoneyError::Unavailable(self.redact_secrets(&e.to_string())))?;
+        let url = format!("{env_url}/checkout_sessions/{id}:claim");
+        let resp = crate::shared::wide_event::attach_traceparent(
+            self.http
+                .post(&url)
+                .bearer_auth(&self.secret_key)
+                .json(&payload),
+            &url,
+        )
+        .send()
+        .await
+        .map_err(|e| MoneyError::Unavailable(self.redact_secrets(&e.to_string())))?;
         self.read_json_response(resp).await
     }
 
@@ -247,18 +272,21 @@ impl Money {
         if let Some(sec) = secret_opt {
             payload["claim_secret"] = Value::String(sec.to_string());
         }
-        let resp = self
-            .http
-            .post(format!(
-                "{}/v1/money/{parent}/checkout_sessions/{id}:claim",
-                self.origin
-            ))
-            .header("x-sylphx-key", pk_val)
-            .bearer_auth(tok_val)
-            .json(&payload)
-            .send()
-            .await
-            .map_err(|e| MoneyError::Unavailable(self.redact_secrets(&e.to_string())))?;
+        let url = format!(
+            "{}/v1/money/{parent}/checkout_sessions/{id}:claim",
+            self.origin
+        );
+        let resp = crate::shared::wide_event::attach_traceparent(
+            self.http
+                .post(&url)
+                .header("x-sylphx-key", pk_val)
+                .bearer_auth(tok_val)
+                .json(&payload),
+            &url,
+        )
+        .send()
+        .await
+        .map_err(|e| MoneyError::Unavailable(self.redact_secrets(&e.to_string())))?;
         self.read_json_response(resp).await
     }
 
@@ -273,20 +301,17 @@ impl Money {
             "Idempotency-Key".to_string(),
             format!("puzzled-checkout-{id}"),
         )];
-        sylphx::Client::new(WithHeaders {
-            transport: self.sdk.transport(),
-            headers: &headers,
-        })
-        .invoke(
-            "money.checkout_sessions.create",
-            json!({
-                "parent": self.environment_resource().await?,
-                "checkout_session_id": id,
-                "checkout_session": session,
-            }),
-        )
-        .await
-        .map_err(|e| self.map_sdk_error(e))
+        self.traced_sdk(&headers)
+            .invoke(
+                "money.checkout_sessions.create",
+                json!({
+                    "parent": self.environment_resource().await?,
+                    "checkout_session_id": id,
+                    "checkout_session": session,
+                }),
+            )
+            .await
+            .map_err(|e| self.map_sdk_error(e))
     }
 
     /// Authoritative one-time session readback, reconciled by Money.
@@ -295,7 +320,7 @@ impl Money {
         if session_id.is_empty() {
             return Err(MoneyError::Unavailable("bad checkout session id".into()));
         }
-        self.sdk
+        self.traced_sdk(&[])
             .invoke(
                 "money.checkout_sessions.get",
                 json!({

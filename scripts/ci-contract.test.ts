@@ -142,6 +142,8 @@ describe('public CI runner contract', () => {
 		const ciText = read('.github/workflows/ci.yml')
 		expect(ciText).toContain('bun test --isolate scripts/ci-contract.test.ts')
 		expect(ciText).toContain('bun test --isolate apps/puzzled/tests/verify-workflow.test.ts')
+		expect(ciText).toContain('bun run scripts/check-observability-guards.ts')
+		expect(ciText).toContain('bun test --isolate scripts/observability-guards.test.ts')
 		for (const file of readdirSync(join(root, '.github/workflows'))) {
 			if (!file.endsWith('.yml')) continue
 			expect(read(`.github/workflows/${file}`), file).not.toContain('actions/upload-artifact')

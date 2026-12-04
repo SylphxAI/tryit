@@ -1,20 +1,16 @@
 import { hasAnalyticsConsent } from '@/features/analytics/lib/consent'
-import {
-	clearCheckoutQuote,
-	type SettledPurchase,
-	trackCheckoutPurchase,
-	trackCheckoutTrialStart,
-} from '@/features/analytics/lib/google-tag'
-import { trackMetaPurchase } from '@/features/analytics/lib/meta-pixel'
+import { clearCheckoutQuote, trackCheckoutTrialStart } from '@/features/analytics/lib/google-tag'
 
-/** Report browser attribution without writing or replacing the Money purchase record. */
-export function reportCheckoutReturn(receipt: SettledPurchase, legacySessionId?: string | null) {
-	trackCheckoutPurchase(receipt, legacySessionId)
-	trackMetaPurchase(receipt)
+/**
+ * Clean up the transient browser checkout quote after a settled purchase.
+ * Revenue attribution is strictly server-attested via Money/Signal/CAPI (§8.1);
+ * browser code never self-reports Purchase or Ads conversion events.
+ */
+export function reportCheckoutReturn() {
 	clearCheckoutQuote()
 }
 
-/** Separate from Ads purchase attribution; a trial never represents a charge. */
+/** Separate from settled revenue attribution; a trial never represents a charge. */
 export function reportCheckoutTrial(sessionId: string) {
 	if (hasAnalyticsConsent()) trackCheckoutTrialStart({ sessionId })
 }

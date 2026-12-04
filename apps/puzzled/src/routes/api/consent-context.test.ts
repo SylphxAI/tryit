@@ -29,7 +29,6 @@ test('returns validated Ads configuration on the private consent endpoint', asyn
 	const config = {
 		GA_MEASUREMENT_ID: 'G-J5P11P794N',
 		GOOGLE_ADS_ID: 'AW-18596053831',
-		GOOGLE_ADS_PURCHASE_LABEL: 'didiCKiywr8dEMeGpaNF',
 	}
 	const before = [...Object.keys(config), 'META_PIXEL_ID'].map(
 		(key) => [key, process.env[key]] as const,
@@ -47,14 +46,12 @@ test('returns validated Ads configuration on the private consent endpoint', asyn
 			ids: {
 				ga: config.GA_MEASUREMENT_ID,
 				ads: config.GOOGLE_ADS_ID,
-				adsPurchaseLabel: config.GOOGLE_ADS_PURCHASE_LABEL,
 			},
 		})
 		delete process.env.GOOGLE_ADS_ID
 		expect((await GET({ request }).json()).ids).toEqual({
 			ga: config.GA_MEASUREMENT_ID,
 			ads: null,
-			adsPurchaseLabel: null,
 			meta: null,
 		})
 		process.env.META_PIXEL_ID = '1234567890'

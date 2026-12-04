@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { productDayKey } from '../src/lib/product-day'
 import { CONSENT_KEY } from '../src/lib/storage-keys'
-import { adsId, capture, commands, id, purchaseLabel } from './google-tag-support'
+import { adsId, capture, commands, id } from './google-tag-support'
 
 const game = '/games/sudoku'
 const daily = `${game}?difficulty=easy`
@@ -50,7 +50,7 @@ async function fixture(
 				region,
 				gpc,
 				optOutMarket,
-				ids: { ga: id, ads: adsId, adsPurchaseLabel: purchaseLabel },
+				ids: { ga: id, ads: adsId },
 			},
 		})
 	})

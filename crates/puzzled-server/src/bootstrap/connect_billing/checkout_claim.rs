@@ -186,11 +186,13 @@ async fn record_claimed_consent(
     let Some(pid) = plan_id.filter(|s| !s.is_empty()) else {
         return;
     };
-    let catalog_plan = money
-        .catalog()
-        .await
-        .ok()
-        .and_then(|c| pricing::plans(&c).into_iter().find(|p| p.plan_id == pid));
+    let catalog_plan = match money.catalog().await {
+        Ok(c) => pricing::plans(&c).into_iter().find(|p| p.plan_id == pid),
+        Err(error) => {
+            crate::shared::wide_event::record_money_failure("money_claim_catalog_failed", &error);
+            None
+        }
+    };
     let one_time_pass = catalog_plan.as_ref().map_or_else(
         || pid.ends_with("_once"),
         pricing::PlanPrices::is_one_time_pass,

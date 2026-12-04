@@ -56,72 +56,80 @@ pub(super) async fn get_subscription(
         let Some(money) = money else {
             return Ok(Response::new(response).with_header("cache-control", "private, no-store"));
         };
-        if let Ok(subs) = player_subscriptions(billing, money, &identity.user_id).await {
-            if let Some((_, sub)) = subs.iter().find(|(_, s)| s.live()) {
-                // A Tryit-referred account's first paid subscription is
-                // queued for Tryit (one row per account and event, so
-                // this is idempotent). Money sends Puzzled no webhook,
-                // so the page the buyer returns to is where it is
-                // noticed. Failing to queue never fails the read.
-                if let Err(error) = crate::capabilities::tryit_conversions::enqueue_purchase(
-                    pool,
-                    &identity.user_id,
-                )
-                .await
-                {
-                    tracing::warn!(target: LOG_TARGET, %error, "tryit purchase not queued");
-                }
-                let catalog = money.catalog().await.ok();
-                let plans = catalog
-                    .as_deref()
-                    .map(pricing::variants)
-                    .unwrap_or_default();
-                let plan = plans.iter().find(|p| sub.price_keys.contains(&p.price_key));
-                if !identity.is_delegated() {
-                    if let Some((subject, owned)) = plan_change::owned_recurring(&subs, &plans) {
-                        response.scheduled_plan_change =
-                            plan_change::scheduled(owned, &plans).into();
-                        if owned.has_pending_plan_change && request.include_plan_change_details {
-                            response.pending_plan_change = Some(
-                                money
-                                    .subscription_detail(&owned.id, subject)
-                                    .await
-                                    .ok()
-                                    .and_then(|sub| sub.pending_plan_change)
-                                    .map(|pending| plan_change::pending_view(&pending))
-                                    .unwrap_or_else(|| {
-                                        crate::proto::puzzled::v1::PendingPlanChange {
-                                            payment_state: "pending".into(),
-                                            ..Default::default()
-                                        }
-                                    }),
-                            )
-                            .into();
-                        } else if owned.renews() && !owned.has_pending_plan_change {
-                            for plan in plan_change::alternatives(owned, &plans) {
-                                response.changeable_plan_ids.push(plan.plan_id.clone());
-                                if plan_change::immediate_upgrade(owned, &plans, plan) {
-                                    response
-                                        .immediate_upgrade_plan_ids
-                                        .push(plan.plan_id.clone());
+        match player_subscriptions(billing, money, &identity.user_id).await {
+            Ok(subs) => {
+                if let Some((_, sub)) = subs.iter().find(|(_, s)| s.live()) {
+                    // A Tryit-referred account's first paid subscription is
+                    // queued for Tryit (one row per account and event, so
+                    // this is idempotent). Money sends Puzzled no webhook,
+                    // so the page the buyer returns to is where it is
+                    // noticed. Failing to queue never fails the read.
+                    if let Err(error) = crate::capabilities::tryit_conversions::enqueue_purchase(
+                        pool,
+                        &identity.user_id,
+                    )
+                    .await
+                    {
+                        tracing::warn!(target: LOG_TARGET, %error, "tryit purchase not queued");
+                    }
+                    let catalog = match money.catalog().await {
+                        Ok(catalog) => Some(catalog),
+                        Err(error) => {
+                            crate::shared::wide_event::record_money_failure(
+                                "money_catalog_failed",
+                                &error,
+                            );
+                            None
+                        }
+                    };
+                    let plans = catalog
+                        .as_deref()
+                        .map(pricing::variants)
+                        .unwrap_or_default();
+                    let plan = plans.iter().find(|p| sub.price_keys.contains(&p.price_key));
+                    if !identity.is_delegated() {
+                        if let Some((subject, owned)) = plan_change::owned_recurring(&subs, &plans)
+                        {
+                            response.scheduled_plan_change =
+                                plan_change::scheduled(owned, &plans).into();
+                            if owned.has_pending_plan_change && request.include_plan_change_details
+                            {
+                                response.pending_plan_change =
+                                    Some(pending_plan_change_view(money, &owned.id, subject).await)
+                                        .into();
+                            } else if owned.renews() && !owned.has_pending_plan_change {
+                                for plan in plan_change::alternatives(owned, &plans) {
+                                    response.changeable_plan_ids.push(plan.plan_id.clone());
+                                    if plan_change::immediate_upgrade(owned, &plans, plan) {
+                                        response
+                                            .immediate_upgrade_plan_ids
+                                            .push(plan.plan_id.clone());
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                response.status = Some(sub.status.clone());
-                response.cancel_at_period_end = sub.cancel_at_period_end;
-                response.current_period_end_ms =
-                    sub.current_period_end.map(|t| t.timestamp_millis());
-                response.subscription_trial_end_ms = sub.trial_end.map(|t| t.timestamp_millis());
-                if let Some(plan) = plan {
-                    response.plan_id = Some(plan.plan_id.clone());
-                    if plan.family {
-                        response.family = family_view(billing, pool, &identity.user_id, true)
-                            .await?
-                            .into();
+                    response.status = Some(sub.status.clone());
+                    response.cancel_at_period_end = sub.cancel_at_period_end;
+                    response.current_period_end_ms =
+                        sub.current_period_end.map(|t| t.timestamp_millis());
+                    response.subscription_trial_end_ms =
+                        sub.trial_end.map(|t| t.timestamp_millis());
+                    if let Some(plan) = plan {
+                        response.plan_id = Some(plan.plan_id.clone());
+                        if plan.family {
+                            response.family = family_view(billing, pool, &identity.user_id, true)
+                                .await?
+                                .into();
+                        }
                     }
                 }
+            }
+            Err(error) => {
+                crate::shared::wide_event::record_money_failure(
+                    "money_subscriptions_failed",
+                    &error,
+                );
             }
         }
     }
@@ -135,15 +143,22 @@ pub(super) async fn get_subscription(
     let observed_user = identity.user_id.clone();
     let paid = matches!(response.source.as_str(), "plus" | "family");
     tokio::spawn(async move {
-        if observed_money
+        match observed_money
             .try_check(
                 &observed_user,
                 crate::capabilities::money::access::FEATURE_PLUS,
             )
             .await
-            .is_ok()
         {
-            crate::capabilities::metrics::audience(&observed_pool, &observed_user, paid).await;
+            Ok(_) => {
+                crate::capabilities::metrics::audience(&observed_pool, &observed_user, paid).await;
+            }
+            Err(error) => {
+                crate::shared::wide_event::record_money_failure(
+                    "money_audience_check_failed",
+                    &error,
+                );
+            }
         }
     });
     // Analytics readback is additive: a missing or refused receipt never changes access.
@@ -155,6 +170,38 @@ pub(super) async fn get_subscription(
                 .into();
     }
     Ok(Response::new(response).with_header("cache-control", "private, no-store"))
+}
+
+async fn pending_plan_change_view(
+    money: &Money,
+    subscription_id: &str,
+    subject: &str,
+) -> crate::proto::puzzled::v1::PendingPlanChange {
+    match money.subscription_detail(subscription_id, subject).await {
+        Ok(detail) => detail
+            .pending_plan_change
+            .map(|pending| plan_change::pending_view(&pending))
+            .unwrap_or_else(|| {
+                crate::shared::wide_event::record_money_anomaly(
+                    "money_pending_plan_change_missing",
+                    "subscription_detail omitted pending_plan_change",
+                );
+                crate::proto::puzzled::v1::PendingPlanChange {
+                    payment_state: "pending".into(),
+                    ..Default::default()
+                }
+            }),
+        Err(error) => {
+            crate::shared::wide_event::record_money_failure(
+                "money_subscription_detail_failed",
+                &error,
+            );
+            crate::proto::puzzled::v1::PendingPlanChange {
+                payment_state: "pending".into(),
+                ..Default::default()
+            }
+        }
+    }
 }
 
 async fn settled_checkout(

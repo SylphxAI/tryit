@@ -5,7 +5,7 @@ use sylphx::money::{
     ProrationBehavior, SubscriptionPaymentBehavior,
 };
 
-use super::transport::{segment, WithHeaders};
+use super::transport::segment;
 use super::{Money, MoneyError};
 
 impl Money {
@@ -32,7 +32,7 @@ impl Money {
         request.price = price.into();
         request.proration_behavior = Some(ProrationBehavior::AlwaysInvoice);
         request.effective = Some(effective);
-        self.sdk
+        self.traced_sdk(&[])
             .money()
             .customer_subscriptions()
             .preview_plan_change(request)
@@ -49,7 +49,7 @@ impl Money {
         request.name = self.subscription_name(id).await?;
         let name = request.name.clone();
         let sub = self
-            .sdk
+            .traced_sdk(&[])
             .money()
             .customer_subscriptions()
             .get(request)
@@ -96,15 +96,13 @@ impl Money {
         }
         let name = request.name.clone();
         let headers = [("Idempotency-Key".into(), key.into())];
-        let sub = sylphx::Client::new(WithHeaders {
-            transport: self.sdk.transport(),
-            headers: &headers,
-        })
-        .money()
-        .customer_subscriptions()
-        .change_plan(request)
-        .await
-        .map_err(|error| self.map_sdk_error(error))?;
+        let sub = self
+            .traced_sdk(&headers)
+            .money()
+            .customer_subscriptions()
+            .change_plan(request)
+            .await
+            .map_err(|error| self.map_sdk_error(error))?;
         Self::verified_subscription(sub, &name, subject)
     }
 
@@ -116,14 +114,11 @@ impl Money {
         let mut request = CancelScheduledCustomerSubscriptionPlanChangeRequest::default();
         request.name = self.subscription_name(id).await?;
         let headers = [("Idempotency-Key".into(), key.into())];
-        sylphx::Client::new(WithHeaders {
-            transport: self.sdk.transport(),
-            headers: &headers,
-        })
-        .money()
-        .customer_subscriptions()
-        .cancel_scheduled_plan_change(request)
-        .await
-        .map_err(|error| self.map_sdk_error(error))
+        self.traced_sdk(&headers)
+            .money()
+            .customer_subscriptions()
+            .cancel_scheduled_plan_change(request)
+            .await
+            .map_err(|error| self.map_sdk_error(error))
     }
 }

@@ -2,13 +2,12 @@
  * Meta Pixel, off unless META_PIXEL_ID is set. It loads only when canUseMeta()
  * allows it (saved current-version grant; never under GPC or for a flagged minor): before that
  * there is no script and no request. Init carries no advanced matching, so no email,
- * player, auth or customer id reaches Meta. Purchase uses the Money order id
- * as eventID so Events' Conversions API delivery of the same order deduplicates.
+ * player, auth or customer id reaches Meta. Revenue and Purchase attribution are strictly
+ * server-attested via Money/Signal/CAPI (§8.1) and never fired from the browser.
  */
 import { canUseMeta } from './consent'
 
 const PIXEL_ID = /^\d{6,20}$/
-const ORDER_ID = /^(?:pi|in)_[A-Za-z0-9_-]{1,125}$/
 export const META_PIXEL_SCRIPT = 'https://connect.facebook.net/en_US/fbevents.js'
 
 export function metaPixelId(source: { META_PIXEL_ID?: string }): string | null {
@@ -32,7 +31,6 @@ export type PixelDocument = {
 	createElement(tag: 'script'): { async: boolean; src: string }
 	head: { appendChild(node: unknown): unknown }
 }
-export type MetaPurchase = { orderId: string; value: number; currency: string }
 
 export function deleteMetaCookies(doc: Pick<PixelDocument, 'cookie'>, hostname: string) {
 	const labels = hostname.split('.')
@@ -61,7 +59,6 @@ export function createMetaPixel({
 	let loaded = false
 	let granted = false
 	let lastPath: string | null = null
-	const purchased = new Set<string>()
 	const fbq = (...args: unknown[]) => win.fbq?.(...args)
 
 	function load() {
@@ -107,17 +104,6 @@ export function createMetaPixel({
 			fbq('track', 'PageView')
 			return true
 		},
-		/**
-		 * Use the api's canonical Money receipt ID verbatim as eventID so Events'
-		 * server-side Purchase deduplicates; never use a checkout session ID.
-		 */
-		purchase({ orderId, value, currency }: MetaPurchase): boolean {
-			if (!ORDER_ID.test(orderId) || !Number.isFinite(value) || value <= 0) return false
-			if (!sync() || !/^[A-Z]{3}$/.test(currency) || purchased.has(orderId)) return false
-			purchased.add(orderId)
-			fbq('track', 'Purchase', { value, currency }, { eventID: orderId })
-			return true
-		},
 	}
 }
 
@@ -128,6 +114,6 @@ export function setActiveMetaPixel(pixel: MetaPixelController | null) {
 	active = pixel
 }
 
-export function trackMetaPurchase(receipt: MetaPurchase): boolean {
-	return active?.purchase(receipt) ?? false
+export function activeMetaPixel(): MetaPixelController | null {
+	return active
 }

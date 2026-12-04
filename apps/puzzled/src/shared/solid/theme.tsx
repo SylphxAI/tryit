@@ -18,7 +18,7 @@ const themeValue = (value: string | null): Theme =>
 	value === 'light' || value === 'dark' ? value : 'system'
 
 // Static, nonced, before CSS: apply the stored/system theme on the first paint.
-export const initialThemeScript = `(()=>{let t;try{t=localStorage.getItem('${THEME_KEY}')}catch{}const d=t==='dark'||(t!=='light'&&matchMedia('${SYSTEM_DARK}').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light'})()`
+export const initialThemeScript = `(()=>{let t;try{t=localStorage.getItem('${THEME_KEY}')}catch(_){t=null}const d=t==='dark'||(t!=='light'&&matchMedia('${SYSTEM_DARK}').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light'})()`
 
 const ThemeContext = createContext<{
 	choice: () => Theme | undefined

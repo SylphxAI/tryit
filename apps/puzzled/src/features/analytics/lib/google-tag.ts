@@ -19,30 +19,24 @@ import { CHECKOUT_QUOTE_KEY } from './consent'
 export type GoogleTagIds = {
 	ga: string | null
 	ads: string | null
-	adsPurchaseLabel: string | null
 }
 
 type IdSource = {
 	GA_MEASUREMENT_ID?: string
 	GOOGLE_ADS_ID?: string
-	GOOGLE_ADS_PURCHASE_LABEL?: string
 }
 
 const GA_ID = /^G-[A-Z0-9]{4,20}$/
 const ADS_ID = /^AW-\d{6,15}$/
-const ADS_LABEL = /^[A-Za-z0-9_-]{4,64}$/
-const PURCHASE_ORDER_ID = /^[A-Za-z0-9_-]{1,128}$/
 
 /** Validated ids, or null when neither is configured (nothing loads). */
 export function googleTagIds(source: IdSource): GoogleTagIds | null {
 	const ga = source.GA_MEASUREMENT_ID?.trim() ?? ''
 	const adsId = source.GOOGLE_ADS_ID?.trim() ?? ''
 	const ads = ADS_ID.test(adsId) ? adsId : null
-	const label = source.GOOGLE_ADS_PURCHASE_LABEL?.trim() ?? ''
 	const ids = {
 		ga: GA_ID.test(ga) ? ga : null,
 		ads,
-		adsPurchaseLabel: ads && ADS_LABEL.test(label) ? label : null,
 	}
 	return ids.ga || ids.ads ? ids : null
 }
@@ -170,8 +164,6 @@ export type GoogleTagController = {
 	/** Has the visitor granted anything a Google destination could use? */
 	hasConsent(): boolean
 	gaEvent(name: string, params: Record<string, unknown>): boolean
-	canSendAdsPurchase(): boolean
-	adsPurchase(input: { value: number; currency: string; transactionId: string }): boolean
 }
 
 /** Characters allowed in an event parameter string: nothing that can carry an address. */
@@ -266,10 +258,6 @@ export function createGoogleTag(input: {
 		)
 	}
 
-	function canSendAdsPurchase(): boolean {
-		return loaded && adsOn && Boolean(ids.ads && ids.adsPurchaseLabel) && allowsAds(input.consent())
-	}
-
 	return {
 		sync(allowLoad = true) {
 			const choice = input.consent()
@@ -355,19 +343,6 @@ export function createGoogleTag(input: {
 			gtag('event', name, { ...params, send_to: ids.ga })
 			return true
 		},
-		canSendAdsPurchase,
-		adsPurchase({ value, currency, transactionId }) {
-			if (!canSendAdsPurchase()) return false
-			if (!Number.isFinite(value) || value <= 0 || !/^[A-Za-z]{3}$/.test(currency)) return false
-			if (!PURCHASE_ORDER_ID.test(transactionId)) return false
-			gtag('event', 'conversion', {
-				send_to: `${ids.ads}/${ids.adsPurchaseLabel}`,
-				value,
-				currency: currency.toUpperCase(),
-				transaction_id: transactionId,
-			})
-			return true
-		},
 		event(name, params) {
 			const sendTo = targets()
 			if (!loaded || input.consent().analytics_storage !== 'granted' || sendTo.length === 0)
@@ -393,7 +368,6 @@ export function sendGa4Event(name: string, params: Record<string, unknown>): boo
 export type CheckoutQuote = { plan: string; value: number; currency: string }
 
 const SENT_PREFIX = 'puzzled:ads:sent:'
-const LEGACY_CONVERSION_PREFIX = 'puzzled:ads:conversion:'
 
 type Store = {
 	getItem(key: string): string | null
@@ -493,30 +467,4 @@ export function clearCheckoutQuote(): void {
 	} catch {
 		// Measurement must not interrupt the checkout return.
 	}
-}
-
-export type SettledPurchase = { orderId: string; value: number; currency: string }
-
-/** Report Ads attribution only; use the Money-verified receipt, never the trial quote. */
-export function trackCheckoutPurchase(
-	{ orderId, value, currency }: SettledPurchase,
-	legacySessionId?: string | null,
-): boolean {
-	const tag = active
-	const storage = store()
-	if (!tag?.canSendAdsPurchase() || !storage || !PURCHASE_ORDER_ID.test(orderId)) return false
-	const previousMarkers = [`${LEGACY_CONVERSION_PREFIX}paid:${orderId}`]
-	if (legacySessionId) {
-		// Before using Money order IDs, a browser could record the returned session instead.
-		previousMarkers.push(
-			`${SENT_PREFIX}paid:${legacySessionId}`,
-			`${LEGACY_CONVERSION_PREFIX}paid:${legacySessionId}`,
-		)
-	}
-	return fireOnce(
-		storage,
-		`paid:${orderId}`,
-		() => tag.adsPurchase({ value, currency, transactionId: orderId }),
-		previousMarkers,
-	)
 }

@@ -351,18 +351,20 @@ async fn admin_does_not_accept_legacy_platform_jwt_scopes() {
 
 #[tokio::test]
 #[allow(clippy::unwrap_used)]
-async fn verification_server_timing_requires_an_exact_opt_in_and_is_not_cacheable() {
-    for (path, flags, want) in [
-        ("/puzzled.v1.HealthService/Health", vec![], false),
-        ("/puzzled.v1.HealthService/Health", vec!["0"], false),
-        ("/puzzled.v1.HealthService/Health", vec!["1", "1"], false),
-        ("/healthz", vec!["1"], false),
-        ("/puzzled.v1.HealthService/Health", vec!["1"], true),
+async fn unauthenticated_verification_header_never_exposes_server_timing() {
+    for (path, flags) in [
+        ("/puzzled.v1.HealthService/Health", vec![]),
+        ("/puzzled.v1.HealthService/Health", vec!["0"]),
+        ("/puzzled.v1.HealthService/Health", vec!["1"]),
+        ("/puzzled.v1.HealthService/Health", vec!["1", "1"]),
+        ("/puzzled.v1.BillingService/ListPlans", vec!["1"]),
+        ("/healthz", vec!["1"]),
+        ("/readyz", vec!["1"]),
     ] {
-        let mut req = if path == "/healthz" {
-            build_request(Method::GET, path, Body::empty())
-        } else {
+        let mut req = if path.starts_with("/puzzled.v1.") {
             build_connect_request(path, Body::from("{}"))
+        } else {
+            build_request(Method::GET, path, Body::empty())
         };
         for flag in flags {
             req.headers_mut().append(
@@ -371,15 +373,29 @@ async fn verification_server_timing_requires_an_exact_opt_in_and_is_not_cacheabl
             );
         }
         let response = router(AppState::new(None)).oneshot(req).await.unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        let timing = response.headers().get("server-timing");
-        assert_eq!(timing.is_some(), want);
-        if let Some(timing) = timing {
-            let value = timing.to_str().unwrap();
-            assert!(value.starts_with("handler;dur="));
-            assert!(value.contains("round_trips;desc=\"0\""));
-            assert_eq!(response.headers()["cache-control"], "private, no-store");
-            assert_eq!(response.headers()["cdn-cache-control"], "no-store");
+        assert_eq!(response.status(), StatusCode::OK, "path={path}");
+        assert!(
+            response.headers().get("server-timing").is_none(),
+            "Zero-Knowledge violation: {path} exposed Server-Timing: {:?}",
+            response.headers().get("server-timing")
+        );
+        let req_id = response
+            .headers()
+            .get("x-request-id")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default();
+        assert_eq!(
+            req_id.len(),
+            32,
+            "expected 32-hex x-request-id, got {req_id:?}"
+        );
+        assert!(req_id.bytes().all(|b| b.is_ascii_hexdigit()));
+        for forbidden in [
+            "x-sylphx-trace-id",
+            "x-envoy-upstream-service-time",
+            "x-knative-revision",
+        ] {
+            assert!(response.headers().get(forbidden).is_none());
         }
     }
 }

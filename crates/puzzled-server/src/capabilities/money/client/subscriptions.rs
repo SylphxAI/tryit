@@ -72,7 +72,7 @@ impl Money {
         let mut found = Vec::new();
         loop {
             let body = self
-                .sdk
+                .traced_sdk(&[])
                 .invoke(
                     "money.customer_subscriptions.list",
                     json!({
@@ -196,14 +196,17 @@ impl Money {
             payload["customer_subscription"] =
                 json!(format!("{parent}/customer_subscriptions/{sub_id}"));
         }
-        let resp = self
-            .http
-            .post(format!("{env_url}/portal_sessions"))
-            .bearer_auth(&self.secret_key)
-            .json(&payload)
-            .send()
-            .await
-            .map_err(|e| MoneyError::Unavailable(self.redact_secrets(&e.to_string())))?;
+        let portal_url = format!("{env_url}/portal_sessions");
+        let resp = crate::shared::wide_event::attach_traceparent(
+            self.http
+                .post(&portal_url)
+                .bearer_auth(&self.secret_key)
+                .json(&payload),
+            &portal_url,
+        )
+        .send()
+        .await
+        .map_err(|e| MoneyError::Unavailable(self.redact_secrets(&e.to_string())))?;
         let body = self.read_json_response(resp).await?;
         body.get("url")
             .and_then(Value::as_str)
@@ -218,7 +221,7 @@ impl Money {
         if sub_id.is_empty() {
             return Err(MoneyError::Unavailable("bad subscription name".into()));
         }
-        self.sdk
+        self.traced_sdk(&[])
             .invoke(
                 "money.customer_subscriptions.cancel",
                 json!({
@@ -237,7 +240,7 @@ impl Money {
         if sub_id.is_empty() {
             return Err(MoneyError::Unavailable("bad subscription name".into()));
         }
-        self.sdk
+        self.traced_sdk(&[])
             .invoke(
                 "money.customer_subscriptions.resume",
                 json!({

@@ -95,6 +95,6 @@ pub fn router(state: AppState) -> Router {
         // it sees every response, including a captured error's.
         .layer(axum::middleware::from_fn(crate::shared::signals::observe))
         .layer(axum::middleware::from_fn(
-            crate::shared::verification_timing::observe,
+            crate::shared::wide_event::observe,
         ))
 }
