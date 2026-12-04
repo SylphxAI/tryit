@@ -339,7 +339,6 @@ describe('causal CI selection and verdicts', () => {
 			['pull_request', true, false, false, ciLaneJobs],
 			['merge_group', false, false, true, ciLaneJobs],
 			['merge_group', false, true, true, []],
-			['workflow_dispatch', false, false, false, ciLaneJobs],
 		] as const) {
 			const ctx = context(event, draft, shortCircuit)
 			expect(enabled(ci['main-state'], ctx)).toBe(mainState)
@@ -378,14 +377,10 @@ describe('causal CI selection and verdicts', () => {
 		}
 	})
 
-	test('main-push ci-ok requires plan conformance without rerunning build lanes', () => {
-		const ctx = context('push')
-		expect(enabled(ci['main-state'], ctx)).toBe(false)
-		for (const laneJob of ciLaneJobs) {
-			expect(enabled(ci[laneJob], ctx), laneJob).toBe(false)
-		}
+	test('ci.yml runs strictly pre-merge (pull_request + merge_group) while verify.yml owns push: main', () => {
+		const ciTriggers = Object.keys(ciWorkflow.on as Record<string, unknown>).sort()
+		expect(ciTriggers).toEqual(['merge_group', 'pull_request'])
 		expect(ci['ci-ok'].needs).toContain('plan')
-		expect(required(ci['ci-ok'], ctx)).toEqual(['plan'])
 	})
 
 	test('verify.yml runs asynchronously on push: main, daily schedule canary, and dispatch only', () => {
