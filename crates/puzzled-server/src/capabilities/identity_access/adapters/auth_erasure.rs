@@ -87,24 +87,26 @@ impl AuthErasure {
     /// delete the sign-in ([`AuthError::Refused`]) or may have
     /// ([`AuthError::Ambiguous`]); the caller never reports a success.
     pub async fn delete_principal(&self, principal_id: &str) -> Result<Option<String>, AuthError> {
-        let response = self
-            .http
-            .post(format!("{}/v1/privacy-requests", self.auth_url))
-            .bearer_auth(&self.secret_key)
-            .json(&json!({
-                "idempotency_key": format!("puzzled-account-erasure-{principal_id}"),
-                "principal_id": principal_id,
-                "request_type": "delete",
-                "organization_id": self.organization_id,
-            }))
-            .send()
-            .await
-            // Not sent, or sent and unanswered (timeout, reset): Auth may
-            // have accepted it.
-            .map_err(|error| {
-                AuthError::Ambiguous(format!("auth privacy request failed: {error}"))
-            })?;
+        let url = format!("{}/v1/privacy-requests", self.auth_url);
+        let response = crate::shared::wide_event::attach_traceparent(
+            self.http
+                .post(&url)
+                .bearer_auth(&self.secret_key)
+                .json(&json!({
+                    "idempotency_key": format!("puzzled-account-erasure-{principal_id}"),
+                    "principal_id": principal_id,
+                    "request_type": "delete",
+                    "organization_id": self.organization_id,
+                })),
+            &url,
+        )
+        .send()
+        .await
+        // Not sent, or sent and unanswered (timeout, reset): Auth may
+        // have accepted it.
+        .map_err(|error| AuthError::Ambiguous(format!("auth privacy request failed: {error}")))?;
         let status = response.status();
+        crate::shared::wide_event::record_upstream_status(status.as_u16());
         let payload = response.json::<Value>().await.ok();
         if status.is_success() {
             return payload

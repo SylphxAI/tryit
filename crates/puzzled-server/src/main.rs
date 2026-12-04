@@ -6,19 +6,10 @@ use puzzled_server::shared::db_config::{api_writer_pool_options, select_database
 use puzzled_server::{http_port, router, shutdown_signal, AppState};
 use tokio::net::TcpListener;
 use tracing::info;
-use tracing_subscriber::prelude::*;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::fmt::layer().with_filter(
-                tracing_subscriber::EnvFilter::try_from_default_env()
-                    .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-            ),
-        )
-        .with(puzzled_server::shared::verification_timing::db_layer())
-        .init();
+    puzzled_server::shared::wide_event::init_tracing();
     // Operator commands run in the api's own environment (sylphx.toml
     // `[[jobs]]`), with its bindings, and exit instead of serving.
     let args: Vec<String> = std::env::args().skip(1).collect();

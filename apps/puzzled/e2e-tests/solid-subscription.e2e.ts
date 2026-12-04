@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { fixtureToken } from '../scripts/auth-fixture-facts'
-import { adsId, capture, commands, purchaseLabel } from './google-tag-support'
+import { adsId, capture, commands } from './google-tag-support'
 
 const fixture = process.env.SUBSCRIPTION_FIXTURE_URL ?? 'http://127.0.0.1:18894'
 
@@ -101,7 +101,7 @@ test.describe('Solid subscription and family settings', () => {
 		])
 	})
 
-	test('confirmed paid checkout queues one consented Ads conversion and cannot replay on reload', async ({
+	test('confirmed paid checkout clears the quote without firing browser Ads conversions (§8.1)', async ({
 		page,
 		context,
 		baseURL,
@@ -114,13 +114,13 @@ test.describe('Solid subscription and family settings', () => {
 			{ url: baseURL!, name: 'puzzled_checkout_claim', value: 'test-claim', httpOnly: true },
 		])
 		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE' })
-		const googleRequests = await capture(page, false)
+		await capture(page, false)
 		await forwardBilling(page)
 		const initial = await page.request.get('/api/consent-context')
 		expect((await initial.json()).ids).toEqual({
 			ga: 'G-J5P11P794N',
 			ads: adsId,
-			adsPurchaseLabel: purchaseLabel,
+			meta: null,
 		})
 		// Two loopback claim calls settle the fixture; no real order is created.
 		const claim = `${fixture}/puzzled.v1.BillingService/ClaimCheckout`
@@ -134,7 +134,6 @@ test.describe('Solid subscription and family settings', () => {
 		await page.addInitScript(
 			({ quoteKey }) => {
 				localStorage.setItem('puzzled:signal.consent', 'granted')
-				// Reseed even on reload: the order marker, not only quote deletion, must deduplicate.
 				localStorage.setItem(
 					quoteKey,
 					JSON.stringify({ plan: 'family_yearly', value: 79.99, currency: 'GBP' }),
@@ -144,122 +143,67 @@ test.describe('Solid subscription and family settings', () => {
 		)
 		const conversions = async () =>
 			(await commands(page)).filter(
-				([command, event]) => command === 'event' && event === 'conversion',
+				([command, event]) =>
+					command === 'event' && (event === 'conversion' || event === 'purchase'),
 			)
 		await page.goto(returnPath)
 		await expect(page.getByRole('link', { name: 'Return to puzzle' })).toBeVisible()
-		await expect.poll(conversions).toEqual([
-			[
-				'event',
-				'conversion',
-				{
-					send_to: `${adsId}/${purchaseLabel}`,
-					value: 59.99,
-					currency: 'GBP',
-					transaction_id: 'in_plus_fixture',
-				},
-			],
-		])
-		await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), quoteKey)).toBeNull()
-		expect(googleRequests).toHaveLength(1)
-		await page.reload()
 		await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), quoteKey)).toBeNull()
 		expect(await conversions()).toEqual([])
-		await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE', 'Sec-GPC': '1' })
-		await page.reload()
-		await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), quoteKey)).toBeNull()
-		expect(await conversions()).toEqual([])
-		expect(googleRequests).toHaveLength(2)
 	})
 
-	for (const { name, session, consent, gpc, expected, previouslyReported } of [
+	for (const { name, session, consent, gpc } of [
 		{
 			name: 'Starter Pass without subscription',
 			session: 'fixture_checkout_pass',
 			consent: 'granted',
 			gpc: false,
-			expected: 1,
-		},
-		{
-			name: 'paid return already reported under its legacy session ID',
-			session: 'fixture_checkout_pass',
-			consent: 'granted',
-			gpc: false,
-			expected: 0,
-			previouslyReported: true,
 		},
 		{
 			name: 'active Plus with a different pending session',
 			session: 'fixture_checkout_pending',
 			consent: 'granted',
 			gpc: false,
-			expected: 0,
 		},
 		{
 			name: 'paid return with denied consent',
 			session: 'fixture_checkout_pass',
 			consent: 'denied',
 			gpc: false,
-			expected: 0,
 		},
 		{
 			name: 'paid return with GPC',
 			session: 'fixture_checkout_pass',
 			consent: 'granted',
 			gpc: true,
-			expected: 0,
 		},
 	]) {
-		test(name, async ({ page, context, baseURL }) => {
+		test(`${name} emits zero browser Ads conversions (§8.1)`, async ({
+			page,
+			context,
+			baseURL,
+		}) => {
 			await context.addCookies([{ url: baseURL!, name: 'puzzled_session', value: fixtureToken }])
 			await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'DE', ...(gpc ? { 'Sec-GPC': '1' } : {}) })
-			const googleRequests = await capture(page, false)
+			await capture(page, false)
 			await forwardBilling(page)
 			await page.addInitScript(
-				({ consent, session, previouslyReported }) => {
+				({ consent }) => {
 					localStorage.setItem('puzzled:signal.consent', consent)
-					if (previouslyReported)
-						localStorage.setItem(`puzzled:ads:conversion:paid:${session}`, '1')
 					localStorage.setItem(
 						'tryit:ads:checkout-quote',
 						JSON.stringify({ plan: 'bogus', value: 999, currency: 'USD' }),
 					)
 				},
-				{ consent, session, previouslyReported },
+				{ consent },
 			)
 			await page.goto(`/settings/subscription?session_id=${session}&callbackUrl=%2Fgames%2Fsudoku`)
 			await expect(page.getByRole('link', { name: 'Return to puzzle' })).toBeVisible()
 			const conversions = async () =>
-				(await commands(page)).filter(([cmd, event]) => cmd === 'event' && event === 'conversion')
-			if (expected) {
-				await expect.poll(conversions).toEqual([
-					[
-						'event',
-						'conversion',
-						{
-							send_to: `${adsId}/${purchaseLabel}`,
-							value: 350,
-							currency: 'JPY',
-							transaction_id: 'pi_starter_fixture',
-						},
-					],
-				])
-			} else if (previouslyReported || consent === 'denied' || gpc) {
-				await expect
-					.poll(() => page.evaluate(() => localStorage.getItem('tryit:ads:checkout-quote')))
-					.toBeNull()
-				if (previouslyReported) await expect.poll(() => googleRequests.length).toBe(1)
-				else expect(googleRequests).toEqual([])
-				expect(await conversions()).toEqual([])
-			} else {
-				await expect.poll(() => googleRequests.length).toBe(1)
-				expect(await conversions()).toEqual([])
-				const calls = await (await fetch(`${fixture}/__fixture`)).json()
-				expect(calls).toContainEqual({
-					method: 'GetSubscription',
-					body: { refresh: true, checkoutSessionId: session },
-				})
-			}
+				(await commands(page)).filter(
+					([cmd, event]) => cmd === 'event' && (event === 'conversion' || event === 'purchase'),
+				)
+			expect(await conversions()).toEqual([])
 		})
 	}
 

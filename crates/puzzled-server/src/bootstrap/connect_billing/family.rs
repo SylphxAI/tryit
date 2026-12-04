@@ -208,8 +208,15 @@ async fn max_members(billing: &BillingConnectService, owner: &str) -> Result<u32
     let unavailable = || ConnectError::new(ErrorCode::Unavailable, "seats_unavailable");
     let money = billing.state.money.as_ref().ok_or_else(unavailable)?;
     for subj in billing.player_subjects(owner).await {
-        if let Some(seats) = money_access::seats(money, &subj).await.ok().flatten() {
-            return Ok(seats);
+        match money_access::seats(money, &subj).await {
+            Ok(Some(seats)) => return Ok(seats),
+            Ok(None) => {}
+            Err(error) => {
+                crate::shared::wide_event::record_money_failure(
+                    "money_family_seats_failed",
+                    &error,
+                );
+            }
         }
     }
     Err(unavailable())

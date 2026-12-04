@@ -15,19 +15,26 @@ pub(super) fn segment(id: &str) -> String {
         .collect()
 }
 
-pub(super) struct WithHeaders<'a> {
+pub(super) struct TracedTransport<'a> {
     pub(super) transport: &'a sylphx::HttpTransport,
-    pub(super) headers: &'a [(String, String)],
+    pub(super) origin: &'a str,
+    pub(super) extra: &'a [(String, String)],
 }
 
-impl sylphx::Transport for WithHeaders<'_> {
+impl sylphx::Transport for TracedTransport<'_> {
     async fn send(
         &self,
         request: sylphx::HttpRequest,
     ) -> Result<sylphx::HttpResponse, sylphx::Error> {
-        self.transport
-            .send_with_headers(request, self.headers)
-            .await
+        let mut headers = self.extra.to_vec();
+        if let Some(traceparent) = crate::shared::wide_event::traceparent_for_url(self.origin) {
+            headers.push(("traceparent".to_owned(), traceparent));
+        }
+        let result = self.transport.send_with_headers(request, &headers).await;
+        if let Err(sylphx::Error::Api { status, .. }) = &result {
+            crate::shared::wide_event::record_upstream_status(*status);
+        }
+        result
     }
 }
 
@@ -69,12 +76,21 @@ pub(super) async fn resolve_env_url_with(
     origin: &str,
     key: &str,
 ) -> Result<String, MoneyError> {
-    let me = sdk.access().whoami(Default::default()).await.map_err(|e| {
-        MoneyError::Unavailable(format!(
-            "whoami failed: {}",
-            redact_error(&e.to_string(), key)
-        ))
-    })?;
+    let traced = sylphx::Client::new(TracedTransport {
+        transport: sdk.transport(),
+        origin,
+        extra: &[],
+    });
+    let me = traced
+        .access()
+        .whoami(Default::default())
+        .await
+        .map_err(|e| {
+            MoneyError::Unavailable(format!(
+                "whoami failed: {}",
+                redact_error(&e.to_string(), key)
+            ))
+        })?;
     let body = serde_json::to_value(me).map_err(|e| {
         MoneyError::Unavailable(format!(
             "whoami unreadable: {}",
@@ -85,16 +101,21 @@ pub(super) async fn resolve_env_url_with(
 }
 
 impl Money {
+    pub(super) fn traced_sdk<'a>(
+        &'a self,
+        extra: &'a [(String, String)],
+    ) -> sylphx::Client<TracedTransport<'a>> {
+        sylphx::Client::new(TracedTransport {
+            transport: self.sdk.transport(),
+            origin: &self.origin,
+            extra,
+        })
+    }
+
     /// The environment resource URL, discovered once and kept.
     pub(super) async fn env_url(&self) -> Result<&str, MoneyError> {
         self.base
-            .get_or_try_init(|| {
-                crate::shared::verification_timing::money(resolve_env_url_with(
-                    &self.sdk,
-                    &self.origin,
-                    &self.secret_key,
-                ))
-            })
+            .get_or_try_init(|| resolve_env_url_with(&self.sdk, &self.origin, &self.secret_key))
             .await
             .map(String::as_str)
     }
@@ -112,6 +133,7 @@ impl Money {
         resp: reqwest::Response,
     ) -> Result<Value, MoneyError> {
         let status = resp.status().as_u16();
+        crate::shared::wide_event::record_upstream_status(status);
         let bytes = resp
             .bytes()
             .await
@@ -154,6 +176,9 @@ impl Money {
     }
 
     pub(super) fn map_sdk_error(&self, error: sylphx::Error) -> MoneyError {
+        if let sylphx::Error::Api { status, .. } = &error {
+            crate::shared::wide_event::record_upstream_status(*status);
+        }
         match error {
             sylphx::Error::Api {
                 status,

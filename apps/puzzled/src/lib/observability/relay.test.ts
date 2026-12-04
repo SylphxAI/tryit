@@ -59,6 +59,48 @@ async function denied(request: Request) {
 }
 
 describe('relay canonical request authority', () => {
+	test('forwards PII-free causality fields and validated trace_id into captureException', async () => {
+		const request = new Request('http://web:3000/api/observability/errors', {
+			method: 'POST',
+			headers: {
+				host: 'web:3000',
+				'x-forwarded-host': 'tryit.fun',
+				'x-forwarded-proto': 'https',
+				'x-forwarded-for': `relay-causality-${client}`,
+				origin: 'https://tryit.fun',
+				'sec-fetch-site': 'same-origin',
+			},
+			body: JSON.stringify({
+				type: 'UnhandledRejection',
+				message: 'Unhandled promise rejection [ChunkLoadError:chunk_load_failed]',
+				route_template: '/collections/summer',
+				error_code: 'ChunkLoadError',
+				error_reason: 'chunk_load_failed',
+				chunk: 'sudoku-a1b2c3.js:12:4',
+				status_code: 503,
+				trace_id: '4bf92f3577b34da6a3ce929d0e0e4736',
+				tags: { selector: 'window' },
+			}),
+		})
+		expect((await relayBrowserError(request)).status).toBe(204)
+		expect(captureSpy).toHaveBeenCalledTimes(1)
+		const [, ctx] = captureSpy.mock.calls[0] ?? []
+		expect(ctx).toMatchObject({
+			route: '/collections/summer',
+			traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+			tags: {
+				source: 'browser',
+				selector: 'window',
+				route_template: '/collections/summer',
+				error_code: 'ChunkLoadError',
+				error_reason: 'chunk_load_failed',
+				chunk: 'sudoku-a1b2c3.js:12:4',
+				status_code: '503',
+				trace_id: '4bf92f3577b34da6a3ce929d0e0e4736',
+			},
+		})
+	})
+
 	test('accepts valid external HTTPS headers across internal proxy and captures once', async () => {
 		expect((await relayBrowserError(post())).status).toBe(204)
 		expect(captureSpy).toHaveBeenCalledTimes(1)

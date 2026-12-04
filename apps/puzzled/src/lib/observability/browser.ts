@@ -2,6 +2,7 @@ import {
 	type Boundary,
 	type ClickSelector,
 	type Crumb,
+	classifyBrowserCausality,
 	contains,
 	cspSelectors,
 	encodeBrowserReport,
@@ -10,10 +11,11 @@ import {
 	MAX_BREADCRUMBS,
 	type MediaSelector,
 	mediaSelectors,
-	messages,
+	type RawErrorDetail,
 	RELAY_PATH,
 	RELAY_TIMEOUT_MS,
 	routeTemplate,
+	sanitizeTraceId,
 } from './browser-report'
 
 const WINDOW_MS = 60_000
@@ -34,8 +36,8 @@ export function installBrowserErrorCapture(): void {
 	}
 }
 
-export function reportBoundaryError(boundary: Boundary): void {
-	collector?.report({ type: 'BoundaryError', selector: boundary })
+export function reportBoundaryError(boundary: Boundary, error?: unknown): void {
+	collector?.report({ type: 'BoundaryError', selector: boundary }, { error })
 }
 
 export function noteRouterTransition(): void {
@@ -62,20 +64,41 @@ function install() {
 	const sent = new Map<string, number>()
 	const reportedClicks = new Set<ClickSelector>()
 	const fetchFromPage = window.fetch.bind(window)
+	let lastTraceId: string | undefined
+	let lastErrorStatus: number | undefined
 
 	function add(crumb: Crumb) {
 		if (crumbs.length === MAX_BREADCRUMBS) crumbs.shift()
 		crumbs.push(crumb)
 	}
 
-	function report(issue: Issue): boolean {
+	function recordResponseTrace(headerValue: string | null | undefined, statusCode: number) {
+		const parsed = sanitizeTraceId(headerValue)
+		if (parsed) lastTraceId = parsed
+		if (statusCode >= 400 && statusCode <= 599) lastErrorStatus = statusCode
+		else if (statusCode >= 200 && statusCode < 400) lastErrorStatus = undefined
+	}
+
+	function report(issue: Issue, detail: RawErrorDetail = {}): boolean {
 		try {
 			const now = performance.now()
 			for (const [key, at] of sent) if (now - at >= WINDOW_MS) sent.delete(key)
 			const route = currentRoute()
-			const key = JSON.stringify([issue.type, messages[issue.type], route, issue.selector])
+			const causality = classifyBrowserCausality(issue, route, {
+				...detail,
+				statusCode: detail.statusCode ?? lastErrorStatus,
+				traceId: detail.traceId ?? lastTraceId,
+			})
+			const key = JSON.stringify([
+				issue.type,
+				route,
+				issue.selector,
+				causality.error_code,
+				causality.error_reason,
+				causality.chunk ?? '',
+			])
 			if (sent.size >= 5 || sent.has(key)) return false
-			const payload = encodeBrowserReport(issue, route, crumbs)
+			const payload = encodeBrowserReport(issue, route, crumbs, causality)
 			if (!payload) return false
 			const body = new TextEncoder().encode(JSON.stringify(payload))
 			if (body.byteLength > MAX_BODY_BYTES) return false
@@ -102,7 +125,7 @@ function install() {
 		}
 	}
 
-	// Error events on media do not bubble. Never inspect error text or media URLs.
+	// Error events on media do not bubble. Never inspect raw media URLs.
 	function inspectMedia(element: Element, startup = false) {
 		const target = mediaTarget(element)
 		if (!target) return
@@ -116,7 +139,10 @@ function install() {
 				!element.naturalWidth) ||
 				(element instanceof HTMLMediaElement && !!element.error))
 		) {
-			report({ type: 'MediaError', selector: target.selector })
+			report(
+				{ type: 'MediaError', selector: target.selector },
+				{ mediaCode: element instanceof HTMLMediaElement ? element.error?.code : undefined },
+			)
 		}
 	}
 
@@ -126,15 +152,36 @@ function install() {
 			const target = mediaTarget(event.target)
 			if (target) {
 				const empty = event.target instanceof Element && event.target.getAttribute('src') === ''
-				report({ type: empty ? 'EmptyMediaSource' : 'MediaError', selector: target.selector })
+				report(
+					{ type: empty ? 'EmptyMediaSource' : 'MediaError', selector: target.selector },
+					{
+						mediaCode:
+							target.element instanceof HTMLMediaElement ? target.element.error?.code : undefined,
+					},
+				)
 			} else if (event instanceof ErrorEvent) {
-				report({ type: 'UncaughtError', selector: 'window' })
+				report(
+					{ type: 'UncaughtError', selector: 'window' },
+					{
+						error: event.error,
+						message: event.message,
+						filename: event.filename,
+						lineno: event.lineno,
+						colno: event.colno,
+					},
+				)
 			}
 		},
 		true,
 	)
-	window.addEventListener('unhandledrejection', () =>
-		report({ type: 'UnhandledRejection', selector: 'window' }),
+	window.addEventListener('unhandledrejection', (event) =>
+		report(
+			{ type: 'UnhandledRejection', selector: 'window' },
+			{
+				error: event.reason,
+				message: typeof event.reason === 'string' ? event.reason : undefined,
+			},
+		),
 	)
 	document.addEventListener('securitypolicyviolation', (event) => {
 		const directive = event.effectiveDirective
@@ -205,13 +252,27 @@ function install() {
 		effect()
 		return fetchFromPage(...args).then((response) => {
 			status(response.status)
+			recordResponseTrace(
+				response.headers?.get('x-request-id') ?? response.headers?.get('traceparent'),
+				response.status,
+			)
 			return response
 		})
 	}
 	const xhrSend = XMLHttpRequest.prototype.send
 	XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, ...args) {
 		effect()
-		const onEnd = () => status(this.status)
+		const onEnd = () => {
+			status(this.status)
+			try {
+				recordResponseTrace(
+					this.getResponseHeader('x-request-id') ?? this.getResponseHeader('traceparent'),
+					this.status,
+				)
+			} catch {
+				// Ignore cross-origin header access restrictions.
+			}
+		}
 		this.addEventListener('loadend', onEnd, { once: true })
 		try {
 			xhrSend.apply(this, args)

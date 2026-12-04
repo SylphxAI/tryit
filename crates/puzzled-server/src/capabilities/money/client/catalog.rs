@@ -21,11 +21,12 @@ impl Money {
         let mut request = GetCatalogRequest::default();
         request.name = format!("{environment}/price_catalogs/default");
         let catalog = Arc::new(
-            crate::shared::verification_timing::money(
-                self.sdk.money().price_catalogs().get(request),
-            )
-            .await
-            .map_err(|error| self.map_sdk_error(error))?,
+            self.traced_sdk(&[])
+                .money()
+                .price_catalogs()
+                .get(request)
+                .await
+                .map_err(|error| self.map_sdk_error(error))?,
         );
         if let Ok(mut slot) = self.catalog.lock() {
             *slot = Some((Instant::now(), catalog.clone()));

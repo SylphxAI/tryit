@@ -17,7 +17,6 @@ import {
 	type TagDocument,
 	type TagWindow,
 	trackablePath,
-	trackCheckoutPurchase,
 	trackCheckoutTrialStart,
 	trackSignUp,
 } from './google-tag'
@@ -27,7 +26,7 @@ const consentSignals = (choice: { analytics: boolean; marketing: boolean }) =>
 		storedChoice: choice.marketing ? 'granted' : choice.analytics ? 'analytics_only' : 'denied',
 	})
 
-const IDS = { ga: 'G-TEST1234', ads: 'AW-123456789', adsPurchaseLabel: 'FixturePurchase' }
+const IDS = { ga: 'G-TEST1234', ads: 'AW-123456789' }
 
 function harness(
 	choice: { analytics: boolean; marketing: boolean },
@@ -79,24 +78,9 @@ describe('ids', () => {
 		expect(googleTagIds({ GA_MEASUREMENT_ID: ' G-ABCD1234 ' })).toEqual({
 			ga: 'G-ABCD1234',
 			ads: null,
-			adsPurchaseLabel: null,
 		})
+		expect(googleTagIds({ GA_MEASUREMENT_ID: IDS.ga, GOOGLE_ADS_ID: IDS.ads })).toEqual(IDS)
 	})
-})
-
-test('purchase label is exposed only alongside a valid Ads ID and safe label', () => {
-	const config = {
-		GA_MEASUREMENT_ID: IDS.ga,
-		GOOGLE_ADS_ID: IDS.ads,
-		GOOGLE_ADS_PURCHASE_LABEL: IDS.adsPurchaseLabel,
-	}
-	expect(googleTagIds(config)).toEqual(IDS)
-	expect(googleTagIds({ ...config, GOOGLE_ADS_ID: 'AW-invalid' })?.adsPurchaseLabel).toBeNull()
-	for (const label of ['short/path', 'a.b.c', 'a b c', 'x', 'x'.repeat(65)]) {
-		expect(
-			googleTagIds({ ...config, GOOGLE_ADS_PURCHASE_LABEL: label })?.adsPurchaseLabel,
-		).toBeNull()
-	}
 })
 
 describe('loading', () => {
@@ -414,54 +398,15 @@ describe('conversions', () => {
 		expect([...items.keys()].filter((k) => k.includes('checkout-quote'))).toEqual([])
 	})
 
-	test('confirmed paid return sends exactly the Ads purchase and does not resend with a new quote', () => {
+	test('settled checkout return clears the quote without firing any browser Ads conversion (§8.1)', () => {
 		const { h, items } = install()
+		expect('adsPurchase' in h.tag).toBe(false)
 		const quote = { plan: 'individual_monthly', value: 4.99, currency: 'GBP' }
 		rememberCheckoutQuote(quote)
 		expect(items.has(CHECKOUT_QUOTE_KEY)).toBe(true)
-		const paid = { orderId: 'pi_fixture_paid_1', value: 12.34, currency: 'USD' }
-		reportCheckoutReturn(paid)
+		reportCheckoutReturn()
 		expect(items.has(CHECKOUT_QUOTE_KEY)).toBe(false)
-		rememberCheckoutQuote(quote)
-		reportCheckoutReturn(paid)
-		expect(items.has(CHECKOUT_QUOTE_KEY)).toBe(false)
-		expect(sent(h)).toEqual([
-			[
-				'conversion',
-				{
-					send_to: 'AW-123456789/FixturePurchase',
-					value: 12.34,
-					currency: 'USD',
-					transaction_id: 'pi_fixture_paid_1',
-				},
-			],
-		])
-	})
-
-	test.each([
-		'puzzled:ads:sent:paid:pi_fixture_paid_legacy',
-		'puzzled:ads:conversion:paid:pi_fixture_paid_legacy',
-		'puzzled:ads:sent:paid:cs_fixture_legacy',
-		'puzzled:ads:conversion:paid:cs_fixture_legacy',
-	])('a paid return with %s already recorded sends nothing and clears the quote', (marker) => {
-		const { h, items } = install()
-		const paid = { orderId: 'pi_fixture_paid_legacy', value: 7, currency: 'USD' }
-		const sessionId = 'cs_fixture_legacy'
-		items.set(marker, '1')
-		rememberCheckoutQuote({ plan: 'pass', value: 4.99, currency: 'USD' })
-		expect(trackCheckoutPurchase(paid, sessionId)).toBe(false)
-		reportCheckoutReturn(paid, sessionId)
 		expect(sent(h)).toEqual([])
-		expect([...items]).toEqual([[marker, '1']])
-	})
-
-	test('a new paid return reserves only its order marker even with a legacy session ID', () => {
-		const { h, items } = install()
-		const paid = { orderId: 'pi_fixture_paid_new', value: 7, currency: 'USD' }
-		expect(trackCheckoutPurchase(paid, 'cs_fixture_new')).toBe(true)
-		expect(trackCheckoutPurchase(paid, 'cs_fixture_new')).toBe(false)
-		expect(sent(h)).toHaveLength(1)
-		expect([...items]).toEqual([['puzzled:ads:sent:paid:pi_fixture_paid_new', '1']])
 	})
 
 	for (const [choice, gpc] of [
@@ -470,7 +415,7 @@ describe('conversions', () => {
 		['analytics_only', false],
 		['granted', true],
 	] as const) {
-		test(`paid return drops the quote without Ads on ${choice}, gpc=${gpc}`, () => {
+		test(`paid return drops the quote without firing conversions on ${choice}, gpc=${gpc}`, () => {
 			const { h, items } = install(undefined, () => cookieConsent().signals)
 			try {
 				if (choice) items.set(CONSENT_KEY, choice)
@@ -480,7 +425,7 @@ describe('conversions', () => {
 					CHECKOUT_QUOTE_KEY,
 					JSON.stringify({ plan: 'pass', value: 4.99, currency: 'USD' }),
 				)
-				reportCheckoutReturn({ orderId: 'pi_fixture_paid_2', value: 7, currency: 'USD' })
+				reportCheckoutReturn()
 				expect(sent(h)).toEqual([])
 				expect(items.has(CHECKOUT_QUOTE_KEY)).toBe(false)
 				expect([...items.keys()].some((key) => key.includes('paid:'))).toBe(false)
@@ -489,49 +434,6 @@ describe('conversions', () => {
 			}
 		})
 	}
-
-	test('Ads purchase checks both consent signals again even after Ads is loaded', () => {
-		const choice = { ...consentSignals({ analytics: true, marketing: true }) }
-		const { h } = install(undefined, () => choice)
-		for (const signal of ['ad_storage', 'ad_user_data'] as const) {
-			choice[signal] = 'denied'
-			expect(h.tag.adsPurchase({ value: 1, currency: 'usd', transactionId: 'cs_fixture' })).toBe(
-				false,
-			)
-			choice[signal] = 'granted'
-		}
-		expect(sent(h)).toEqual([])
-	})
-
-	test('Ads purchase is inert before tag load, with bad fields, or without a label', () => {
-		const h = harness({ analytics: true, marketing: true })
-		const payload = { value: 1, currency: 'USD', transactionId: 'cs_fixture' }
-		expect(h.tag.adsPurchase(payload)).toBe(false)
-		h.tag.sync()
-		for (const input of [
-			{ value: Infinity },
-			{ value: 0 },
-			{ currency: 'USD-private' },
-			{ transactionId: 'user@example.test' },
-		]) {
-			expect(h.tag.adsPurchase({ ...payload, ...input })).toBe(false)
-		}
-		const noLabel = harness(h.state, { ...IDS, adsPurchaseLabel: null })
-		noLabel.tag.sync()
-		expect(noLabel.tag.adsPurchase(payload)).toBe(false)
-		expect(sent(h)).toEqual([])
-		expect(sent(noLabel)).toEqual([])
-	})
-
-	test('no purchase is sent when the dedup marker cannot be saved', () => {
-		const { h } = install()
-		rememberCheckoutQuote({ plan: 'pass', value: 5, currency: 'USD' })
-		window.localStorage.setItem = () => {
-			throw new Error('storage blocked')
-		}
-		expect(trackCheckoutPurchase({ orderId: 'pi_fixture', value: 5, currency: 'USD' })).toBe(false)
-		expect(sent(h)).toEqual([])
-	})
 
 	test('without consent nothing is stored or sent, and the quote is not consumed', () => {
 		const { h, items } = install({ analytics: false, marketing: false })

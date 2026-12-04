@@ -146,6 +146,11 @@ jobs:
           bun test --isolate scripts/ci-contract.test.ts
           bun test --isolate apps/puzzled/tests/verify-workflow.test.ts
 
+      - name: Observability & Zero-Knowledge static guards
+        run: |
+          bun run scripts/check-observability-guards.ts
+          bun test --isolate scripts/observability-guards.test.ts
+
       - name: Run Biome lint
         run: bun run lint
         working-directory: apps/puzzled

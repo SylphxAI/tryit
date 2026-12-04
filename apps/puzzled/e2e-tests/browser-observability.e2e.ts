@@ -96,9 +96,17 @@ test('startup empty src and capture-phase media failures; absent src is not an i
 		.toEqual([
 			{
 				type: 'EmptyMediaSource',
-				message: 'Media has an empty source',
+				message: 'Media has an empty source [EMPTY_MEDIA_SOURCE:empty_img_src]',
 				path: '/games/[slug]',
-				tags: { selector: 'img' },
+				route_template: '/games/[slug]',
+				error_code: 'EMPTY_MEDIA_SOURCE',
+				error_reason: 'empty_img_src',
+				tags: {
+					selector: 'img',
+					route_template: '/games/[slug]',
+					error_code: 'EMPTY_MEDIA_SOURCE',
+					error_reason: 'empty_img_src',
+				},
 				breadcrumbs: [{ category: 'navigation', message: '/games/[slug]' }],
 			},
 		])
@@ -300,9 +308,17 @@ test('Chromium sends the legacy report through the app relay and SDK, without cr
 	const { body, headers } = posts[0]
 	expect(body).toEqual({
 		type: 'UncaughtError',
-		message: 'Uncaught browser exception',
+		message: 'Uncaught browser exception [Error:unclassified_exception]',
 		path: '/games/[slug]',
-		tags: { selector: 'window' },
+		route_template: '/games/[slug]',
+		error_code: 'Error',
+		error_reason: 'unclassified_exception',
+		tags: {
+			selector: 'window',
+			route_template: '/games/[slug]',
+			error_code: 'Error',
+			error_reason: 'unclassified_exception',
+		},
 		breadcrumbs: [{ category: 'navigation', message: '/games/[slug]' }],
 	})
 	expect(headers.origin).toBe(origin)
@@ -317,9 +333,16 @@ test('Chromium sends the legacy report through the app relay and SDK, without cr
 				error_event: {
 					event_time: expect.any(String),
 					exception_type: 'UncaughtError',
-					message: 'Uncaught browser exception',
+					message: 'Uncaught browser exception [Error:unclassified_exception]',
 					service_name: 'web-browser',
-					tags: { source: 'browser', selector: 'window', route: '/games/[slug]' },
+					tags: {
+						source: 'browser',
+						selector: 'window',
+						route: '/games/[slug]',
+						route_template: '/games/[slug]',
+						error_code: 'Error',
+						error_reason: 'unclassified_exception',
+					},
 					breadcrumbs: [
 						{
 							event_time: expect.any(String),

@@ -2,7 +2,6 @@ import { test as base, type Page, type Route } from '@playwright/test'
 
 export const id = 'G-TEST1234'
 export const adsId = 'AW-18596053831'
-export const purchaseLabel = 'didiCKiywr8dEMeGpaNF'
 
 function whileTargetOpen(page: Page, handle: (route: Route) => Promise<void>) {
 	return async (route: Route) => {
@@ -50,7 +49,7 @@ export async function capture(page: Page, stubIds = true) {
 				response,
 				json: {
 					...(await response.json()),
-					ids: { ga: id, ads: adsId, adsPurchaseLabel: purchaseLabel },
+					ids: { ga: id, ads: adsId },
 				},
 			})
 		}),

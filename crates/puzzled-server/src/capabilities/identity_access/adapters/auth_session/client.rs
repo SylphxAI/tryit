@@ -220,6 +220,7 @@ impl AuthSessions {
             })
             .ok()?;
         if !response.status().is_success() {
+            crate::shared::wide_event::record_upstream_status(response.status().as_u16());
             return None;
         }
         response.json().await.ok()
@@ -231,14 +232,9 @@ impl AuthSessions {
         token: &str,
         user_agent: &str,
     ) -> reqwest::RequestBuilder {
-        self.session_request(
-            http.get(format!(
-                "{}/v1/sessions/current",
-                self.current_session_origin
-            )),
-            token,
-            user_agent,
-        )
+        let url = format!("{}/v1/sessions/current", self.current_session_origin);
+        let builder = crate::shared::wide_event::attach_traceparent(http.get(&url), &url);
+        self.session_request(builder, token, user_agent)
     }
 
     fn session_request(

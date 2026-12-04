@@ -9,7 +9,7 @@
 
 import { env } from '../env'
 import { resolveSiteOrigin } from '../site-origin'
-
+import { sanitizeStatusCode, sanitizeTraceId } from './browser-report'
 import { type Breadcrumb, captureException } from './capture'
 
 const MAX_BODY_BYTES = 32_768
@@ -23,6 +23,12 @@ export type BrowserErrorReport = {
 	stack?: string
 	/** Page path without query string. */
 	path?: string
+	route_template?: string
+	error_code?: string
+	error_reason?: string
+	chunk?: string
+	status_code?: number
+	trace_id?: string
 	breadcrumbs?: Breadcrumb[]
 	/** Free-form tags from the page (boundary name, digest). */
 	tags?: Record<string, string>
@@ -99,10 +105,22 @@ export async function relayBrowserError(request: Request): Promise<Response> {
 	const message = text(report.message, 2000)
 	if (!message) return new Response(null, { status: 400 })
 	const tags: Record<string, string> = { source: 'browser' }
-	for (const [key, value] of Object.entries(report.tags ?? {}).slice(0, 8)) {
+	for (const [key, value] of Object.entries(report.tags ?? {}).slice(0, 16)) {
 		const clean = text(value, 200)
 		if (clean) tags[key.slice(0, 64)] = clean
 	}
+	const routeTemplate = text(report.route_template ?? report.path, 500)
+	const errorCode = text(report.error_code, 64)
+	const errorReason = text(report.error_reason, 128)
+	const chunk = text(report.chunk, 128)
+	const statusCode = sanitizeStatusCode(report.status_code)
+	const traceId = sanitizeTraceId(report.trace_id ?? report.tags?.trace_id)
+	if (routeTemplate) tags.route_template = routeTemplate
+	if (errorCode) tags.error_code = errorCode
+	if (errorReason) tags.error_reason = errorReason
+	if (chunk) tags.chunk = chunk
+	if (statusCode !== undefined) tags.status_code = String(statusCode)
+	if (traceId) tags.trace_id = traceId
 	const breadcrumbs = Array.isArray(report.breadcrumbs)
 		? report.breadcrumbs.slice(-30).flatMap((crumb) => {
 				const crumbMessage = text(crumb?.message, 500)
@@ -122,7 +140,8 @@ export async function relayBrowserError(request: Request): Promise<Response> {
 		service: `${process.env.SYLPHX_SERVICE_NAME || 'web'}-browser`,
 		exceptionType: text(report.type, 200) ?? 'Error',
 		stack: text(report.stack, 16_000) ?? '',
-		route: text(report.path, 500),
+		route: routeTemplate,
+		traceId,
 		breadcrumbs,
 		tags,
 	})

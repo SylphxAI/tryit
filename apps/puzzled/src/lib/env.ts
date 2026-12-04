@@ -79,12 +79,7 @@ export const KNOWN_VARS: readonly EnvVar[] = [
 	{
 		name: 'GOOGLE_ADS_ID',
 		required: false,
-		description: 'Google Ads tag id (AW-...) for conversion events',
-	},
-	{
-		name: 'GOOGLE_ADS_PURCHASE_LABEL',
-		required: false,
-		description: 'Google Ads Website Purchase conversion label; ignored without GOOGLE_ADS_ID',
+		description: 'Google Ads tag id (AW-...) for non-revenue consented tag config',
 	},
 	{
 		name: 'META_PIXEL_ID',
@@ -299,10 +294,6 @@ export const env = {
 	/** Meta Pixel id; empty means off */
 	get META_PIXEL_ID(): string | undefined {
 		return process.env.META_PIXEL_ID
-	},
-	/** Google Ads Website Purchase conversion label */
-	get GOOGLE_ADS_PURCHASE_LABEL(): string | undefined {
-		return process.env.GOOGLE_ADS_PURCHASE_LABEL
 	},
 	/** AdSense ad unit id */
 	get ADS_SLOT_ID(): string | undefined {

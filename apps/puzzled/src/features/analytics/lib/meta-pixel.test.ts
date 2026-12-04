@@ -10,12 +10,10 @@ import {
 	type PixelDocument,
 	type PixelWindow,
 	setActiveMetaPixel,
-	trackMetaPurchase,
 } from './meta-pixel'
 
 const globals = globalThis as unknown as Record<string, unknown>
 const navigatorGpc = Object.getOwnPropertyDescriptor(navigator, 'globalPrivacyControl')
-const RECEIPT = { orderId: 'pi_3Fixture_Order-1', value: 4.99, currency: 'USD' }
 
 function page(
 	choice: string | null,
@@ -104,7 +102,6 @@ for (const [name, choice, region, gpc, version] of refused) {
 		setActiveMetaPixel(pixel)
 		expect(canUseMeta()).toBe(false)
 		expect(pixel.pageView('/')).toBe(false)
-		expect(trackMetaPurchase(RECEIPT)).toBe(false)
 		expect(scripts).toEqual([])
 		expect(calls).toEqual([])
 		expect(win.fbq).toBeUndefined()
@@ -139,7 +136,6 @@ test('the minor flag blocks Meta in every region, even with a current grant', ()
 		setAccountUnder18(true)
 		expect(canUseMeta()).toBe(false)
 		expect(pixel.pageView('/')).toBe(false)
-		expect(trackMetaPurchase(RECEIPT)).toBe(false)
 		expect(scripts).toEqual([])
 		expect(calls).toEqual([])
 		setAccountUnder18(false)
@@ -163,51 +159,12 @@ test('a saved full grant loads once and sends PageView without any user data', (
 	expect(pixel.pageView(null)).toBe(false)
 })
 
-test('Purchase eventID equals the Money order id, once per order', () => {
+test('browser never self-reports Meta Purchase events (§8.1 server-attested revenue only)', () => {
 	const { pixel, calls } = page('granted', 'ROW')
 	setActiveMetaPixel(pixel)
-	expect(trackMetaPurchase(RECEIPT)).toBe(true)
-	expect(trackMetaPurchase(RECEIPT)).toBe(false)
-	expect(calls.at(-1)).toEqual([
-		'track',
-		'Purchase',
-		{ value: 4.99, currency: 'USD' },
-		{ eventID: RECEIPT.orderId },
-	])
-	expect(calls.filter((call) => call[1] === 'Purchase')).toHaveLength(1)
-	for (const bad of [
-		{ ...RECEIPT, orderId: 'user@example.test' },
-		{ ...RECEIPT, value: 0 },
-		{ ...RECEIPT, currency: 'usd' },
-	]) {
-		expect(trackMetaPurchase(bad)).toBe(false)
-	}
-})
-
-test('checkout return uses the exact Money settled order ID as Meta eventID, once per order', () => {
-	const { pixel, calls } = page('granted', 'ROW')
-	setActiveMetaPixel(pixel)
-	const subscription = { orderId: 'in_recurring_fixture', value: 12.99, currency: 'USD' }
-	const oneTime = { orderId: 'pi_pass_fixture', value: 300, currency: 'JPY' }
-	for (const [receipt, session] of [
-		[subscription, 'cs_recurring_dual'],
-		[oneTime, 'cs_pass'],
-	] as const) {
-		reportCheckoutReturn(receipt, session)
-		reportCheckoutReturn(receipt, session)
-	}
-	expect(calls.filter((call) => call[1] === 'Purchase')).toEqual([
-		['track', 'Purchase', { value: 12.99, currency: 'USD' }, { eventID: 'in_recurring_fixture' }],
-		['track', 'Purchase', { value: 300, currency: 'JPY' }, { eventID: 'pi_pass_fixture' }],
-	])
-})
-
-test('checkout session IDs and bare prefixes never fire a Meta Purchase', () => {
-	const { pixel, calls } = page('granted', 'ROW')
-	for (const orderId of ['cs_session_fallback', 'chk_recurring', 'pi_', 'in_']) {
-		expect(pixel.purchase({ ...RECEIPT, orderId })).toBe(false)
-	}
-	expect(calls).toEqual([])
+	expect('purchase' in pixel).toBe(false)
+	reportCheckoutReturn()
+	expect(calls.filter((call) => call[1] === 'Purchase')).toEqual([])
 })
 
 test('withdrawal revokes, stops events and clears Meta cookies', () => {
