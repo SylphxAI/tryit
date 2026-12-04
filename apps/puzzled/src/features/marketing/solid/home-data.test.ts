@@ -23,7 +23,7 @@ test('anonymous home and the Knative home probe never call requestUser', async (
 	}
 })
 
-test('an unavailable public count leaves the document ineligible for shared caching', async () => {
+test('degraded player count or empty announcements still keep Home eligible for s-maxage=300 caching', async () => {
 	const originalFetch = globalThis.fetch
 	const originalBase = process.env.API_INTERNAL_URL
 	process.env.API_INTERNAL_URL = 'http://api.test'
@@ -31,9 +31,44 @@ test('an unavailable public count leaves the document ineligible for shared cach
 		Response.json({ code: 'unavailable' }, { status: 503 })) as unknown as typeof fetch
 	try {
 		const request = new Request('https://tryit.fun/')
-		const { facts, freshUntil } = await readHomeFacts(request, '2026-11-25')
+		const { facts, noticeEndsAt } = await readHomeFacts(request, '2026-11-25', async () => [])
 		expect(facts.playerCount).toBeNull()
-		expect(freshUntil).toBe(0)
+		expect(facts.notices).toEqual([])
+		expect(noticeEndsAt).toBeNull()
+	} finally {
+		globalThis.fetch = originalFetch
+		if (originalBase === undefined) delete process.env.API_INTERNAL_URL
+		else process.env.API_INTERNAL_URL = originalBase
+	}
+})
+
+test('noticeEndsAt clamps only to the earliest scheduled visible announcement end time', async () => {
+	const originalFetch = globalThis.fetch
+	const originalBase = process.env.API_INTERNAL_URL
+	process.env.API_INTERNAL_URL = 'http://api.test'
+	globalThis.fetch = (async () => Response.json({ playerCount: 75 })) as unknown as typeof fetch
+	try {
+		const request = new Request('https://tryit.fun/')
+		const sooner = new Date(Date.now() + 90_000).toISOString()
+		const later = new Date(Date.now() + 600_000).toISOString()
+		const openEnded = await readHomeFacts(request, '2026-11-25', async () => [
+			{ id: 'open', title: 'Open', body: 'Open', type: 'info', dismissible: true, endsAt: '' },
+		])
+		expect(openEnded.noticeEndsAt).toBeNull()
+
+		const scheduled = await readHomeFacts(request, '2026-11-25', async () => [
+			{ id: 'late', title: 'Late', body: 'Late', type: 'info', dismissible: true, endsAt: later },
+			{
+				id: 'soon',
+				title: 'Soon',
+				body: 'Soon',
+				type: 'info',
+				dismissible: true,
+				endsAt: sooner,
+			},
+			{ id: 'open', title: 'Open', body: 'Open', type: 'info', dismissible: true },
+		])
+		expect(scheduled.noticeEndsAt).toBe(Date.parse(sooner))
 	} finally {
 		globalThis.fetch = originalFetch
 		if (originalBase === undefined) delete process.env.API_INTERNAL_URL

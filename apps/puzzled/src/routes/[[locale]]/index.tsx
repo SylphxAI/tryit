@@ -25,11 +25,11 @@ const getHome = query(async (value: string) => {
 		lineupMotifSvg,
 		viewer.headers,
 	)
-	const { facts, freshUntil } = await readHomeFacts(viewer, page.dayKey)
-	if (shared && freshUntil > Date.now()) {
-		event.response.headers.set('Expires', new Date(freshUntil).toUTCString())
-	} else {
+	const { facts, noticeEndsAt } = await readHomeFacts(viewer, page.dayKey)
+	if (!shared) {
 		event.response.headers.set('Cache-Control', PRIVATE_CACHE)
+	} else if (noticeEndsAt !== null) {
+		event.response.headers.set('Expires', new Date(noticeEndsAt).toUTCString())
 	}
 	return { page, facts }
 }, 'home-document')

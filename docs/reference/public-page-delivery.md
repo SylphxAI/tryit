@@ -28,8 +28,7 @@ URL is not the public URL. Use the same ingress-managed authority contract as
 OAuth. The origin replaces the request nonce with exact inline-script hashes
 and byte-verified script integrity. Cache life is at most 300 seconds and ends before
 the product-day reset at midnight Asia/Hong_Kong. Home also expires before
-its announcement snapshot becomes stale or a displayed notice ends. Fallback
-Home documents remain private. No stale serving.
+any displayed announcement's scheduled end time. No stale serving.
 
 The production image publishes only hashed browser assets using its build-only
 secret, through the canonical Sylphx API. Admission requires a successful

@@ -156,7 +156,45 @@ test('retention gaps, partial renders, explicit private verdicts, cookies and ro
 	}
 })
 
-test('home edge freshness never outlives its data and HSTS survives both cache verdicts', async () => {
+test('cold and repeated GET / responses match /games with s-maxage=300, SRI hashes, zero nonce, and zero Server-Timing', async () => {
+	const midday = new Date('2026-12-04T08:00:00Z')
+	const expectedPolicy =
+		'public, max-age=0, s-maxage=300, must-revalidate, stale-if-error=0, no-transform'
+	const games = await documentResponse(
+		new Request(`${listener}/games`, { headers: publicEdge }),
+		response(),
+		assetDigest,
+		midday,
+		() => midday.valueOf(),
+	)
+	expect(games.headers.get('cache-control')).toBe(expectedPolicy)
+	await games.body?.cancel()
+
+	for (let attempt = 0; attempt < 5; attempt++) {
+		const nowMs = midday.valueOf() + attempt * 35_000
+		const res = await documentResponse(
+			new Request(`${listener}/`, { headers: publicEdge }),
+			response(),
+			assetDigest,
+			new Date(nowMs),
+			() => nowMs,
+		)
+		expect(res.headers.get('cache-control')).toBe(expectedPolicy)
+		expect(res.headers.has('expires')).toBe(false)
+		expect(res.headers.has('set-cookie')).toBe(false)
+		expect(res.headers.has('server-timing')).toBe(false)
+		const csp = res.headers.get('content-security-policy')
+		expect(csp).toContain(`script-src 'strict-dynamic'`)
+		expect(csp).toContain(digest)
+		expect(csp).not.toContain('nonce-')
+		expect(csp).not.toContain("script-src 'unsafe-inline'")
+		const body = await res.text()
+		expect(body).toContain(`integrity="${digest}" crossorigin="anonymous"`)
+		expect(body).not.toContain('nonce=')
+	}
+})
+
+test('home edge freshness never outlives a scheduled notice and strips internal Expires on both cache verdicts', async () => {
 	const hsts = 'max-age=63072000; includeSubDomains; preload'
 	const started = new Date('2026-12-03T08:00:00Z')
 	for (const [expires, policy] of [
@@ -172,6 +210,7 @@ test('home edge freshness never outlives its data and HSTS survives both cache v
 			() => started.valueOf() + 1000,
 		)
 		expect(result.headers.get('cache-control')).toStartWith(policy)
+		expect(result.headers.has('expires')).toBe(false)
 		expect(result.headers.get('strict-transport-security')).toBe(hsts)
 		await result.body?.cancel()
 	}

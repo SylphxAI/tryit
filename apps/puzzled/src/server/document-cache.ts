@@ -22,6 +22,7 @@ export async function documentResponse(
 	const anonymous = isAnonymousGet(request)
 	const cookie = headers.has('set-cookie')
 	const previous = headers.get('cache-control')
+	const expires = headers.get('expires')
 
 	if (isHtml || previous?.startsWith('public,')) headers.append('Vary', DOCUMENT_VARY)
 	if (
@@ -34,6 +35,7 @@ export async function documentResponse(
 		headers.set('Cache-Control', PRIVATE_CACHE)
 		headers.delete('CDN-Cache-Control')
 		headers.delete('Cloudflare-CDN-Cache-Control')
+		headers.delete('Expires')
 	}
 
 	const withHeaders = (body: BodyInit | null) =>
@@ -64,7 +66,6 @@ export async function documentResponse(
 	const secured = secureSharedDocument(body, nonce, assetDigest)
 	// Never retain a representation from the previous product day, even for
 	// a render whose first await straddles the reset. No stale serving.
-	const expires = headers.get('expires')
 	const freshUntil = Math.min(
 		nextProductDayStart(startedAt).getTime(),
 		expires === null ? Infinity : Date.parse(expires),
