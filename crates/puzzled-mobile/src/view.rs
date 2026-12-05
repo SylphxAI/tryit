@@ -3,6 +3,7 @@
 mod catalog;
 mod editorial;
 mod extra;
+mod icons;
 mod keyboard;
 mod shell;
 
@@ -171,9 +172,10 @@ struct BoardUi {
 
 impl BoardUi {
     fn open(&self, key: BoardKey, practice: bool) {
-        if self.rank.pending.get() {
-            return;
-        }
+        // A tap on a puzzle always opens it: an outstanding request from the
+        // previous board is abandoned (its reply is dropped by serial), never
+        // allowed to swallow the tap.
+        self.rank.abandon();
         self.note.set(String::new());
         self.failure.set(None);
         self.connection_failed.set(false);
@@ -215,7 +217,7 @@ impl BoardUi {
             Ok(run) => self.show(run),
             Err(_) => self
                 .note
-                .set("This board couldn't open. Try again or choose another puzzle.".into()),
+                .set("This board couldn't open. Choose another puzzle.".into()),
         }
     }
 
@@ -242,17 +244,15 @@ impl BoardUi {
                         }
                     }
                 }
-                Err(Error::Offline) => {
-                    self.connection_failed.set(true);
-                    self.practice(key);
-                }
                 Err(error) => {
-                    self.failure.set(Some(error));
-                    self.note.set(match error {
-                        Error::UncertainStart => "The start wasn't confirmed. Retry to recover your daily pick, or play a separate practice board.",
-                        Error::Rejected(401 | 402 | 403 | 429) => "This daily isn't available with your current access. Tryit Plus or an offline board are available.",
-                        _ => "This daily couldn't open. Try again or play offline.",
-                    }.into());
+                    // Ranked play is an upgrade, never a gate: any failure to
+                    // open the daily (offline, 5xx, refused, used-up free
+                    // picks) plays today's local edition instead.
+                    self.connection_failed.set(error == Error::Offline);
+                    self.practice(key);
+                    if matches!(error, Error::Rejected(402 | 403)) {
+                        self.failure.set(Some(error));
+                    }
                 }
             },
             (Reply::Grade(action), Ok(feedback)) => {
@@ -305,9 +305,32 @@ impl BoardUi {
         let back = self.clone();
         let m = self.rank.model.borrow();
         let label = shell::game_copy(game, l);
-        let header = row![
-            p.control("‹")
-                .width(48.)
+        let chip = |label: &str| {
+            text(label.to_string())
+                .text_size(12.)
+                .font_weight(800)
+                .color(p.muted)
+                .pad(SpaceRole::Sm)
+                .radius(14.)
+                .background(p.tray)
+        };
+        let mode = if m.run.as_ref().is_some_and(|r| !r.is_daily()) {
+            if self.offline.get() || self.connection_failed.get() {
+                chip(l.t("Offline", "離線", "离线"))
+            } else {
+                chip(l.t("Practice", "練習", "练习"))
+            }
+        } else {
+            empty().width(44.)
+        };
+        let back_button = col![icons::icon("board-back", icons::Icon::Back, 22., p.ink)]
+                .width(44.)
+                .height(44.)
+                .radius(22.)
+                .background(p.card)
+                .main_axis(MainAxisAlignment::Center)
+                .cross_axis(CrossAxisAlignment::Center)
+                .role(SemanticRole::Button)
                 .aria_label(l.t("Back to puzzles", "返回謎題", "返回谜题"))
                 .on_press(move |_| {
                     if back.rank.pending.get() && !back.rank.cancel_open() {
@@ -315,76 +338,42 @@ impl BoardUi {
                     }
                     back.page.set(None);
                     back.note.set(String::new());
-                }),
+                });
+        let header = row![
+            back_button,
             col![
-                editorial::display(label.0, 27.),
+                editorial::display(label.0, 21.).color(p.ink),
                 text(editorial::date_string(key.day, l))
                     .text_size(12.)
+                    .font_weight(700)
                     .color(p.muted)
             ]
+            .cross_axis(CrossAxisAlignment::Center)
             .flex(1.),
-            if self.offline.get() || self.connection_failed.get() {
-                text(l.t("Offline", "離線", "离线"))
-                    .text_size(12.)
-                    .font_weight(800)
-                    .pad(SpaceRole::Sm)
-                    .radius(14.)
-                    .background(p.tray)
-            } else if m.run.as_ref().is_some_and(|r| !r.is_daily()) {
-                text(l.t("Practice", "練習", "练习"))
-                    .text_size(12.)
-                    .font_weight(800)
-                    .pad(SpaceRole::Sm)
-                    .radius(14.)
-                    .background(p.tray)
-            } else {
-                empty()
-            },
+            mode,
         ]
         .gap(SpaceRole::Sm)
         .cross_axis(CrossAxisAlignment::Center);
         let inline = status_line(self.note, p);
         let Some(run) = m.run.as_ref() else {
-            let retry = self.clone();
-            let offline = self.clone();
-            let plus = self.rank.world.clone();
-            let body = if pending {
-                col![
-                    editorial::display(label.1, 21.),
-                    text(l.t(
-                        "Opening today's board…",
-                        "正在開啟今日棋盤…",
-                        "正在打开今日棋盘…"
-                    ))
-                    .role(SemanticRole::Status),
-                    editorial::preview(game)
-                ]
-                .gap(SpaceRole::Md)
-            } else {
-                let upgrade = if matches!(
-                    self.failure.get(),
-                    Some(crate::api::Error::Rejected(401 | 402 | 403 | 429))
-                ) {
-                    p.control("Tryit Plus").on_press(move |_| {
-                        offline.page.set(None);
-                        plus.intent(Service::Native(Intent::Products));
-                        tab.set(Screen::Paywall);
-                    })
+            let body = col![
+                editorial::preview(game),
+                text(if pending {
+                    l.t("Opening today's board…", "正在開啟今日棋盤…", "正在打开今日棋盘…")
                 } else {
-                    empty()
-                };
-                let practice = self.clone();
-                col![
-                    inline,
-                    primary(l.t("Try again", "再試一次", "再试一次"))
-                        .on_press(move |_| retry.open(key, false)),
-                    p.control(l.t("Play offline", "離線遊玩", "离线游玩"))
-                        .on_press(move |_| practice.practice(key)),
-                    upgrade
-                ]
-                .gap(SpaceRole::Sm)
-            };
-            return col![header, body].gap(SpaceRole::Md).pad(SpaceRole::Md);
+                    ""
+                })
+                .text_size(15.)
+                .font_weight(700)
+                .color(p.muted)
+                .role(SemanticRole::Status),
+                inline,
+            ]
+            .gap(SpaceRole::Lg)
+            .cross_axis(CrossAxisAlignment::Center)
+            .main_axis(MainAxisAlignment::Center)
+            .flex(1.);
+            return col![header, body].gap(SpaceRole::Md).pad(SpaceRole::Md).flex(1.);
         };
         if let Some(result) = run.result() {
             let onward = self.clone();
@@ -421,12 +410,17 @@ impl BoardUi {
                 })
             } else if !status.signed_in {
                 let page = self.page;
-                p.control(l.t(
+                text(l.t(
                     "Saved on this device · Sign in to sync streak →",
                     "已儲存在此裝置 · 登入同步連勝 →",
                     "已保存到此设备 · 登录同步连胜 →",
                 ))
                 .text_size(13.)
+                .font_weight(700)
+                .color(p.accent_text)
+                .text_align(TextAlign::Center)
+                .pad(SpaceRole::Sm)
+                .role(SemanticRole::Button)
                 .on_press(move |_| {
                     page.set(None);
                     tab.set(Screen::Account);
@@ -436,73 +430,117 @@ impl BoardUi {
                     .text_size(13.)
                     .color(p.muted)
             };
+            let color = catalog::EDITIONS
+                .iter()
+                .find(|ed| ed.game == game)
+                .map_or(0xF4B42A, |ed| ed.color);
+            let fact = |value: String, caption: &str| {
+                col![
+                    text(value)
+                        .font_family("display")
+                        .font_weight(800)
+                        .text_size(26.)
+                        .tabular_numbers(true)
+                        .color(INK),
+                    text(caption.to_string())
+                        .text_size(12.)
+                        .font_weight(700)
+                        .color(INK.with_alpha(0.7)),
+                ]
+                .cross_axis(CrossAxisAlignment::Center)
+                .flex(1.)
+            };
             return col![
                 header,
-                col![
-                    text(l.t("THE RESULT", "遊戲結果", "游戏结果"))
-                        .font_weight(800)
-                        .text_size(12.)
-                        .color(INK),
-                    editorial::display(
-                        if result.won {
-                            l.t("Nicely solved.", "解得漂亮。", "解得漂亮。")
-                        } else {
-                            l.t("Good try.", "下次再試。", "下次再试。")
-                        },
-                        39.
-                    )
-                    .color(INK),
-                    editorial::result_tiles(run),
-                    row![
-                        streak.map_or_else(empty, editorial::streak_badge),
-                        elapsed.map_or_else(empty, |ms| text(editorial::duration(ms))
-                            .font_weight(800)
-                            .color(INK))
-                    ]
-                    .gap(SpaceRole::Sm)
-                    .cross_axis(CrossAxisAlignment::Center),
-                ]
-                .gap(SpaceRole::Md)
-                .pad(SpaceRole::Md)
-                .radius(24.)
-                .background(editorial::hex(0x9DE0B5)),
-                primary(l.t("Share result", "分享成果", "分享成果"))
-                    .on_press(move |_| share.intent(Service::Share(text_to_share.clone()))),
-                p.control(l.t(
-                    "Next daily puzzle →",
-                    "下一個每日謎題 →",
-                    "下一个每日谜题 →"
-                ))
-                .on_press({
-                    let today = (self.day)();
-                    let next = next_game(today, game, &m.journal, status);
-                    move |_| {
-                        tab.set(Screen::Today);
-                        onward.open(
-                            BoardKey {
-                                day: today,
-                                game: next,
+                scroll(
+                    "result-body",
+                    0.,
+                    vec![
+                        col![
+                            col![
+                                text(if result.won {
+                                    l.t("SOLVED", "完成", "完成")
+                                } else {
+                                    l.t("GAME OVER", "遊戲結束", "游戏结束")
+                                })
+                                .font_weight(800)
+                                .text_size(12.)
+                                .color(INK.with_alpha(0.72)),
+                                editorial::display(
+                                    if result.won {
+                                        l.t("Nicely solved.", "解得漂亮。", "解得漂亮。")
+                                    } else {
+                                        l.t("Good try.", "下次再試。", "下次再试。")
+                                    },
+                                    38.
+                                )
+                                .color(INK),
+                                editorial::result_tiles(run),
+                                row![
+                                    fact(
+                                        elapsed.map_or_else(|| "–".into(), editorial::duration),
+                                        l.t("Time", "時間", "时间")
+                                    ),
+                                    fact(
+                                        streak.unwrap_or_default().to_string(),
+                                        l.t("Streak", "連勝", "连胜")
+                                    ),
+                                ]
+                                .pad(SpaceRole::Sm)
+                                .radius(18.)
+                                .background(Srgba::WHITE.with_alpha(0.45)),
+                            ]
+                            .gap(SpaceRole::Md)
+                            .cross_axis(CrossAxisAlignment::Center)
+                            .pad(SpaceRole::Lg)
+                            .radius(28.)
+                            .background(editorial::hex(color)),
+                            p.action(l.t("Share result", "分享成果", "分享成果"))
+                                .on_press(move |_| share.intent(Service::Share(text_to_share.clone()))),
+                            p.control(l.t(
+                                "Next daily puzzle →",
+                                "下一個每日謎題 →",
+                                "下一个每日谜题 →"
+                            ))
+                            .height(52.)
+                            .radius(26.)
+                            .on_press({
+                                let today = (self.day)();
+                                let next = next_game(today, game, &m.journal, status);
+                                move |_| {
+                                    tab.set(Screen::Today);
+                                    onward.open(
+                                        BoardKey {
+                                            day: today,
+                                            game: next,
+                                        },
+                                        false,
+                                    );
+                                }
+                            }),
+                            save_or_sync,
+                            if run.is_daily() {
+                                empty()
+                            } else {
+                                text(l.t(
+                                    "Practice stays on this device.",
+                                    "練習紀錄只留在這部裝置。",
+                                    "练习记录只留在此设备。",
+                                ))
+                                .text_size(12.)
+                                .color(p.muted)
                             },
-                            false,
-                        );
-                    }
-                }),
-                save_or_sync,
-                if run.is_daily() {
-                    empty()
-                } else {
-                    text(l.t(
-                        "Practice stays on this device.",
-                        "練習紀錄只留在這部裝置。",
-                        "练习记录只留在此设备。",
-                    ))
-                    .text_size(12.)
-                    .color(p.muted)
-                },
-                inline,
+                            inline,
+                        ]
+                        .gap(SpaceRole::Md)
+                        .cross_axis(CrossAxisAlignment::Center)
+                        .pad(SpaceRole::Md)
+                    ]
+                )
+                .flex(1.),
             ]
-            .gap(SpaceRole::Md)
-            .pad(SpaceRole::Md);
+            .gap(SpaceRole::Xs)
+            .flex(1.);
         }
         let index = Game::ALL
             .iter()
@@ -511,15 +549,20 @@ impl BoardUi {
         let unseen = self.seen.get() & (1 << index) == 0;
         let hint_control = self.clone();
         let hint = if unseen {
-            row![
-                text(label.1).text_size(13.).color(p.muted).flex(1.),
-                p.control("×")
-                    .width(46.)
+            let dismiss = col![text("×").text_size(18.).font_weight(700).color(p.muted)]
+                    .width(32.)
+                    .height(32.)
+                    .main_axis(MainAxisAlignment::Center)
+                    .cross_axis(CrossAxisAlignment::Center)
+                    .role(SemanticRole::Button)
                     .aria_label(l.t("Dismiss hint", "關閉提示", "关闭提示"))
-                    .on_press(move |_| hint_control.seen.update(|n| *n |= 1 << index))
-            ]
+                    .on_press(move |_| hint_control.seen.update(|n| *n |= 1 << index));
+            row![text(label.1).text_size(14.).color(p.ink).flex(1.), dismiss]
             .cross_axis(CrossAxisAlignment::Center)
             .gap(SpaceRole::Xs)
+            .pad(SpaceRole::Sm)
+            .radius(16.)
+            .background(p.card)
         } else {
             empty()
         };
@@ -529,7 +572,7 @@ impl BoardUi {
                     run,
                     self.selected.get(),
                     self.selected,
-                    p.dark,
+                    p,
                     &self.entry.get(),
                 ),
                 empty(),
@@ -538,6 +581,7 @@ impl BoardUi {
             let surface = extra::game(
                 run,
                 extra::Input {
+                    locale: l,
                     rank: self.rank.clone(),
                     note: self.note,
                     revision: self.revision,
@@ -549,22 +593,28 @@ impl BoardUi {
             (surface.board, surface.controls)
         };
         let bottom = if pending {
-            text(l.t("Checking…", "檢查中…", "检查中…")).role(SemanticRole::Status)
+            text(l.t("Checking…", "檢查中…", "检查中…"))
+                .color(p.muted)
+                .role(SemanticRole::Status)
         } else if run.pending().is_some() {
             let r = self.rank.clone();
             primary(l.t("Retry sync", "重試同步", "重试同步"))
                 .on_press(move |_| r.finish_if_queued())
         } else if game.guess_field().is_some() {
             let b = self.clone();
-            keyboard::entry(
-                self.entry,
-                &self.rank.model,
-                p,
-                keyboard::Layout::for_game(game),
-                keyboard::marks(run),
-                false,
-                move |word| b.rank.play(Play::Guess(word), b.note, b.revision),
-            )
+            col![
+                guess_tools(self.clone(), p, l),
+                keyboard::entry(
+                    self.entry,
+                    &self.rank.model,
+                    p,
+                    keyboard::Layout::for_game(game),
+                    keyboard::marks(run),
+                    false,
+                    move |word| b.rank.play(Play::Guess(word), b.note, b.revision),
+                )
+            ]
+            .gap(SpaceRole::Sm)
         } else if game.uses_base_board() {
             grid_controls(game, self.clone(), p, l)
         } else {
@@ -578,12 +628,15 @@ impl BoardUi {
                 vec![
                     col![hint, puzzle]
                         .cross_axis(CrossAxisAlignment::Center)
-                        .gap(SpaceRole::Xs)
+                        .gap(SpaceRole::Md)
                         .pad(SpaceRole::Sm)
                 ]
             )
             .flex(1.),
-            col![inline, bottom].gap(SpaceRole::Xs).pad(SpaceRole::Sm),
+            col![inline, bottom]
+                .gap(SpaceRole::Xs)
+                .pad(SpaceRole::Sm)
+                .background(p.paper),
         ]
         .gap(SpaceRole::Xs)
         .flex(1.)
@@ -635,7 +688,6 @@ fn title_surface_with(
             let prefs = signal(model.borrow().prefs);
             let email = signal(String::new());
             let otp = signal(String::new());
-            let filter = signal(catalog::Filter::All);
             let archive_day = signal(None::<chrono::NaiveDate>);
             let snapshot = world.select(|world| {
                 world
@@ -741,7 +793,6 @@ fn title_surface_with(
                         prefs.get(),
                         style.get(),
                         snapshot.get(),
-                        filter.get(),
                         archive_day.get(),
                         (
                             b.revision.get(),
@@ -766,7 +817,6 @@ fn title_surface_with(
                     pref,
                     system_dark,
                     status,
-                    current,
                     picked_day,
                     (_, _, _, pending, _, _, _, _, _, _),
                 )| {
@@ -791,8 +841,6 @@ fn title_surface_with(
                                         journal: &state.journal,
                                         status: &status,
                                         day: today,
-                                        filter,
-                                        current,
                                         open: Rc::new(move |game| {
                                             open_online.open(BoardKey { game, day: today }, false)
                                         }),
@@ -810,6 +858,7 @@ fn title_surface_with(
                                             today,
                                             day: picked_day,
                                             selection: archive_day,
+                                            journal: &state.journal,
                                             open: Rc::new(move |game| {
                                                 if let Some(day) = picked_day {
                                                     open_local.open(BoardKey { game, day }, true);
@@ -828,7 +877,19 @@ fn title_surface_with(
                             Screen::Stats => (
                                 "stats",
                                 col![
-                                    editorial::stats(&status, state.journal.streak(today), l, p),
+                                    editorial::stats(
+                                        &status,
+                                        editorial::Summary {
+                                            practice_streak: state.journal.streak(today),
+                                            solved_today: editorial::solved_today(
+                                                &state.journal,
+                                                &status,
+                                                today
+                                            ),
+                                        },
+                                        l,
+                                        p
+                                    ),
                                     shell::settings(
                                         tab,
                                         prefs,
@@ -839,7 +900,7 @@ fn title_surface_with(
                                         otp
                                     )
                                 ]
-                                .gap(SpaceRole::Md),
+                                .gap(SpaceRole::Lg),
                             ),
                             Screen::Account => (
                                 "account",
@@ -916,8 +977,10 @@ impl ColorComponent for Component {
 
 fn primary(label: &str) -> Component {
     button(label)
-        .height(54.)
-        .radius(12.)
+        .height(52.)
+        .radius(26.)
+        .font_weight(800)
+        .text_size(16.)
         .background(AMBER)
         .modify_style(|s| s.foreground = Some(INK.into()))
 }
@@ -926,7 +989,7 @@ fn secondary(label: impl Into<String>) -> Component {
     button(label.into())
         .kind(keel::ui::ButtonKind::Secondary)
         .height(48.)
-        .radius(12.)
+        .radius(14.)
 }
 
 fn change(
@@ -966,18 +1029,25 @@ fn board(
     run: &Run,
     cursor: Option<(usize, usize)>,
     selected: Signal<Option<(usize, usize)>, Write>,
-    dark: bool,
+    p: editorial::Palette,
     entry: &str,
 ) -> Component {
+    let dark = p.dark;
     if run.game.guess_field().is_some() {
         let cols = if run.game == Game::Five { 5 } else { 8 };
+        let (w, h, size) = if cols == 5 {
+            (58., 58., 28.)
+        } else {
+            (39., 50., 22.)
+        };
+        let current = run.guesses().len();
         let rows = (0..6)
             .map(|row_idx| {
                 let guess = run.guesses().get(row_idx);
                 let letters: Vec<char> = guess
                     .map(|guess| guess.text.chars().collect())
                     .unwrap_or_else(|| {
-                        if row_idx == run.guesses().len() {
+                        if row_idx == current {
                             entry.chars().collect()
                         } else {
                             Vec::new()
@@ -987,21 +1057,32 @@ fn board(
                     .map(|col| {
                         let letter = letters.get(col).map(char::to_string).unwrap_or_default();
                         let mark = guess.and_then(|guess| guess.marks.get(col));
-                        let (fill, ink) = match mark {
-                            Some(Mark::Correct) => (Srgba::rgb(0.169, 0.702, 0.639), INK),
-                            Some(Mark::Present) => (AMBER, INK),
-                            Some(Mark::Absent) => (INK, Srgba::WHITE),
-                            None if dark => (Srgba::rgb(0.22, 0.20, 0.18), Srgba::WHITE),
-                            None => (Srgba::rgb(0.92, 0.90, 0.86), INK),
+                        let (fill, ink, border) = match mark {
+                            Some(Mark::Correct) => (editorial::hex(0x2FB27A), INK, None),
+                            Some(Mark::Present) => (AMBER, INK, None),
+                            Some(Mark::Absent) if dark => {
+                                (editorial::hex(0x3A3732), Srgba::WHITE, None)
+                            }
+                            Some(Mark::Absent) => (editorial::hex(0x5F584C), Srgba::WHITE, None),
+                            None if !letter.is_empty() => (p.card, p.ink, Some((p.ink, 2.))),
+                            None => (p.card, p.ink, Some((p.line, 2.))),
                         };
                         text(letter.clone())
                             .text_align(TextAlign::Center)
                             .font_weight(800)
-                            .height(if cols == 5 { 44. } else { 35. })
-                            .width(if cols == 5 { 47. } else { 35. })
-                            .radius(7.)
+                            .text_size(size)
+                            .font_family("display")
+                            .height(h)
+                            .width(w)
+                            .radius(10.)
                             .background(fill)
-                            .modify_style(|s| s.foreground = Some(ink.into()))
+                            .modify_style(move |s| {
+                                s.foreground = Some(ink.into());
+                                if let Some((line, width)) = border {
+                                    s.border = Some(line.into());
+                                    s.border_width = width;
+                                }
+                            })
                             .aria_label(
                                 mark.map(|mark| format!("{letter}, {}", mark.label()))
                                     .unwrap_or_else(|| {
@@ -1014,31 +1095,47 @@ fn board(
                             )
                     })
                     .collect::<Vec<_>>();
-                keel::ui::row(tiles).gap(SpaceRole::Xs)
+                keel::ui::row(tiles).modify_style(|s| s.gap = 6.)
             })
             .collect::<Vec<_>>();
-        return column(rows).gap(SpaceRole::Xs);
+        return column(rows).modify_style(|s| s.gap = 6.);
     }
     let grid = run.grid();
     let size = grid.len();
-    let p = editorial::Palette::new(dark);
     let sudoku = matches!(run.game, Game::Sudoku | Game::KillerSudoku);
     let side = match size {
-        9 => 34.,
-        8 => 39.,
-        7 => 44.,
-        _ => 46.,
+        9 => 37.,
+        8 => 41.,
+        7 => 46.,
+        _ => 52.,
     };
-    let palette = [
-        Srgba::rgb(1.0, 0.54, 0.42),
-        Srgba::rgb(0.17, 0.70, 0.64),
-        Srgba::rgb(0.64, 0.59, 1.0),
-        Srgba::rgb(0.52, 0.80, 0.43),
-        Srgba::rgb(0.38, 0.72, 0.95),
-        Srgba::rgb(0.96, 0.61, 0.75),
-        Srgba::rgb(0.98, 0.80, 0.40),
-        Srgba::rgb(0.89, 0.83, 0.70),
+    let regions_light = [
+        0xFFD9CC, 0xC9EFE6, 0xDCD6FF, 0xD9F0C8, 0xCFE7FA, 0xFBD6E6, 0xFFEBB8, 0xEFE3CF, 0xE2F4F0,
     ];
+    let regions_dark = [
+        0x5A3328, 0x1F4A42, 0x3A3466, 0x324A26, 0x23425C, 0x55304A, 0x564616, 0x4A4031, 0x2C4A45,
+    ];
+    let entered = if dark {
+        editorial::hex(0x7EA6FF)
+    } else {
+        editorial::hex(0x2458D6)
+    };
+    let cages = if run.game == Game::KillerSudoku {
+        crate::boards::items(&run.data["cages"])
+            .iter()
+            .filter_map(|cage| {
+                Some((
+                    (
+                        cage["cells"][0][0].as_u64()? as usize,
+                        cage["cells"][0][1].as_u64()? as usize,
+                    ),
+                    cage["sum"].as_u64()?,
+                ))
+            })
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
     let rows = grid
         .iter()
         .enumerate()
@@ -1047,7 +1144,12 @@ fn board(
                 .iter()
                 .enumerate()
                 .map(|(c, value)| {
-                    let mut glyph = match (run.game, value) {
+                    let given = run
+                        .givens
+                        .get(r)
+                        .and_then(|row| row.get(c))
+                        .is_some_and(Option::is_some);
+                    let glyph: String = match (run.game, value) {
                         (Game::Crowns, Some(_)) => "♛".into(),
                         (Game::Duo, Some(1)) => "☀".into(),
                         (Game::Duo, Some(2)) => "☾".into(),
@@ -1055,45 +1157,37 @@ fn board(
                         (_, None) => String::new(),
                     };
                     let pencils = value.is_none().then(|| run.notes(r, c)).filter(|n| *n != 0);
-                    if let Some(bits) = pencils {
-                        glyph = (1..=9)
-                            .filter(|n| bits & (1 << n) != 0)
-                            .map(|n| n.to_string())
-                            .collect::<String>();
-                    }
                     let region = run.regions.get(r).and_then(|row| row.get(c)).copied();
-                    if run.game == Game::KillerSudoku {
-                        for cage in crate::boards::items(&run.data["cages"]) {
-                            if cage["cells"][0] == serde_json::json!([r, c]) {
-                                glyph = if glyph.is_empty() {
-                                    format!("{}·", cage["sum"])
-                                } else {
-                                    format!("{}·{glyph}", cage["sum"])
-                                };
-                            }
-                        }
-                    }
-                    let given = run
-                        .givens
-                        .get(r)
-                        .and_then(|row| row.get(c))
-                        .is_some_and(Option::is_some);
+                    let peer = cursor.is_some_and(|(sr, sc)| {
+                        sudoku && (sr == r || sc == c || (sr / 3 == r / 3 && sc / 3 == c / 3))
+                    });
                     let highlighted = cursor == Some((r, c));
-                    let (fill, ink) = if highlighted {
-                        (AMBER, INK)
+                    let fill = if highlighted {
+                        AMBER
                     } else if let Some(region) = region {
-                        (palette[usize::from(region) % palette.len()], INK)
-                    } else if given {
-                        if dark {
-                            (Srgba::rgb(0.24, 0.22, 0.19), Srgba::WHITE)
-                        } else {
-                            (Srgba::rgb(0.91, 0.87, 0.80), INK)
-                        }
-                    } else if dark {
-                        (Srgba::rgb(0.14, 0.13, 0.12), Srgba::WHITE)
+                        let set = if dark { &regions_dark } else { &regions_light };
+                        let base = editorial::hex(set[usize::from(region) % set.len()]);
+                        if peer { base.with_alpha(0.7) } else { base }
+                    } else if peer {
+                        p.tray
                     } else {
-                        (Srgba::WHITE, INK)
+                        p.card
                     };
+                    let ink = if highlighted {
+                        INK
+                    } else if run.game == Game::Duo && *value == Some(1) {
+                        editorial::hex(if dark { 0xF7CF73 } else { 0xB86E00 })
+                    } else if run.game == Game::Duo && *value == Some(2) {
+                        editorial::hex(if dark { 0xB7C4FF } else { 0x3F51B5 })
+                    } else if given || !sudoku {
+                        p.ink
+                    } else {
+                        entered
+                    };
+                    let cage = cages
+                        .iter()
+                        .find(|(at, _)| *at == (r, c))
+                        .map(|(_, sum)| *sum);
                     let label = format!(
                         "Row {}, column {}{}{}: {}",
                         r + 1,
@@ -1102,54 +1196,162 @@ fn board(
                             .map(|n| format!(", region {}", n + 1))
                             .unwrap_or_default(),
                         if given { ", clue" } else { "" },
-                        if glyph.is_empty() { "empty" } else { &glyph }
-                    );
-                    let tile = col![
-                        text(glyph)
-                            .text_size(if pencils.is_some() { 8. } else { 15. })
-                            .font_weight(800)
-                            .color(ink)
-                    ]
-                    .cross_axis(CrossAxisAlignment::Center)
-                    .main_axis(MainAxisAlignment::Center)
-                    .role(SemanticRole::Button)
-                    .height(side)
-                    .width(side)
-                    .radius(5.)
-                    .background(fill)
-                    .modify_style(|s| {
-                        s.foreground = Some(ink.into());
-                        s.padding = Default::default();
-                        if sudoku {
-                            s.border = Some(p.line.into());
-                            s.border_width = 1.;
+                        if let Some(sum) = cage {
+                            if glyph.is_empty() {
+                                format!("{sum}·")
+                            } else {
+                                format!("{sum}·{glyph}")
+                            }
+                        } else if glyph.is_empty() {
+                            "empty".into()
+                        } else {
+                            glyph.clone()
                         }
-                    })
-                    .aria_label(label)
-                    .on_press(move |_| {
-                        selected.set(Some((r, c)));
-                    });
-                    if sudoku && (c % 3 == 2 && c < size - 1) {
-                        tile.margin(keel::ui::EdgeInsets::only(0., 0., 4., 0.))
+                    );
+                    let main = if let Some(bits) = pencils {
+                        text(
+                            (1..=9)
+                                .filter(|n| bits & (1 << n) != 0)
+                                .map(|n| n.to_string())
+                                .collect::<String>(),
+                        )
+                        .text_size(9.)
+                        .font_weight(700)
+                        .color(p.muted)
                     } else {
-                        tile
-                    }
+                        text(glyph)
+                            .text_size(if run.game == Game::Crowns { side * 0.5 } else { side * 0.52 })
+                            .font_weight(if given { 800 } else { 700 })
+                            .color(ink)
+                    };
+                    let face = if let Some(sum) = cage {
+                        use keel::ui::{Alignment, EdgeInsets, stack};
+                        stack([
+                            text(sum.to_string())
+                                .text_size(9.)
+                                .font_weight(800)
+                                .color(p.ink)
+                                .align(Alignment::TopStart)
+                                .inset(EdgeInsets::only(3., 1., 0., 0.)),
+                            main.align(Alignment::Center),
+                        ])
+                        .width(side)
+                        .height(side)
+                    } else {
+                        main
+                    };
+                    col![face]
+                        .cross_axis(CrossAxisAlignment::Center)
+                        .main_axis(MainAxisAlignment::Center)
+                        .role(SemanticRole::Button)
+                        .height(side)
+                        .width(side)
+                        .radius(if sudoku { 0. } else { 8. })
+                        .background(fill)
+                        .modify_style(|s| s.padding = Default::default())
+                        .aria_label(label)
+                        .on_press(move |_| {
+                            selected.set(Some((r, c)));
+                        })
                 })
                 .collect::<Vec<_>>();
-            let row = keel::ui::row(cells).modify_style(|s| s.gap = 2.);
-            if sudoku && (r % 3 == 2 && r < size - 1) {
-                row.margin(keel::ui::EdgeInsets::only(0., 0., 0., 4.))
+            let mut cells = cells.into_iter();
+            if sudoku {
+                let boxes = (0..3)
+                    .map(|_| {
+                        keel::ui::row(cells.by_ref().take(3).collect::<Vec<_>>())
+                            .modify_style(|s| s.gap = 1.)
+                    })
+                    .collect::<Vec<_>>();
+                keel::ui::row(boxes).modify_style(|s| s.gap = 3.)
             } else {
-                row
+                keel::ui::row(cells.collect::<Vec<_>>()).modify_style(|s| s.gap = 4.)
             }
         })
         .collect::<Vec<_>>();
-    let board = column(rows).modify_style(|s| s.gap = 2.);
     if sudoku {
-        board.pad(SpaceRole::Xs).radius(9.).background(p.tray)
+        let mut rows = rows.into_iter();
+        let bands = (0..3)
+            .map(|_| column(rows.by_ref().take(3).collect::<Vec<_>>()).modify_style(|s| s.gap = 1.))
+            .collect::<Vec<_>>();
+        column(bands)
+            .modify_style(|s| s.gap = 3.)
+            .pad(SpaceRole::Xs)
+            .radius(14.)
+            .background(if dark {
+                editorial::hex(0x5A564E)
+            } else {
+                editorial::hex(0x3A352D)
+            })
+            .clip(true)
     } else {
-        board
+        column(rows)
+            .modify_style(|s| s.gap = 4.)
+            .pad(SpaceRole::Sm)
+            .radius(18.)
+            .background(p.card)
     }
+}
+
+/// A labelled tool: line icon over a short word, one 52pt press target.
+fn tool(
+    id: &str,
+    glyph: icons::Icon,
+    label: &str,
+    active: bool,
+    p: editorial::Palette,
+    press: impl Fn() + 'static,
+) -> Component {
+    let ink = if active { p.paper } else { p.ink };
+    col![
+        icons::icon(id, glyph, 21., ink),
+        text(label.to_string())
+            .text_size(11.)
+            .font_weight(800)
+            .color(ink)
+    ]
+    .modify_style(|s| s.gap = 2.)
+    .cross_axis(CrossAxisAlignment::Center)
+    .main_axis(MainAxisAlignment::Center)
+    .height(54.)
+    .flex(1.)
+    .radius(16.)
+    .background(if active { p.ink } else { p.card })
+    .role(SemanticRole::Button)
+    .aria_label(label.to_string())
+    .aria_pressed(keel::ui::Checked::from_bool(active))
+    .on_press(move |_| press())
+}
+
+fn guess_tools(board: BoardUi, p: editorial::Palette, l: shell::Locale) -> Component {
+    let hint = board.clone();
+    let reset = board.clone();
+    row![
+        tool("tool-hint", icons::Icon::Hint, l.t("Hint", "提示", "提示"), false, p, move || {
+            let tip = hint
+                .rank
+                .model
+                .borrow()
+                .run
+                .as_ref()
+                .and_then(Run::letter_hint);
+            hint.note.set(match tip {
+                Some((i, c)) => format!(
+                    "{} {} · {c}",
+                    l.t("Letter", "第", "第"),
+                    i + 1
+                ),
+                None => shell::game_copy(hint.page.get().map_or(Game::Five, |k| k.game), l)
+                    .1
+                    .into(),
+            });
+        }),
+        tool("tool-reset", icons::Icon::Reset, l.t("Reset", "重設", "重置"), false, p, move || {
+            reset.entry.set(String::new());
+            reset.note.set(String::new());
+        }),
+    ]
+    .gap(SpaceRole::Xs)
 }
 
 fn grid_controls(game: Game, board: BoardUi, p: editorial::Palette, l: shell::Locale) -> Component {
@@ -1165,74 +1367,135 @@ fn grid_controls(game: Game, board: BoardUi, p: editorial::Palette, l: shell::Lo
     };
     let notes = board.notes.get() && sudoku;
     let cursor = board.selected.get();
+    let press = move |b: &BoardUi, value: Option<u8>| {
+        if let Some((r, c)) = cursor {
+            change(&b.rank.model, b.note, b.revision, |run| {
+                if notes {
+                    run.edit_note(r, c, value);
+                } else {
+                    run.edit(r, c, value);
+                }
+                Ok(())
+            });
+        } else {
+            b.note.set(
+                l.t("Choose a square first.", "先選一格。", "先选一格。")
+                    .into(),
+            );
+        }
+    };
     let pad = keys
         .into_iter()
-        .chain([("⌫", None)])
         .map(|(label, value)| {
             let b = board.clone();
-            p.control(label).flex(1.).text_size(15.).on_press(move |_| {
-                if let Some((r, c)) = cursor {
-                    change(&b.rank.model, b.note, b.revision, |run| {
-                        if notes {
-                            run.edit_note(r, c, value);
-                        } else {
-                            run.edit(r, c, value);
-                        }
-                        Ok(())
-                    });
-                } else {
-                    b.note.set(
-                        l.t("Choose a square first.", "先選一格。", "先选一格。")
-                            .into(),
-                    );
-                }
-            })
+            text(label.to_string())
+                .text_size(if sudoku { 24. } else { 22. })
+                .font_weight(if sudoku { 600 } else { 800 })
+                .font_family("display")
+                .color(if notes { p.muted } else { p.ink })
+                .text_align(TextAlign::Center)
+                .height(54.)
+                .flex(1.)
+                .radius(12.)
+                .background(p.card)
+                .role(SemanticRole::Button)
+                .aria_label(label.to_string())
+                .on_press(move |_| press(&b, value))
         })
         .collect::<Vec<_>>();
+    let erase = board.clone();
+    let mut pad = pad;
+    if !sudoku {
+        pad.push(
+            col![icons::icon("pad-erase", icons::Icon::Erase, 22., p.ink)]
+                .height(54.)
+                .flex(1.)
+                .radius(12.)
+                .background(p.card)
+                .main_axis(MainAxisAlignment::Center)
+                .cross_axis(CrossAxisAlignment::Center)
+                .role(SemanticRole::Button)
+                .aria_label("⌫")
+                .on_press(move |_| press(&erase, None)),
+        );
+    }
     let undo = board.clone();
     let check = board.clone();
     let hint = board.clone();
+    let reset = board.clone();
+    let clear = board.clone();
     let mode = board.notes;
-    let mut pad = pad.into_iter();
-    let first = keel::ui::row(pad.by_ref().take(5).collect::<Vec<_>>()).gap(SpaceRole::Xs);
-    let second = if sudoku {
-        keel::ui::row(pad.collect::<Vec<_>>()).gap(SpaceRole::Xs)
+    let mut tools = vec![
+        tool("tool-undo", icons::Icon::Undo, l.t("Undo", "復原", "撤销"), false, p, move || {
+            change(&undo.rank.model, undo.note, undo.revision, |run| {
+                run.undo();
+                Ok(())
+            });
+        }),
+    ];
+    if sudoku {
+        tools.push(tool(
+            "tool-erase",
+            icons::Icon::Erase,
+            l.t("Erase", "清除", "清除"),
+            false,
+            p,
+            move || press(&clear, None),
+        ));
+        tools.push(tool(
+            "tool-notes",
+            icons::Icon::Notes,
+            l.t("Notes", "筆記", "笔记"),
+            notes,
+            p,
+            move || mode.update(|on| *on = !*on),
+        ));
+    }
+    tools.push(tool(
+        "tool-hint",
+        icons::Icon::Hint,
+        l.t("Hint", "提示", "提示"),
+        false,
+        p,
+        move || {
+            let mut placed = None;
+            change(&hint.rank.model, hint.note, hint.revision, |run| {
+                placed = run.hint();
+                Ok(())
+            });
+            match placed {
+                Some(at) => hint.selected.set(Some(at)),
+                None => hint.note.set(shell::game_copy(game, l).1.into()),
+            }
+        },
+    ));
+    tools.push(tool(
+        "tool-reset",
+        icons::Icon::Reset,
+        l.t("Reset", "重設", "重置"),
+        false,
+        p,
+        move || {
+            change(&reset.rank.model, reset.note, reset.revision, |run| {
+                run.reset();
+                Ok(())
+            });
+        },
+    ));
+    let mut rows = vec![keel::ui::row(tools).gap(SpaceRole::Xs)];
+    if sudoku {
+        rows.push(keel::ui::row(pad).modify_style(|s| s.gap = 4.));
     } else {
-        empty()
-    };
-    col![
-        first,
-        second,
-        row![
-            p.control(l.t("Undo", "復原", "撤销")).on_press(move |_| {
-                change(&undo.rank.model, undo.note, undo.revision, |run| {
-                    run.undo();
-                    Ok(())
-                });
-            }),
-            if sudoku {
-                p.control(if notes {
-                    l.t("Notes on", "筆記開", "笔记开")
-                } else {
-                    l.t("Notes", "筆記", "笔记")
-                })
-                .on_press(move |_| mode.update(|on| *on = !*on))
-            } else {
-                empty()
-            },
-            p.control(l.t("Hint", "提示", "提示"))
-                .on_press(move |_| hint.note.set(shell::game_copy(game, l).1.into())),
-            primary(l.t("Check", "檢查", "检查"))
-                .flex(1.)
-                .on_press(move |_| {
-                    if change(&check.rank.model, check.note, check.revision, Run::check) {
-                        check.rank.finish_if_queued();
-                    }
-                })
-        ]
-        .gap(SpaceRole::Xs),
-    ]
-    .gap(SpaceRole::Xs)
+        rows.push(keel::ui::row(pad).modify_style(|s| s.gap = 6.));
+    }
+    rows.push(
+        primary(l.t("Check", "檢查", "检查")).on_press(move |_| {
+            if change(&check.rank.model, check.note, check.revision, Run::check) {
+                check.rank.finish_if_queued();
+            }
+        }),
+    );
+    column(rows).gap(SpaceRole::Sm)
 }
 
 #[cfg(test)]
@@ -1280,6 +1543,10 @@ impl Rank {
         }
         self.pending.set(false);
         next.take().map(|(_, r)| r)
+    }
+    fn abandon(&self) {
+        self.next.borrow_mut().take();
+        self.pending.set(false);
     }
     fn cancel_open(&self) -> bool {
         let mut next = self.next.borrow_mut();

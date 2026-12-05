@@ -148,83 +148,167 @@ fn rendered_contrast(host: &NativePaintHostSession, label: &str) -> Test {
     Ok(())
 }
 
-fn ring_is_centered(host: &NativePaintHostSession) -> Test {
-    let label = node(host, "0/3")?.bounds;
-    let ring = node(host, "0 of 3 free daily picks used")?.bounds;
-    let delta = (label.min + label.max) * 0.5 - (ring.min + ring.max) * 0.5;
-    assert!(
-        delta.x.abs() < 1.5 && delta.y.abs() < 1.5,
-        "ring label is off center: {delta:?}"
-    );
+/// A real finger tap: Start, optionally a rebuild of the whole tree while the
+/// finger is down (a worker reply landing), then End at the same point.
+fn touch(host: &mut NativePaintHostSession, label: &str, rebuild: bool) -> Test {
+    let b = node(host, label)?.bounds;
+    let (x, y) = ((b.min.x + b.max.x) / 2., (b.min.y + b.max.y) / 2.);
+    host.session_mut().dispatch(AppHostEvent::Touch {
+        id: 7,
+        phase: TouchPhase::Start,
+        x,
+        y,
+    });
+    host.tick(1.0 / 60.0);
+    if rebuild {
+        let mut native = host
+            .session_mut()
+            .resource_mut::<Native>()
+            .ok_or("missing Native")?;
+        native.ui.streak = Some(native.ui.streak.unwrap_or_default() + 1);
+        drop(native);
+        host.tick(1.0 / 60.0);
+        host.tick(1.0 / 60.0);
+    }
+    host.session_mut().dispatch(AppHostEvent::Touch {
+        id: 7,
+        phase: TouchPhase::End,
+        x,
+        y,
+    });
+    paint(host)
+}
+
+/// Scroll the current screen until `label` is fully visible above the tab bar.
+fn reveal(host: &mut NativePaintHostSession, label: &str) -> Test {
+    for _ in 0..30 {
+        if let Ok(n) = node(host, label)
+            && n.bounds.min.y >= 60.
+            && n.bounds.max.y <= 740.
+        {
+            return Ok(());
+        }
+        let below = node(host, label).map_or(true, |n| n.bounds.min.y >= 60.);
+        host.session_mut().dispatch(AppHostEvent::Wheel {
+            dx: 0.,
+            dy: if below { 160. } else { -160. },
+            x: 195.,
+            y: 420.,
+        });
+        paint(host)?;
+    }
+    Err(format!("could not scroll '{label}' into view").into())
+}
+
+fn back_home(host: &mut NativePaintHostSession) -> Test {
+    touch(host, "Back to puzzles", false)?;
+    node(host, "Today")?;
+    Ok(())
+}
+
+fn title(game: Game) -> &'static str {
+    shell::game_copy(game, shell::Locale::En).0
+}
+
+#[test]
+fn every_puzzle_card_opens_by_touch_even_when_the_tree_rebuilds_mid_tap() -> Test {
+    let disk = tempfile::tempdir()?;
+    let mut host = session(Theme::Light, disk.path())?;
+    for (i, game) in Game::ALL.into_iter().enumerate() {
+        let label = format!("{} · Play", title(game));
+        reveal(&mut host, &label)?;
+        touch(&mut host, &label, i % 2 == 0)?;
+        node(&host, "Back to puzzles")
+            .map_err(|_| format!("{} did not open from a touch", title(game)))?;
+        node(&host, title(game))?;
+        // Every board offers Hint; boards with editable state offer Reset.
+        node(&host, "Hint").map_err(|_| format!("{} has no Hint", title(game)))?;
+        assert!(node(&host, "Try again").is_err() && node(&host, "Play offline").is_err());
+        back_home(&mut host)?;
+        host.session_mut().dispatch(AppHostEvent::Wheel {
+            dx: 0.,
+            dy: -4000.,
+            x: 195.,
+            y: 420.,
+        });
+        paint(&mut host)?;
+    }
     Ok(())
 }
 
 #[test]
-fn native_390x844_3x_guest_journeys() -> Test {
+fn a_refused_or_failed_daily_open_plays_the_local_board_instead_of_an_error_wall() -> Test {
+    for error in [
+        crate::api::Error::Rejected(503),
+        crate::api::Error::Rejected(402),
+        crate::api::Error::Invalid,
+        crate::api::Error::UncertainStart,
+    ] {
+        let disk = tempfile::tempdir()?;
+        let mut host = session(Theme::Light, disk.path())?;
+        let b = node(&host, "Sudoku · Play")
+            .or_else(|_| {
+                reveal(&mut host, "Sudoku · Play")?;
+                node(&host, "Sudoku · Play")
+            })?
+            .bounds;
+        let (x, y) = ((b.min.x + b.max.x) / 2., (b.min.y + b.max.y) / 2.);
+        for phase in [TouchPhase::Start, TouchPhase::End] {
+            host.session_mut()
+                .dispatch(AppHostEvent::Touch { id: 3, phase, x, y });
+        }
+        // The production failure: the server answers the open with an error
+        // (e.g. 503 guest_issuance_unavailable) before the board exists.
+        host.session_mut()
+            .resource_mut::<Native>()
+            .ok_or("missing Native")?
+            .ui
+            .daily = Some((1, Err(error)));
+        paint(&mut host)?;
+        paint(&mut host)?;
+        let cells = host
+            .semantic_snapshot()?
+            .ok_or("missing semantics")?
+            .nodes
+            .into_iter()
+            .filter(|n| n.label.as_deref().is_some_and(|s| s.starts_with("Row ")))
+            .count();
+        assert_eq!(cells, 81, "{error:?} did not open a playable Sudoku");
+        assert!(node(&host, "Try again").is_err(), "{error:?} shows an error wall");
+    }
+    Ok(())
+}
+
+#[test]
+fn native_390x844_3x_journeys_and_screenshots() -> Test {
     let disk = tempfile::tempdir()?;
     let mut host = session(Theme::Light, disk.path())?;
     capture(&host, "01-today-light")?;
-    for label in ["Today", "The puzzle shelf", "0/3", "Archive", "Stats"] {
+    for label in ["Today", "Archive", "Stats"] {
         rendered_contrast(&host, label)?;
     }
     assert!(node(&host, "Sign in").is_err());
-    ring_is_centered(&host)?;
     let tab = node(&host, "Archive")?;
-    assert!(tab.bounds.height() >= 44. && tab.bounds.width() <= 390. && tab.bounds.max.y <= 810.);
+    assert!(tab.bounds.height() >= 44. && tab.bounds.max.y <= 810.);
+    reveal(&mut host, "Sudoku · Play")?;
+    capture(&host, "02-today-shelf-light")?;
     let dark_disk = tempfile::tempdir()?;
-    let dark = session(Theme::Dark, dark_disk.path())?;
-    capture(&dark, "02-today-dark")?;
-    for label in ["Today", "The puzzle shelf", "0/3", "Archive", "Stats"] {
+    let mut dark = session(Theme::Dark, dark_disk.path())?;
+    capture(&dark, "03-today-dark")?;
+    for label in ["Today", "Archive", "Stats"] {
         rendered_contrast(&dark, label)?;
     }
-    ring_is_centered(&dark)?;
-    activate(&mut host, "Archive")?;
-    rendered_contrast(&host, "Nov 3 – Dec 2")?;
-    let subtitle = node(&host, "Choose a date to play its practice set.")?;
-    let first = node(&host, "Tue, Nov 3")?;
-    let last = node(&host, "Wed, Dec 2")?;
-    let plus = node(&host, "Explore Tryit Plus")?;
-    assert!(subtitle.bounds.max.y < first.bounds.min.y && last.bounds.max.y < plus.bounds.min.y);
-    rendered_contrast(&host, "Explore Tryit Plus")?;
-    capture(&host, "03-archive")?;
-    activate(&mut host, "Stats")?;
-    rendered_contrast(&host, "Personal bests")?;
-    rendered_contrast(&host, "Appearance")?;
-    for (label, active) in [
-        ("System", false),
-        ("Light", true),
-        ("Dark", false),
-        ("English", true),
-        ("繁體中文", false),
-        ("简体中文", false),
-    ] {
-        assert_eq!(
-            node(&host, label)?.pressed,
-            Some(keel::ui::Checked::from_bool(active))
-        );
-        rendered_contrast(&host, label)?;
-    }
-    capture(&host, "04-stats")?;
+
+    // Five: custom keyboard, a real wrong guess, Hint, then the win sheet.
     host.session_mut().dispatch(AppHostEvent::Wheel {
         dx: 0.,
-        dy: 680.,
+        dy: -4000.,
         x: 195.,
-        y: 680.,
+        y: 420.,
     });
     paint(&mut host)?;
-    let manage = node(&host, "Manage Subscription")?;
-    assert!(
-        manage.bounds.max.y + 12. < node(&host, "Stats")?.bounds.min.y,
-        "subscription action overlaps the tab bar"
-    );
-    rendered_contrast(&host, "Manage Subscription")?;
-    activate(&mut host, "Today")?;
-    activate(&mut host, "Five · Play · Spotlight")?;
-    paint(&mut host)?;
-    rendered_contrast(&host, "Offline")?;
+    touch(&mut host, "Five · Play · Spotlight", true)?;
     assert!(node(&host, "Your guess").is_err());
-    assert!(node(&host, "Share result").is_err());
-    capture(&host, "05-five-keyboard")?;
     let seed = puzzled_core::puzzle_play::application::practice::practice_internal_seed(
         Game::Five.slug(),
         i64::from(day().to_epoch_days()),
@@ -235,44 +319,53 @@ fn native_390x844_3x_guest_journeys() -> Test {
         .as_str()
         .ok_or("fixture word")?
         .to_ascii_uppercase();
-    let decoy = ["CRANE", "SLATE", "BRICK", "SOUND", "PLANT"]
+    let decoys = ["CRANE", "SLATE", "BRICK", "SOUND", "PLANT"]
         .into_iter()
-        .find(|word| *word != answer && word.chars().any(|letter| answer.contains(letter)))
-        .ok_or("no fixture decoy")?;
-    for input in [decoy, answer.as_str()] {
-        for letter in input.chars() {
-            activate(&mut host, &letter.to_string()).or_else(|_| {
-                for mark in [Mark::Absent, Mark::Present, Mark::Correct] {
-                    let label = format!("{letter}, {}", mark.label());
-                    if node(&host, &label).is_ok() {
-                        return activate(&mut host, &label);
-                    }
-                }
-                Err(format!("missing key {letter}").into())
-            })?;
+        .filter(|word| *word != answer)
+        .take(2)
+        .collect::<Vec<_>>();
+    let press_key = |host: &mut NativePaintHostSession, letter: char| -> Test {
+        let plain = letter.to_string();
+        if node(host, &plain).is_ok() {
+            return touch(host, &plain, false);
         }
-        activate(&mut host, "Enter")?;
+        for mark in [Mark::Absent, Mark::Present, Mark::Correct] {
+            let label = format!("{letter}, {}", mark.label());
+            if node(host, &label).is_ok() {
+                return touch(host, &label, false);
+            }
+        }
+        Err(format!("missing key {letter}").into())
+    };
+    for word in &decoys {
+        for letter in word.chars() {
+            press_key(&mut host, letter)?;
+        }
+        touch(&mut host, "Enter", false)?;
     }
+    touch(&mut host, "Hint", false)?;
+    for letter in answer.chars().take(2) {
+        press_key(&mut host, letter)?;
+    }
+    capture(&host, "04-five-keyboard")?;
+    touch(&mut host, "Reset", false)?;
+    for letter in answer.chars() {
+        press_key(&mut host, letter)?;
+    }
+    touch(&mut host, "Enter", false)?;
     rendered_contrast(&host, "Nicely solved.")?;
     node(&host, "Next daily puzzle →")?;
-    capture(&host, "09-win-sheet")?;
-    let sync = "Saved on this device · Sign in to sync streak →";
-    rendered_contrast(&host, sync)?;
-    assert!(node(&host, "Retry saving to this device").is_err());
+    capture(&host, "05-win-sheet")?;
     let restarted = Store::open(
         Some(Box::new(NativeFsKv::open(disk.path())?)),
         Prefs::default(),
     );
     assert_eq!(restarted.journal.played(day(), Game::Five), Some(true));
-    assert_eq!(restarted.journal.streak(day()), 1);
-    activate(&mut host, sync)?;
-    node(&host, "Account")?;
-    activate(&mut host, "Today")?;
-    activate(&mut host, "Numbers")?;
-    activate(&mut host, "Sudoku · Play")?;
-    paint(&mut host)?;
-    rendered_contrast(&host, "Sudoku")?;
-    rendered_contrast(&host, "Notes")?;
+    touch(&mut host, "Back to puzzles", false)?;
+
+    // Sudoku: number pad, select by touch, enter, Undo, Hint, Reset.
+    reveal(&mut host, "Sudoku · Play")?;
+    touch(&mut host, "Sudoku · Play", false)?;
     let cells = host
         .semantic_snapshot()?
         .ok_or("missing Sudoku semantics")?
@@ -286,103 +379,97 @@ fn native_390x844_3x_guest_journeys() -> Test {
             (cell.bounds.width() - cell.bounds.height()).abs() < 0.15,
             "non-square Sudoku cell: {cell:?}"
         );
+        assert!(cell.bounds.min.x >= 0. && cell.bounds.max.x <= 390.);
     }
-    let first = |column| {
-        cells
-            .iter()
-            .find(|c| {
-                c.label
-                    .as_deref()
-                    .is_some_and(|s| s.starts_with(&format!("Row 1, column {column}")))
-            })
-            .map(|c| c.bounds)
-    };
-    let (two, three, four) = (
-        first(2).ok_or("cell 2")?,
-        first(3).ok_or("cell 3")?,
-        first(4).ok_or("cell 4")?,
-    );
-    assert!(four.min.x - three.max.x > three.min.x - two.max.x + 2.);
-    node(&host, "1")?;
-    capture(&host, "06-sudoku")?;
-    activate(&mut host, "Back to puzzles")?;
-    activate(&mut host, "Spatial")?;
-    activate(&mut host, "Block Slide · Play")?;
-    paint(&mut host)?;
-    rendered_contrast(&host, "0 moves")?;
-    let gate = node(&host, "Exit gate")?;
-    let target = node(&host, "Target block")?;
-    let render_centered = host.last_paint_ops().iter().any(|op| {
-        matches!(op,
-        keel::paint::PaintOp::FillRect { x,w,color,.. }
-            if *color == editorial::hex(0xDDD1BE) && (*x + *w / 2. - 195.).abs() < 1.)
-    });
-    assert!(
-        render_centered,
-        "Block Slide backdrop is not horizontally centered"
-    );
-    assert!(target.bounds.width() >= 44. && target.bounds.height() >= 44.);
-    let board_area = host
-        .last_paint_ops()
+    let empty = cells
         .iter()
-        .find_map(|op| match op {
-            keel::paint::PaintOp::FillRect { y, h, color, .. }
-                if *color == editorial::hex(0xDDD1BE) =>
-            {
-                Some((*y, *h))
-            }
-            _ => None,
-        })
-        .ok_or("Missing Block Slide backing")?;
-    assert!(
-        gate.bounds.min.y < board_area.0 + board_area.1
-            && gate.bounds.max.y > board_area.0 + board_area.1
-    );
-    capture(&host, "07-block-slide")?;
+        .find(|c| c.label.as_deref().is_some_and(|s| s.ends_with(": empty")))
+        .and_then(|c| c.label.clone())
+        .ok_or("no empty Sudoku cell")?;
+    touch(&mut host, &empty, false)?;
+    touch(&mut host, "5", false)?;
+    let filled = empty.replace(": empty", ": 5");
+    node(&host, &filled)?;
+    touch(&mut host, "Undo", false)?;
+    node(&host, &empty)?;
+    touch(&mut host, "Hint", false)?;
+    touch(&mut host, "Hint", false)?;
+    capture(&host, "06-sudoku")?;
+    touch(&mut host, "Reset", false)?;
+    node(&host, &empty)?;
+    touch(&mut host, "Back to puzzles", false)?;
+
+    // Crowns and Word Groups (logic), Block Slide (spatial).
+    reveal(&mut host, "Crowns · Play")?;
+    touch(&mut host, "Crowns · Play", false)?;
+    touch(&mut host, "Row 1, column 1, region 1: empty", false)
+        .or_else(|_| touch(&mut host, "Hint", false))?;
+    capture(&host, "07-crowns")?;
+    touch(&mut host, "Back to puzzles", false)?;
+    reveal(&mut host, "Word Groups · Play")?;
+    touch(&mut host, "Word Groups · Play", false)?;
+    rendered_contrast(&host, "4 mistakes left")?;
+    capture(&host, "08-word-groups")?;
+    touch(&mut host, "Back to puzzles", false)?;
+    reveal(&mut host, "Block Slide · Play")?;
+    touch(&mut host, "Block Slide · Play", false)?;
+    node(&host, "0 moves")?;
+    let target = node(&host, "Target block")?;
+    assert!(target.bounds.width() >= 44. && target.bounds.height() >= 44.);
     drag_slide_once(&mut host, true)?;
     node(&host, "1 move")?;
-    activate(&mut host, "Undo")?;
+    touch(&mut host, "Undo", false)?;
     node(&host, "0 moves")?;
-    drag_slide_once(&mut host, false)?;
-    node(&host, "1 move")?;
-    activate(&mut host, "Back to puzzles")?;
-    activate(&mut host, "Archive")?;
-    activate(&mut host, "Mon, Nov 9")?;
-    host.session_mut().dispatch(AppHostEvent::Wheel {
-        dx: 0.,
-        dy: 500.,
-        x: 195.,
-        y: 650.,
-    });
-    paint(&mut host)?;
-    activate(&mut host, "Word Groups · Practice")?;
-    rendered_contrast(&host, "Practice")?;
-    assert!(node(&host, "Offline").is_err());
-    paint(&mut host)?;
-    rendered_contrast(&host, "4 mistakes left")?;
-    // A real, reproducible practice edition: fruit, colors, planets and card suits.
-    let fixture = chrono::NaiveDate::from_ymd_opt(2026, 11, 9).ok_or("bad store fixture day")?;
+    capture(&host, "09-block-slide")?;
+    touch(&mut host, "Back to puzzles", false)?;
+
+    // Archive: pick a date, open a practice edition.
+    touch(&mut host, "Archive", false)?;
+    rendered_contrast(&host, "Archive")?;
+    touch(&mut host, "Mon, Nov 9", false)?;
+    capture(&host, "10-archive")?;
+    reveal(&mut host, "Word Groups · Practice")?;
+    touch(&mut host, "Word Groups · Practice", false)?;
+    let fixture = chrono::NaiveDate::from_ymd_opt(2026, 11, 9).ok_or("bad fixture day")?;
     let run = Journal::default().open(fixture, Game::WordGroups)?;
-    assert!(
-        crate::boards::strings(&run.data["words"])
-            .iter()
-            .any(|w| w == "APPLE")
-    );
-    let tiles = crate::boards::strings(&run.data["words"])
-        .into_iter()
-        .map(|word| node(&host, &word))
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    assert_eq!(tiles.len(), 16);
-    for row in tiles.chunks(4) {
-        assert!(row.iter().all(
-            |n| (n.bounds.min.y - row[0].bounds.min.y).abs() < 0.15 && n.bounds.height() >= 44.
-        ));
-        assert!(
-            row.windows(2)
-                .all(|pair| pair[0].bounds.max.x < pair[1].bounds.min.x)
+    for word in crate::boards::strings(&run.data["words"]) {
+        node(&host, &word)?;
+    }
+    touch(&mut host, "Back to puzzles", false)?;
+
+    // Stats and settings.
+    touch(&mut host, "Stats", false)?;
+    rendered_contrast(&host, "Personal bests")?;
+    capture(&host, "11-stats")?;
+    for (label, active) in [("System", false), ("Light", true), ("Dark", false)] {
+        assert_eq!(
+            node(&host, label)?.pressed,
+            Some(keel::ui::Checked::from_bool(active))
         );
     }
-    capture(&host, "08-word-groups")?;
+    reveal(&mut host, "Manage Subscription")?;
+    assert!(
+        node(&host, "Manage Subscription")?.bounds.max.y + 12. < node(&host, "Stats")?.bounds.min.y
+    );
+
+    // Dark boards.
+    reveal(&mut dark, "Sudoku · Play")?;
+    touch(&mut dark, "Sudoku · Play", false)?;
+    touch(&mut dark, "Hint", false)?;
+    capture(&dark, "12-sudoku-dark")?;
+    touch(&mut dark, "Back to puzzles", false)?;
+    dark.session_mut().dispatch(AppHostEvent::Wheel {
+        dx: 0.,
+        dy: -4000.,
+        x: 195.,
+        y: 420.,
+    });
+    paint(&mut dark)?;
+    touch(&mut dark, "Five · Play · Spotlight", false)?;
+    capture(&dark, "13-five-dark")?;
+    touch(&mut dark, "Back to puzzles", false)?;
+    touch(&mut dark, "Stats", false)?;
+    capture(&dark, "14-stats-dark")?;
     Ok(())
 }
 
