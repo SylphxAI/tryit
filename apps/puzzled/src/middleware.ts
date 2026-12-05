@@ -4,6 +4,7 @@ import { metaPixelId } from '@/features/analytics/lib/meta-pixel'
 import { dailyEntryRedirect } from '@/features/daily/lib/daily-entry'
 import { legacyChallengeRedirect } from '@/features/identity/solid/challenge-redirect'
 import { legacySignInRedirect } from '@/features/identity/solid/sign-in-redirect'
+import { accountBillingRedirect } from '@/features/settings/solid/billing-redirect'
 import { adsConfig } from '@/lib/ads'
 import { buildCsp, createNonce } from '@/lib/csp'
 import { env } from '@/lib/env'
@@ -35,6 +36,7 @@ export default createMiddleware({
 			retiredOpenGraphImage(event.request) ??
 			legacySignInRedirect(event.request) ??
 			legacyChallengeRedirect(event.request) ??
+			accountBillingRedirect(event.request) ??
 			// Resolve legacy aliases and locale spelling in one permanent redirect.
 			legacyPageRedirect(event.request) ??
 			canonicalPageRedirect(event.request) ??
