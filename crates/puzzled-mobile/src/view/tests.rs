@@ -1,7 +1,7 @@
 use super::*;
-use keel::app::{AppHostEvent, LaunchSpec, NativePaintHostSession, SemanticSource};
+use keel::app::{AppHostEvent, LaunchSpec, NativePaintHostSession};
 use keel::storage::NativeFsKv;
-use keel::ui::{SemanticAction, SemanticActionRequest, SemanticNode};
+use keel::ui::SemanticNode;
 use keel_app::{HostDisplayMetrics, PointerAction, TouchPhase};
 use std::{error::Error, fs::File, path::PathBuf};
 
@@ -28,20 +28,6 @@ fn node(
         .filter(|n| n.label.as_deref() == Some(label) && !n.is_clipped_out())
         .max_by(|a, b| a.bounds.height().total_cmp(&b.bounds.height()))
         .ok_or_else(|| format!("missing visible '{label}'").into())
-}
-
-fn activate(host: &mut NativePaintHostSession, label: &str) -> Test {
-    let target = node(host, label)?;
-    assert!(
-        host.session_mut()
-            .dispatch(AppHostEvent::Semantic {
-                source: SemanticSource::NativeSemantics,
-                request: SemanticActionRequest::new(target.id, SemanticAction::Activate),
-            })
-            .consumed,
-        "{label} is not actionable"
-    );
-    paint(host)
 }
 
 fn session(
@@ -274,7 +260,10 @@ fn a_refused_or_failed_daily_open_plays_the_local_board_instead_of_an_error_wall
             .filter(|n| n.label.as_deref().is_some_and(|s| s.starts_with("Row ")))
             .count();
         assert_eq!(cells, 81, "{error:?} did not open a playable Sudoku");
-        assert!(node(&host, "Try again").is_err(), "{error:?} shows an error wall");
+        assert!(
+            node(&host, "Try again").is_err(),
+            "{error:?} shows an error wall"
+        );
     }
     Ok(())
 }
@@ -324,18 +313,31 @@ fn native_390x844_3x_journeys_and_screenshots() -> Test {
         .filter(|word| *word != answer)
         .take(2)
         .collect::<Vec<_>>();
+    // Graded tiles share their key's label; the key is the lowest match.
     let press_key = |host: &mut NativePaintHostSession, letter: char| -> Test {
-        let plain = letter.to_string();
-        if node(host, &plain).is_ok() {
-            return touch(host, &plain, false);
+        let labels = std::iter::once(letter.to_string()).chain(
+            [Mark::Absent, Mark::Present, Mark::Correct]
+                .map(|mark| format!("{letter}, {}", mark.label())),
+        );
+        let nodes = host.semantic_snapshot()?.ok_or("missing semantics")?.nodes;
+        let key = nodes
+            .into_iter()
+            .filter(|n| {
+                !n.is_clipped_out()
+                    && n.bounds.min.y > 560.
+                    && labels
+                        .clone()
+                        .any(|l| n.label.as_deref() == Some(l.as_str()))
+            })
+            .max_by(|a, b| a.bounds.min.y.total_cmp(&b.bounds.min.y))
+            .ok_or_else(|| format!("missing key {letter}"))?;
+        let b = key.bounds;
+        let (x, y) = ((b.min.x + b.max.x) / 2., (b.min.y + b.max.y) / 2.);
+        for phase in [TouchPhase::Start, TouchPhase::End] {
+            host.session_mut()
+                .dispatch(AppHostEvent::Touch { id: 5, phase, x, y });
         }
-        for mark in [Mark::Absent, Mark::Present, Mark::Correct] {
-            let label = format!("{letter}, {}", mark.label());
-            if node(host, &label).is_ok() {
-                return touch(host, &label, false);
-            }
-        }
-        Err(format!("missing key {letter}").into())
+        paint(host)
     };
     for word in &decoys {
         for letter in word.chars() {
@@ -346,6 +348,25 @@ fn native_390x844_3x_journeys_and_screenshots() -> Test {
     touch(&mut host, "Hint", false)?;
     for letter in answer.chars().take(2) {
         press_key(&mut host, letter)?;
+    }
+    // The bottom key row clears the 34pt home indicator, and letters sit
+    // vertically centred in their keycaps.
+    let enter = node(&host, "Enter")?.bounds;
+    assert!(enter.max.y <= 844. - 34., "keyboard under home indicator: {enter:?}");
+    for key in ["Q", "M"] {
+        let cap = node(&host, key)?.bounds;
+        let glyph = host
+            .semantic_snapshot()?
+            .ok_or("missing semantics")?
+            .nodes
+            .into_iter()
+            .filter(|n| n.label.as_deref() == Some(key) && n.bounds.height() < cap.height())
+            .map(|n| n.bounds)
+            .find(|b| b.min.x >= cap.min.x && b.max.x <= cap.max.x);
+        if let Some(glyph) = glyph {
+            let offset = (glyph.min.y + glyph.max.y) / 2. - (cap.min.y + cap.max.y) / 2.;
+            assert!(offset.abs() < 2., "{key} glyph is off centre by {offset}");
+        }
     }
     capture(&host, "04-five-keyboard")?;
     touch(&mut host, "Reset", false)?;

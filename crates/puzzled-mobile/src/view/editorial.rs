@@ -84,7 +84,11 @@ impl Palette {
             t.accent = self.tray;
             t.on_accent = self.ink;
             t.outline = self.line;
-            t.ring = if self.dark { hex(0x7EA6FF) } else { hex(0x2458D6) };
+            t.ring = if self.dark {
+                hex(0x7EA6FF)
+            } else {
+                hex(0x2458D6)
+            };
             t.link = Some(self.accent_text);
             Arc::new(t)
         }))
@@ -386,14 +390,14 @@ fn section(title: &str, count: usize, l: Locale, p: Palette) -> Component {
     .margin(keel::ui::EdgeInsets::only(4., 14., 4., 0.))
 }
 
-fn shelf(
-    l: Locale,
-    p: Palette,
-    state: impl Fn(Game) -> State,
-    open: Open,
-) -> Vec<Component> {
+fn shelf(l: Locale, p: Palette, state: impl Fn(Game) -> State, open: Open) -> Vec<Component> {
     let mut out = Vec::new();
-    for filter in [Filter::Words, Filter::Logic, Filter::Numbers, Filter::Spatial] {
+    for filter in [
+        Filter::Words,
+        Filter::Logic,
+        Filter::Numbers,
+        Filter::Spatial,
+    ] {
         let games: Vec<_> = EDITIONS.iter().filter(|ed| ed.filter == filter).collect();
         out.push(section(filter.label(l), games.len(), l, p));
         out.push(
@@ -555,7 +559,11 @@ pub(super) fn tabs(
 ) -> Component {
     let tabs = [
         (Screen::Today, Icon::Today, l.t("Today", "今日", "今日")),
-        (Screen::Archive, Icon::Archive, l.t("Archive", "檔案", "档案")),
+        (
+            Screen::Archive,
+            Icon::Archive,
+            l.t("Archive", "檔案", "档案"),
+        ),
         (Screen::Stats, Icon::Stats, l.t("Stats", "紀錄", "记录")),
     ];
     col![
@@ -696,7 +704,10 @@ pub(super) fn archive(view: Archive<'_>, l: Locale, p: Palette) -> Component {
     .background(p.card);
     let plus = row![
         col![
-            text("Tryit Plus").font_weight(800).text_size(16.).color(INK),
+            text("Tryit Plus")
+                .font_weight(800)
+                .text_size(16.)
+                .color(INK),
             text(l.t(
                 "Every daily, every day. No ads, ever.",
                 "每日所有謎題，永不賣廣告。",
@@ -745,7 +756,7 @@ pub(super) fn archive(view: Archive<'_>, l: Locale, p: Palette) -> Component {
             text(l.t(
                 "Choose a date to play its practice set.",
                 "選擇日期，即可玩當天的練習版。",
-                "选择日期，即可玩当天的练习版。"
+                "选择日期，即可玩当天的练习版。",
             ))
             .text_size(14.)
             .color(p.muted)
@@ -805,10 +816,14 @@ pub(super) fn stats(status: &Snapshot, summary: Summary, l: Locale, p: Palette) 
                 .color(INK.with_alpha(0.72)),
             row![
                 display(streak.to_string(), 54.).color(INK),
-                text(l.t("days", "日", "天"))
-                    .font_weight(800)
-                    .text_size(17.)
-                    .color(INK)
+                text(if streak == 1 {
+                    l.t("day", "日", "天")
+                } else {
+                    l.t("days", "日", "天")
+                })
+                .font_weight(800)
+                .text_size(17.)
+                .color(INK)
             ]
             .gap(SpaceRole::Xs)
             .cross_axis(CrossAxisAlignment::End),

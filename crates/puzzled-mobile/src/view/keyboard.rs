@@ -79,8 +79,7 @@ pub(super) fn entry(
         .into_iter()
         .filter(|row| !row.is_empty())
         .map(|row| {
-            let row = row
-                .chars()
+            row.chars()
                 .map(|glyph| {
                     let (fill, ink, label) = match marks.get(&glyph) {
                         Some(Mark::Correct) => {
@@ -96,32 +95,32 @@ pub(super) fn entry(
                     };
                     let model = model.clone();
                     let commit = commit.clone();
-                    text(glyph.to_string())
-                        .aria_label(label)
-                        .role(SemanticRole::Button)
-                        .height(50.)
-                        .flex(1.)
-                        .radius(9.)
-                        .font_weight(700)
-                        .text_size(19.)
-                        .text_align(TextAlign::Center)
-                        .background(fill)
-                        .color(ink)
-                        .on_press(move |_| {
-                            model.borrow().buzz(HapticPreset::ImpactLight);
-                            if limit == 1 {
-                                commit(glyph.to_string());
-                            } else {
-                                entry.update(|v| {
-                                    if v.len() < limit {
-                                        v.push(glyph);
-                                    }
-                                });
-                            }
-                        })
+                    centered(
+                        text(glyph.to_string())
+                            .font_weight(700)
+                            .text_size(19.)
+                            .color(ink),
+                    )
+                    .aria_label(label)
+                    .role(SemanticRole::Button)
+                    .height(50.)
+                    .flex(1.)
+                    .radius(9.)
+                    .background(fill)
+                    .on_press(move |_| {
+                        model.borrow().buzz(HapticPreset::ImpactLight);
+                        if limit == 1 {
+                            commit(glyph.to_string());
+                        } else {
+                            entry.update(|v| {
+                                if v.len() < limit {
+                                    v.push(glyph);
+                                }
+                            });
+                        }
+                    })
                 })
-                .collect::<Vec<_>>();
-            row
+                .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
     let erase = model.clone();
@@ -129,21 +128,26 @@ pub(super) fn entry(
     if limit > 1
         && let Some(last) = rows.last_mut()
     {
-        let erase_key = col![super::icons::icon("key-erase", super::icons::Icon::Erase, 22., p.ink)]
-            .flex(1.5)
-            .height(50.)
-            .radius(9.)
-            .background(p.card)
-            .main_axis(MainAxisAlignment::Center)
-            .cross_axis(CrossAxisAlignment::Center)
-            .role(SemanticRole::Button)
-            .aria_label("Delete letter")
-            .on_press(move |_| {
-                erase.borrow().buzz(HapticPreset::ImpactLight);
-                entry.update(|v| {
-                    v.pop();
-                });
+        let erase_key = col![super::icons::icon(
+            "key-erase",
+            super::icons::Icon::Erase,
+            22.,
+            p.ink
+        )]
+        .flex(1.5)
+        .height(50.)
+        .radius(9.)
+        .background(p.card)
+        .main_axis(MainAxisAlignment::Center)
+        .cross_axis(CrossAxisAlignment::Center)
+        .role(SemanticRole::Button)
+        .aria_label("Delete letter")
+        .on_press(move |_| {
+            erase.borrow().buzz(HapticPreset::ImpactLight);
+            entry.update(|v| {
+                v.pop();
             });
+        });
         let enter_key = p
             .action("Enter")
             .height(50.)

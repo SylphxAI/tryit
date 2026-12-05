@@ -324,21 +324,21 @@ impl BoardUi {
             empty().width(44.)
         };
         let back_button = col![icons::icon("board-back", icons::Icon::Back, 22., p.ink)]
-                .width(44.)
-                .height(44.)
-                .radius(22.)
-                .background(p.card)
-                .main_axis(MainAxisAlignment::Center)
-                .cross_axis(CrossAxisAlignment::Center)
-                .role(SemanticRole::Button)
-                .aria_label(l.t("Back to puzzles", "返回謎題", "返回谜题"))
-                .on_press(move |_| {
-                    if back.rank.pending.get() && !back.rank.cancel_open() {
-                        return;
-                    }
-                    back.page.set(None);
-                    back.note.set(String::new());
-                });
+            .width(44.)
+            .height(44.)
+            .radius(22.)
+            .background(p.card)
+            .main_axis(MainAxisAlignment::Center)
+            .cross_axis(CrossAxisAlignment::Center)
+            .role(SemanticRole::Button)
+            .aria_label(l.t("Back to puzzles", "返回謎題", "返回谜题"))
+            .on_press(move |_| {
+                if back.rank.pending.get() && !back.rank.cancel_open() {
+                    return;
+                }
+                back.page.set(None);
+                back.note.set(String::new());
+            });
         let header = row![
             back_button,
             col![
@@ -359,7 +359,11 @@ impl BoardUi {
             let body = col![
                 editorial::preview(game),
                 text(if pending {
-                    l.t("Opening today's board…", "正在開啟今日棋盤…", "正在打开今日棋盘…")
+                    l.t(
+                        "Opening today's board…",
+                        "正在開啟今日棋盤…",
+                        "正在打开今日棋盘…",
+                    )
                 } else {
                     ""
                 })
@@ -373,7 +377,10 @@ impl BoardUi {
             .cross_axis(CrossAxisAlignment::Center)
             .main_axis(MainAxisAlignment::Center)
             .flex(1.);
-            return col![header, body].gap(SpaceRole::Md).pad(SpaceRole::Md).flex(1.);
+            return col![header, body]
+                .gap(SpaceRole::Md)
+                .pad(SpaceRole::Md)
+                .flex(1.);
         };
         if let Some(result) = run.result() {
             let onward = self.clone();
@@ -496,7 +503,9 @@ impl BoardUi {
                             .radius(28.)
                             .background(editorial::hex(color)),
                             p.action(l.t("Share result", "分享成果", "分享成果"))
-                                .on_press(move |_| share.intent(Service::Share(text_to_share.clone()))),
+                                .on_press(
+                                    move |_| share.intent(Service::Share(text_to_share.clone()))
+                                ),
                             p.control(l.t(
                                 "Next daily puzzle →",
                                 "下一個每日謎題 →",
@@ -550,19 +559,19 @@ impl BoardUi {
         let hint_control = self.clone();
         let hint = if unseen {
             let dismiss = col![text("×").text_size(18.).font_weight(700).color(p.muted)]
-                    .width(32.)
-                    .height(32.)
-                    .main_axis(MainAxisAlignment::Center)
-                    .cross_axis(CrossAxisAlignment::Center)
-                    .role(SemanticRole::Button)
-                    .aria_label(l.t("Dismiss hint", "關閉提示", "关闭提示"))
-                    .on_press(move |_| hint_control.seen.update(|n| *n |= 1 << index));
+                .width(32.)
+                .height(32.)
+                .main_axis(MainAxisAlignment::Center)
+                .cross_axis(CrossAxisAlignment::Center)
+                .role(SemanticRole::Button)
+                .aria_label(l.t("Dismiss hint", "關閉提示", "关闭提示"))
+                .on_press(move |_| hint_control.seen.update(|n| *n |= 1 << index));
             row![text(label.1).text_size(14.).color(p.ink).flex(1.), dismiss]
-            .cross_axis(CrossAxisAlignment::Center)
-            .gap(SpaceRole::Xs)
-            .pad(SpaceRole::Sm)
-            .radius(16.)
-            .background(p.card)
+                .cross_axis(CrossAxisAlignment::Center)
+                .gap(SpaceRole::Xs)
+                .pad(SpaceRole::Sm)
+                .radius(16.)
+                .background(p.card)
         } else {
             empty()
         };
@@ -966,6 +975,13 @@ fn title_surface_with(
     )
 }
 
+/// Center content on both axes inside a fixed-size control.
+fn centered(content: Component) -> Component {
+    col![content]
+        .main_axis(MainAxisAlignment::Center)
+        .cross_axis(CrossAxisAlignment::Center)
+}
+
 trait ColorComponent {
     fn color(self, color: Srgba) -> Self;
 }
@@ -1036,7 +1052,7 @@ fn board(
     if run.game.guess_field().is_some() {
         let cols = if run.game == Game::Five { 5 } else { 8 };
         let (w, h, size) = if cols == 5 {
-            (58., 58., 28.)
+            (52., 52., 26.)
         } else {
             (39., 50., 22.)
         };
@@ -1067,32 +1083,34 @@ fn board(
                             None if !letter.is_empty() => (p.card, p.ink, Some((p.ink, 2.))),
                             None => (p.card, p.ink, Some((p.line, 2.))),
                         };
-                        text(letter.clone())
-                            .text_align(TextAlign::Center)
-                            .font_weight(800)
-                            .text_size(size)
-                            .font_family("display")
-                            .height(h)
-                            .width(w)
-                            .radius(10.)
-                            .background(fill)
-                            .modify_style(move |s| {
-                                s.foreground = Some(ink.into());
-                                if let Some((line, width)) = border {
-                                    s.border = Some(line.into());
-                                    s.border_width = width;
-                                }
-                            })
-                            .aria_label(
-                                mark.map(|mark| format!("{letter}, {}", mark.label()))
-                                    .unwrap_or_else(|| {
-                                        if letter.is_empty() {
-                                            "Empty tile".into()
-                                        } else {
-                                            letter
-                                        }
-                                    }),
-                            )
+                        centered(
+                            text(letter.clone())
+                                .font_weight(800)
+                                .text_size(size)
+                                .font_family("display")
+                                .color(ink),
+                        )
+                        .height(h)
+                        .width(w)
+                        .radius(10.)
+                        .background(fill)
+                        .modify_style(move |s| {
+                            s.foreground = Some(ink.into());
+                            if let Some((line, width)) = border {
+                                s.border = Some(line.into());
+                                s.border_width = width;
+                            }
+                        })
+                        .aria_label(
+                            mark.map(|mark| format!("{letter}, {}", mark.label()))
+                                .unwrap_or_else(|| {
+                                    if letter.is_empty() {
+                                        "Empty tile".into()
+                                    } else {
+                                        letter
+                                    }
+                                }),
+                        )
                     })
                     .collect::<Vec<_>>();
                 keel::ui::row(tiles).modify_style(|s| s.gap = 6.)
@@ -1220,7 +1238,11 @@ fn board(
                         .color(p.muted)
                     } else {
                         text(glyph)
-                            .text_size(if run.game == Game::Crowns { side * 0.5 } else { side * 0.52 })
+                            .text_size(if run.game == Game::Crowns {
+                                side * 0.5
+                            } else {
+                                side * 0.52
+                            })
                             .font_weight(if given { 800 } else { 700 })
                             .color(ink)
                     };
@@ -1313,7 +1335,7 @@ fn tool(
     .modify_style(|s| s.gap = 2.)
     .cross_axis(CrossAxisAlignment::Center)
     .main_axis(MainAxisAlignment::Center)
-    .height(54.)
+    .height(50.)
     .flex(1.)
     .radius(16.)
     .background(if active { p.ink } else { p.card })
@@ -1327,29 +1349,39 @@ fn guess_tools(board: BoardUi, p: editorial::Palette, l: shell::Locale) -> Compo
     let hint = board.clone();
     let reset = board.clone();
     row![
-        tool("tool-hint", icons::Icon::Hint, l.t("Hint", "提示", "提示"), false, p, move || {
-            let tip = hint
-                .rank
-                .model
-                .borrow()
-                .run
-                .as_ref()
-                .and_then(Run::letter_hint);
-            hint.note.set(match tip {
-                Some((i, c)) => format!(
-                    "{} {} · {c}",
-                    l.t("Letter", "第", "第"),
-                    i + 1
-                ),
-                None => shell::game_copy(hint.page.get().map_or(Game::Five, |k| k.game), l)
-                    .1
-                    .into(),
-            });
-        }),
-        tool("tool-reset", icons::Icon::Reset, l.t("Reset", "重設", "重置"), false, p, move || {
-            reset.entry.set(String::new());
-            reset.note.set(String::new());
-        }),
+        tool(
+            "tool-hint",
+            icons::Icon::Hint,
+            l.t("Hint", "提示", "提示"),
+            false,
+            p,
+            move || {
+                let tip = hint
+                    .rank
+                    .model
+                    .borrow()
+                    .run
+                    .as_ref()
+                    .and_then(Run::letter_hint);
+                hint.note.set(match tip {
+                    Some((i, c)) => format!("{} {} · {c}", l.t("Letter", "第", "第"), i + 1),
+                    None => shell::game_copy(hint.page.get().map_or(Game::Five, |k| k.game), l)
+                        .1
+                        .into(),
+                });
+            }
+        ),
+        tool(
+            "tool-reset",
+            icons::Icon::Reset,
+            l.t("Reset", "重設", "重置"),
+            false,
+            p,
+            move || {
+                reset.entry.set(String::new());
+                reset.note.set(String::new());
+            }
+        ),
     ]
     .gap(SpaceRole::Xs)
 }
@@ -1388,19 +1420,20 @@ fn grid_controls(game: Game, board: BoardUi, p: editorial::Palette, l: shell::Lo
         .into_iter()
         .map(|(label, value)| {
             let b = board.clone();
-            text(label.to_string())
-                .text_size(if sudoku { 24. } else { 22. })
-                .font_weight(if sudoku { 600 } else { 800 })
-                .font_family("display")
-                .color(if notes { p.muted } else { p.ink })
-                .text_align(TextAlign::Center)
-                .height(54.)
-                .flex(1.)
-                .radius(12.)
-                .background(p.card)
-                .role(SemanticRole::Button)
-                .aria_label(label.to_string())
-                .on_press(move |_| press(&b, value))
+            centered(
+                text(label.to_string())
+                    .text_size(if sudoku { 24. } else { 22. })
+                    .font_weight(if sudoku { 600 } else { 800 })
+                    .font_family("display")
+                    .color(if notes { p.muted } else { p.ink }),
+            )
+            .height(54.)
+            .flex(1.)
+            .radius(12.)
+            .background(p.card)
+            .role(SemanticRole::Button)
+            .aria_label(label.to_string())
+            .on_press(move |_| press(&b, value))
         })
         .collect::<Vec<_>>();
     let erase = board.clone();
@@ -1425,14 +1458,19 @@ fn grid_controls(game: Game, board: BoardUi, p: editorial::Palette, l: shell::Lo
     let reset = board.clone();
     let clear = board.clone();
     let mode = board.notes;
-    let mut tools = vec![
-        tool("tool-undo", icons::Icon::Undo, l.t("Undo", "復原", "撤销"), false, p, move || {
+    let mut tools = vec![tool(
+        "tool-undo",
+        icons::Icon::Undo,
+        l.t("Undo", "復原", "撤销"),
+        false,
+        p,
+        move || {
             change(&undo.rank.model, undo.note, undo.revision, |run| {
                 run.undo();
                 Ok(())
             });
-        }),
-    ];
+        },
+    )];
     if sudoku {
         tools.push(tool(
             "tool-erase",
@@ -1488,13 +1526,11 @@ fn grid_controls(game: Game, board: BoardUi, p: editorial::Palette, l: shell::Lo
     } else {
         rows.push(keel::ui::row(pad).modify_style(|s| s.gap = 6.));
     }
-    rows.push(
-        primary(l.t("Check", "檢查", "检查")).on_press(move |_| {
-            if change(&check.rank.model, check.note, check.revision, Run::check) {
-                check.rank.finish_if_queued();
-            }
-        }),
-    );
+    rows.push(primary(l.t("Check", "檢查", "检查")).on_press(move |_| {
+        if change(&check.rank.model, check.note, check.revision, Run::check) {
+            check.rank.finish_if_queued();
+        }
+    }));
     column(rows).gap(SpaceRole::Sm)
 }
 

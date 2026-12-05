@@ -541,7 +541,8 @@ impl Run {
     /// Return a grid board to its givens as one Undo step. Other boards
     /// reset through their own `Action::Clear` reducer.
     pub fn reset(&mut self) {
-        if self.result().is_some() || self.pending().is_some() || self.game.guess_field().is_some() {
+        if self.result().is_some() || self.pending().is_some() || self.game.guess_field().is_some()
+        {
             return;
         }
         if self.draft.grid != self.givens {
@@ -606,7 +607,9 @@ impl Run {
         if self.is_daily() || self.result().is_some() {
             return None;
         }
-        let answer = self.solution[self.game.guess_field()?].as_str()?.to_ascii_uppercase();
+        let answer = self.solution[self.game.guess_field()?]
+            .as_str()?
+            .to_ascii_uppercase();
         answer.chars().enumerate().find(|(i, _)| {
             !self
                 .draft

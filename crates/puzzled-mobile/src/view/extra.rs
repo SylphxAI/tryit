@@ -296,7 +296,7 @@ pub(super) fn game(
                     .radius(12.)
                     .width(340.)
                     .background(editorial::hex(
-                        [0xF4D35E, 0x8FD4A8, 0x9DB8F5, 0xC5A3EC][groups_band % 4]
+                        [0xF4D35E, 0x8FD4A8, 0x9DB8F5, 0xC5A3EC][groups_band % 4],
                     )),
                 );
             }
@@ -460,26 +460,47 @@ fn board_actions(
     let mut tools = Vec::new();
     if undo {
         let undo = input.clone();
-        tools.push(tool("tool-undo", icons::Icon::Undo, l.t("Undo", "復原", "撤销"), false, p, move || {
-            change(&undo.rank.model, undo.note, undo.revision, |run| {
-                run.undo_extra();
-                Ok(())
-            });
-        }));
+        tools.push(tool(
+            "tool-undo",
+            icons::Icon::Undo,
+            l.t("Undo", "復原", "撤销"),
+            false,
+            p,
+            move || {
+                change(&undo.rank.model, undo.note, undo.revision, |run| {
+                    run.undo_extra();
+                    Ok(())
+                });
+            },
+        ));
     }
     let hint = input.clone();
-    tools.push(tool("tool-hint", icons::Icon::Hint, l.t("Hint", "提示", "提示"), false, p, move || {
-        if game == Game::Cryptogram {
-            hint.act(Action::Hint);
-        } else {
-            hint.note.set(shell::game_copy(game, l).1.into());
-        }
-    }));
+    tools.push(tool(
+        "tool-hint",
+        icons::Icon::Hint,
+        l.t("Hint", "提示", "提示"),
+        false,
+        p,
+        move || {
+            if game == Game::Cryptogram {
+                hint.act(Action::Hint);
+            } else {
+                hint.note.set(shell::game_copy(game, l).1.into());
+            }
+        },
+    ));
     if clear {
         let reset = input.clone();
-        tools.push(tool("tool-reset", icons::Icon::Reset, l.t("Reset", "重設", "重置"), false, p, move || {
-            reset.act(Action::Clear);
-        }));
+        tools.push(tool(
+            "tool-reset",
+            icons::Icon::Reset,
+            l.t("Reset", "重設", "重置"),
+            false,
+            p,
+            move || {
+                reset.act(Action::Clear);
+            },
+        ));
     }
     let mut out = vec![keel::ui::row(tools).gap(SpaceRole::Xs)];
     if let Some(label) = check {
@@ -570,13 +591,15 @@ impl Tile {
         } else {
             (p.card, p.ink)
         };
-        let content = text(self.text)
-            .text_align(TextAlign::Center)
-            .font_family("display");
+        let content = centered(
+            text(self.text)
+                .font_family("display")
+                .font_weight(800)
+                .text_size((size * 0.5).min(20.))
+                .color(ink),
+        );
         let content = if let Some(tap) = self.tap {
-            content
-                .role(SemanticRole::Button)
-                .on_press(move |_| tap())
+            content.role(SemanticRole::Button).on_press(move |_| tap())
         } else {
             content
         };
@@ -1061,7 +1084,20 @@ fn spatial(
         }
     };
     if active {
-        parts.push(board_actions(&input, input.rank.model.borrow().run.as_ref().map_or(Game::BlockSlide, |r| r.game), dark, check, true, true));
+        parts.push(board_actions(
+            &input,
+            input
+                .rank
+                .model
+                .borrow()
+                .run
+                .as_ref()
+                .map_or(Game::BlockSlide, |r| r.game),
+            dark,
+            check,
+            true,
+            true,
+        ));
     }
     column(parts)
         .gap(SpaceRole::Sm)

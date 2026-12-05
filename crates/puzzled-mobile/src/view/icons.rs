@@ -37,7 +37,10 @@ impl Icon {
                 "M 10.2 21 L 13.8 21",
                 "M 12 3 C 8.2 3 5.6 5.9 5.6 9.2 C 5.6 11.5 6.8 13.1 8.3 14.4 C 8.9 14.9 9.2 15.4 9.2 15.9 L 14.8 15.9 C 14.8 15.4 15.1 14.9 15.7 14.4 C 17.2 13.1 18.4 11.5 18.4 9.2 C 18.4 5.9 15.8 3 12 3 Z",
             ],
-            Self::Notes => &["M 4 20 L 4.8 16.2 L 15.6 5.4 L 18.6 8.4 L 7.8 19.2 Z", "M 13.4 7.6 L 16.4 10.6"],
+            Self::Notes => &[
+                "M 4 20 L 4.8 16.2 L 15.6 5.4 L 18.6 8.4 L 7.8 19.2 Z",
+                "M 13.4 7.6 L 16.4 10.6",
+            ],
             Self::Erase => &[
                 "M 9 5 L 20 5 L 20 19 L 9 19 L 3 12 Z",
                 "M 11.5 9 L 16.5 15",
@@ -60,7 +63,9 @@ impl Icon {
     }
 
     fn ops(self, ink: Srgba, weight: f32) -> Vec<PaintOp> {
-        let stroke = Stroke::new(weight).cap(LineCap::Round).join(LineJoin::Round);
+        let stroke = Stroke::new(weight)
+            .cap(LineCap::Round)
+            .join(LineJoin::Round);
         self.strokes()
             .iter()
             .filter_map(|d| Path::from_svg(d).ok())
