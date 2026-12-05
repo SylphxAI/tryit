@@ -80,6 +80,8 @@ impl Play {
             return Ok(token.clone());
         }
         let iat = now.timestamp();
+        // External protocol boundary: Google OAuth service-account assertions
+        // are RS256-only (Google-issued RSA key); not ours to rotate.
         let jwt = encode(
             &Header::new(Algorithm::RS256),
             &Assertion {
@@ -143,6 +145,8 @@ impl Play {
             .find(&kid)
             .and_then(|jwk| DecodingKey::from_jwk(jwk).ok())
             .ok_or(StoreError::Invalid)?;
+        // External protocol boundary: Google Pub/Sub push OIDC tokens are
+        // signed RS256 by Google's published certs; the algorithm is Google's.
         let mut validation = Validation::new(Algorithm::RS256);
         validation.set_audience(&[audience]);
         validation.set_issuer(&["https://accounts.google.com", "accounts.google.com"]);

@@ -43,6 +43,7 @@ pub(super) fn validation_config_inner(
     enforce: bool,
 ) -> Result<Validation, JwtError> {
     // Exactly RS256: `none` and HS* (public key as HMAC secret) are refused.
+    // Awaiting upstream api.sylphx.com/.well-known/jwks.json EdDSA/ES256 rotation (DM #85)
     let mut v = Validation::new(Algorithm::RS256);
     v.algorithms = vec![Algorithm::RS256];
     v.validate_exp = true;

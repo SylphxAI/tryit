@@ -3,6 +3,7 @@
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{json, Value};
 use sha2::Sha256;
@@ -26,10 +27,7 @@ fn signed_token(user: Uuid, issued: i64) -> String {
     let data = format!("{user}.{}", String::from_utf8(digits).unwrap());
     let mut mac = Hmac::<Sha256>::new_from_slice(KEY.as_bytes()).unwrap();
     mac.update(data.as_bytes());
-    let signature: String = mac.finalize().into_bytes()[..8]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let signature = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
     format!("{data}.{signature}")
 }
 

@@ -111,6 +111,7 @@ pub(super) fn jwks_cache_from_document(doc: JwksDocument) -> Result<JwksCache, J
     let mut keys = HashMap::new();
     let mut unkeyed = Vec::new();
     for jwk in doc.keys {
+        // Awaiting upstream api.sylphx.com/.well-known/jwks.json EdDSA/ES256 rotation (DM #85)
         // Only RSA keys that declare RS256 (or no alg) are accepted; verification
         // is pinned to RS256, so any other declared alg would never verify.
         if jwk.kty != "RSA" || jwk.alg.as_deref().is_some_and(|a| a != "RS256") {
