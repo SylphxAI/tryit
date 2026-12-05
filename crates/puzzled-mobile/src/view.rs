@@ -861,6 +861,7 @@ fn title_surface_with(
                         let open_local = b.clone();
                         let state = model.borrow();
                         let mut bar = None;
+                        let mut footer = None;
                         let (id, body) = match route {
                             Screen::Today => (
                                 "today",
@@ -958,7 +959,11 @@ fn title_surface_with(
                                         l.t("Delete Account", "刪除帳戶", "删除账户"),
                                         shell::delete(&ctx),
                                     ),
-                                    _ => ("plus", "Tryit Plus", shell::paywall(&ctx)),
+                                    _ => {
+                                        let (body, actions) = shell::paywall(&ctx);
+                                        footer = Some(actions);
+                                        ("plus", "Tryit Plus", body)
+                                    }
                                 };
                                 bar = Some(shell::bar(title, l, p, ctx.back.clone()));
                                 (id, body)
@@ -998,7 +1003,13 @@ fn title_surface_with(
                                 ]
                             )
                             .flex(1.),
-                            editorial::tabs(route, tab, l, p)
+                            footer.unwrap_or_else(empty),
+                            // Focused flows (purchase, deletion) drop the tab bar.
+                            if matches!(route, Screen::Paywall | Screen::Delete) {
+                                empty()
+                            } else {
+                                editorial::tabs(route, tab, l, p)
+                            }
                         ]
                         .flex(1.)
                     };

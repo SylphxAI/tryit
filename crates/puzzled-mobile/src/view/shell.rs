@@ -1115,7 +1115,9 @@ fn plan_card(
     }
 }
 
-pub(super) fn paywall(c: &Ctx<'_>) -> Component {
+/// The paywall: a scrolling value story and plan list, plus the pinned
+/// purchase footer (CTA and Restore) that stays above the fold.
+pub(super) fn paywall(c: &Ctx<'_>) -> (Component, Component) {
     let (l, p, snapshot, screen) = (c.current.locale, c.p, c.snapshot, c.screen);
     let benefit = |id: &str, label: &str| {
         gap(
@@ -1286,8 +1288,9 @@ pub(super) fn paywall(c: &Ctx<'_>) -> Component {
             None,
         ));
     }
+    let mut actions = Vec::new();
     if !snapshot.signed_in {
-        parts.push(primary_action(
+        actions.push(primary_action(
             l.t(
                 "Sign in to buy or restore",
                 "登入後購買或還原",
@@ -1304,14 +1307,14 @@ pub(super) fn paywall(c: &Ctx<'_>) -> Component {
     } else {
         if let Some((sku, title, price)) = selected {
             let buy = c.world.clone();
-            parts.push(primary_action(
+            actions.push(primary_action(
                 l.t("Continue", "繼續", "继续"),
                 format!("{} · {title} · {price}", l.t("Continue", "繼續", "继续")),
                 move || buy.intent(Service::Native(Intent::Purchase(sku.into()))),
             ));
         }
         let restore = c.world.clone();
-        parts.push(
+        actions.push(
             centre(col![
                 text(l.t("Restore Purchases", "還原購買項目", "恢复购买"))
                     .text_size(14.)
@@ -1336,7 +1339,18 @@ pub(super) fn paywall(c: &Ctx<'_>) -> Component {
         .margin(keel::ui::EdgeInsets::only(8., 0., 8., 0.)),
     );
     parts.push(legal_links(c));
-    gap(column(parts), 16.)
+    // A flex row fills the screen width; the column then stretches its CTAs.
+    let footer = col![
+        row![empty().height(1.).flex(1.).background(p.line)],
+        row![
+            gap(column(actions), 4.)
+                .cross_axis(CrossAxisAlignment::Stretch)
+                .flex(1.)
+        ]
+        .modify_style(|s| s.padding = keel::ui::EdgeInsets::only(16., 12., 16., 4.)),
+    ]
+    .background(p.paper);
+    (gap(column(parts), 16.), footer)
 }
 
 pub(super) fn game_copy(game: Game, l: Locale) -> (&'static str, &'static str) {

@@ -594,9 +594,15 @@ fn shell_surfaces_light_and_dark_3x() -> Test {
             node(&host, "Plus · Annual · $39.99")?.pressed,
             Some(keel::ui::Checked::from_bool(true))
         );
+        // Focused flow: no tab bar; the purchase CTA is pinned above the fold.
+        assert!(node(&host, "Archive").is_err(), "tab bar shown on paywall");
+        let cta = node(&host, "Sign in to buy or restore")?.bounds;
+        assert!(
+            cta.max.y <= 844. - 34.,
+            "CTA under the home indicator: {cta:?}"
+        );
         capture(&host, &format!("shell-04-paywall-{tone}"))?;
-        reveal(&mut host, "Sign in to buy or restore")?;
-        node(&host, "Privacy Policy")?;
+        reveal(&mut host, "Privacy Policy")?;
         touch(&mut host, "Sign in to buy or restore", false)?;
 
         // Account: signed out, then the OTP step, then signed in.
@@ -617,6 +623,7 @@ fn shell_surfaces_light_and_dark_3x() -> Test {
         // Delete: destructive confirmation, Cancel pops back to Account.
         touch(&mut host, "Delete Account", false)?;
         rendered_contrast(&host, "Permanently delete my account")?;
+        assert!(node(&host, "Archive").is_err(), "tab bar shown on delete");
         node(&host, "Manage Subscription")?;
         capture(&host, &format!("shell-08-delete-{tone}"))?;
         reveal(&mut host, "Cancel")?;
@@ -630,9 +637,12 @@ fn shell_surfaces_light_and_dark_3x() -> Test {
             node(&host, "Plus · Monthly · $4.99")?.pressed,
             Some(keel::ui::Checked::from_bool(true))
         );
-        reveal(&mut host, "Continue · Plus · Monthly · $4.99")?;
-        scroll_by(&mut host, 4000.)?;
+        // The pinned CTA tracks the selection without scrolling.
+        let cta = node(&host, "Continue · Plus · Monthly · $4.99")?.bounds;
+        assert!(cta.max.y <= 844. - 34.);
         node(&host, "Restore Purchases")?;
+        capture(&host, &format!("shell-09-paywall-signed-in-{tone}"))?;
+        scroll_by(&mut host, 4000.)?;
         node(&host, "Terms of Service")?;
         capture(&host, &format!("shell-09-paywall-checkout-{tone}"))?;
         native(&mut host, |ui| ui.entitled = true)?;
