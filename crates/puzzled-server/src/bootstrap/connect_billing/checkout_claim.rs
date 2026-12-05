@@ -7,8 +7,8 @@ use tracing::warn;
 use super::super::identity::require_purchase_allowed;
 use super::{account, internal, BillingConnectService, LOG_TARGET};
 use crate::capabilities::identity_access::adapters::auth_session;
-use crate::capabilities::money::{claim_cookie, consent_db, pricing, Money, MoneyError};
 use crate::proto::puzzled::v1::{ClaimCheckoutRequest, ClaimCheckoutResponse};
+use puzzled_capabilities::money::{claim_cookie, consent_db, pricing, Money, MoneyError};
 
 pub(super) async fn claim_checkout(
     billing: &BillingConnectService,
@@ -189,7 +189,10 @@ async fn record_claimed_consent(
     let catalog_plan = match money.catalog().await {
         Ok(c) => pricing::plans(&c).into_iter().find(|p| p.plan_id == pid),
         Err(error) => {
-            crate::shared::wide_event::record_money_failure("money_claim_catalog_failed", &error);
+            puzzled_capabilities::shared::wide_event::record_money_failure(
+                "money_claim_catalog_failed",
+                &error,
+            );
             None
         }
     };

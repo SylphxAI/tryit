@@ -13,7 +13,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 
 use super::observability_test::{authorized, nonce};
-use crate::shared::signals::IssueSubject;
+use puzzled_capabilities::shared::signals::IssueSubject;
 
 /// The fingerprint the induce route reports for one request body: the nonce
 /// when it has one, else a fixed name. The nonce keeps calls distinguishable
@@ -43,7 +43,7 @@ pub(crate) async fn signals_induce(headers: HeaderMap, body: Bytes) -> Response 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::signals::{self, Kind};
+    use puzzled_capabilities::shared::signals::{self, Kind};
 
     #[test]
     fn the_subject_comes_from_the_nonce_or_a_fixed_name() {

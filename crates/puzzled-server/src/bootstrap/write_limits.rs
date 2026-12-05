@@ -151,7 +151,7 @@ pub(super) async fn admit(
     };
     let headers = request.headers();
     let player = super::identity::verify(headers).ok().map(|id| id.user_id).or_else(|| {
-        headers.get(crate::capabilities::identity_access::adapters::guest_credentials::VERIFIED_GUEST_HEADER)
+        headers.get(puzzled_capabilities::identity_access::adapters::guest_credentials::VERIFIED_GUEST_HEADER)
             .and_then(|v| v.to_str().ok()).map(|value| format!("guest:{value}"))
     });
     if player.is_some_and(|id| !budget.take(lane, id, Instant::now())) {

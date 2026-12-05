@@ -11,13 +11,13 @@ use puzzled_core::puzzle_play::daily_time::product_day_key;
 use puzzled_core::puzzle_play::game_slugs::{canonicalize_game_slug, is_valid_game_slug};
 
 use super::{PuzzleConnectService, TRACE_TARGET};
-use crate::capabilities::puzzle_play::adapters::daily_free_picks;
-use crate::capabilities::puzzle_play::adapters::game_sessions_db::{
-    load_today_progress_on_connection, CompletedSession,
-};
 use crate::proto::puzzled::v1::{
     DailyCompletion, GameProgress, GetTodayProgressRequest, GetTodayProgressResponse,
     TodayFreePicks,
+};
+use puzzled_capabilities::puzzle_play::adapters::daily_free_picks;
+use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::{
+    load_today_progress_on_connection, CompletedSession,
 };
 
 /// Most slugs one GetTodayProgress may name (the catalogue is nineteen).

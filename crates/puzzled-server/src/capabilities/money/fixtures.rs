@@ -8,7 +8,7 @@ use serde_json::Value;
 use sqlx::postgres::PgPoolOptions;
 use uuid::Uuid;
 
-use super::client::{resolve_env_url, Money};
+use puzzled_capabilities::money::client::{resolve_env_url, Money};
 
 fn setting(name: &str) -> Result<String, ()> {
     std::env::var(name)

@@ -9,19 +9,19 @@ use connectrpc::{
 
 use super::identity::{require_admin, require_identity};
 use super::state::AppState;
-use crate::capabilities::gamification::adapters::freezes_db::{
-    load_freeze_row, upsert_freeze_data,
-};
-use crate::capabilities::gamification::adapters::streak_read::load_settled_streak_on_connection;
-use crate::capabilities::gamification::interfaces::gamification_api::{
-    add_streak_freezes, FreezeData, FreezeReason, StreakReadError,
-};
 use crate::proto::puzzled::v1::{
     AddStreakFreezesRequest, AddStreakFreezesResponse, GamificationService, GetStreakInfoRequest,
     GetStreakInfoResponse, StreakInfo, ToggleAutoFreezeRequest, ToggleAutoFreezeResponse,
     TryAutoFreezeRequest, TryAutoFreezeResponse,
 };
 use chrono::Utc;
+use puzzled_capabilities::gamification::adapters::freezes_db::{
+    load_freeze_row, upsert_freeze_data,
+};
+use puzzled_capabilities::gamification::adapters::streak_read::load_settled_streak_on_connection;
+use puzzled_capabilities::gamification::interfaces::gamification_api::{
+    add_streak_freezes, FreezeData, FreezeReason, StreakReadError,
+};
 use puzzled_core::gamification::personal_streak::PersonalStreak;
 use puzzled_core::puzzle_play::daily_time::product_day_key;
 
@@ -233,7 +233,7 @@ impl GamificationService for GamificationConnectService {
             .map_err(|_| map_streak_error(StreakReadError::ReadFailed))?;
         let player = uuid::Uuid::parse_str(&req.user_id)
             .map_err(|_| ConnectError::new(ErrorCode::InvalidArgument, "invalid_user_id"))?;
-        crate::capabilities::identity_access::adapters::guest_credentials::lock_players(
+        puzzled_capabilities::identity_access::adapters::guest_credentials::lock_players(
             &mut transaction,
             vec![player],
         )

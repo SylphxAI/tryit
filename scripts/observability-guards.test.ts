@@ -27,7 +27,7 @@ describe('observability & Zero-Knowledge static guards', () => {
 		// Removing Server-Timing defensively is permitted.
 		expect(
 			scanSource(
-				'crates/puzzled-server/src/shared/wide_event.rs',
+				'crates/puzzled-capabilities/src/shared/wide_event.rs',
 				'response.headers_mut().remove("server-timing");',
 			),
 		).toEqual([])
@@ -82,6 +82,12 @@ describe('observability & Zero-Knowledge static guards', () => {
 			scanSource(
 				'crates/puzzled-server/src/bootstrap/connect_billing/subscription.rs',
 				'let sub = money.subscription_detail(&owned.id, subject).await.ok();',
+			).map((v) => v.rule),
+		).toEqual(['no-silent-money-swallow'])
+		expect(
+			scanSource(
+				'crates/puzzled-capabilities/src/money/client.rs',
+				'let catalog = self.catalog().await.ok();',
 			).map((v) => v.rule),
 		).toEqual(['no-silent-money-swallow'])
 	})

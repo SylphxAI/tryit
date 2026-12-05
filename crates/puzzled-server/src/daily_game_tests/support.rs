@@ -9,7 +9,7 @@ use axum::http::{Method, Request};
 pub(super) async fn served_today(game_slug: &str) -> (serde_json::Value, serde_json::Value) {
     use puzzled_core::puzzle_play::daily_time::product_day_key;
     let today = product_day_key(chrono::Utc::now());
-    match crate::capabilities::daily_pipeline::resolve(None, game_slug, today, None).await {
+    match puzzled_capabilities::daily_pipeline::resolve(None, game_slug, today, None).await {
         Ok(resolved) => (resolved.puzzle_data, resolved.solution),
         Err(error) => panic!("resolve {game_slug}: {error}"),
     }

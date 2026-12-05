@@ -18,6 +18,8 @@ COPY Cargo.toml Cargo.lock ./
 COPY proto proto
 COPY crates/puzzled-core/Cargo.toml crates/puzzled-core/Cargo.toml
 COPY crates/puzzled-core/src crates/puzzled-core/src
+COPY crates/puzzled-capabilities/Cargo.toml crates/puzzled-capabilities/Cargo.toml
+COPY crates/puzzled-capabilities/src crates/puzzled-capabilities/src
 COPY crates/puzzled-server/Cargo.toml crates/puzzled-server/Cargo.toml
 COPY crates/puzzled-server/build.rs crates/puzzled-server/build.rs
 COPY crates/puzzled-server/src crates/puzzled-server/src

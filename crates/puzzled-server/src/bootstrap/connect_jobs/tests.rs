@@ -17,7 +17,7 @@ fn tryit_win_back_copy_uses_signed_opt_out_and_configured_origin() -> Result<(),
     let user_id = Uuid::from_u128(1);
     let other_id = Uuid::from_u128(2);
     for origin in [
-        crate::shared::public_origin::DEFAULT_PUBLIC_URL,
+        puzzled_capabilities::shared::public_origin::DEFAULT_PUBLIC_URL,
         "https://puzzled.gg",
         "https://puzzled.test",
     ] {
@@ -164,7 +164,7 @@ async fn all_failed_releases_daily_claim_for_next_tick_retry() {
 }
 #[tokio::test]
 async fn cancelled_worker_and_reconstructed_worker_recover_the_unacknowledged_batch() {
-    use crate::capabilities::jobs::adapters::jobs_db::REMINDER_LEASE_SECONDS;
+    use puzzled_capabilities::jobs::adapters::jobs_db::REMINDER_LEASE_SECONDS;
     let Some(pool) = fresh_database().await else {
         return;
     };
@@ -231,7 +231,7 @@ async fn cancelled_worker_and_reconstructed_worker_recover_the_unacknowledged_ba
 
 #[tokio::test]
 async fn successful_tick_drains_more_than_one_bounded_batch() {
-    use crate::capabilities::jobs::adapters::jobs_db::REMINDER_CLAIM_BATCH;
+    use puzzled_capabilities::jobs::adapters::jobs_db::REMINDER_CLAIM_BATCH;
     let Some(pool) = fresh_database().await else {
         return;
     };
@@ -255,7 +255,7 @@ async fn successful_tick_drains_more_than_one_bounded_batch() {
 }
 #[tokio::test]
 async fn failing_first_batch_does_not_starve_player_seventeen_or_retry_releases() {
-    use crate::capabilities::jobs::adapters::jobs_db::REMINDER_CLAIM_BATCH;
+    use puzzled_capabilities::jobs::adapters::jobs_db::REMINDER_CLAIM_BATCH;
     let Some(pool) = fresh_database().await else {
         return;
     };

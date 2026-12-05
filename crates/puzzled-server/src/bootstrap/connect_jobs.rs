@@ -12,8 +12,8 @@ use connectrpc::{
 
 use super::compute_ticks::{admit_tick, TickError};
 use super::state::AppState;
-use crate::capabilities::jobs::adapters::jobs_db;
 use crate::proto::puzzled::v1::{JobsService, RunRetentionJobRequest, RunRetentionJobResponse};
+use puzzled_capabilities::jobs::adapters::jobs_db;
 
 mod daily_reminders;
 mod win_back;

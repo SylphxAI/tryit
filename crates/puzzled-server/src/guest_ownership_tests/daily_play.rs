@@ -6,7 +6,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 pub(super) async fn passive_daily_reads_are_boardless_and_concurrent_starts_share_three_picks() {
-    use crate::capabilities::money::Money;
+    use puzzled_capabilities::money::Money;
     let Some(pool) = fresh_database().await else {
         return;
     };
@@ -99,12 +99,12 @@ pub(super) async fn passive_daily_reads_are_boardless_and_concurrent_starts_shar
 }
 
 pub(super) async fn first_graded_guess_claims_a_pick_and_keeps_one_guess_budget() {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let Some(pool) = fresh_database().await else {
         return;
     };
     let day = puzzled_core::puzzle_play::daily_time::product_day_key(chrono::Utc::now());
-    crate::capabilities::daily_pipeline::resolve(Some(&pool), "word-guess", day, None)
+    puzzled_capabilities::daily_pipeline::resolve(Some(&pool), "word-guess", day, None)
         .await
         .unwrap();
     let cookie = guest_credentials::mint_cookie(None).unwrap();
@@ -143,14 +143,15 @@ pub(super) async fn first_graded_guess_claims_a_pick_and_keeps_one_guess_budget(
 }
 
 pub(super) async fn invalid_submit_rolls_back_allocation_and_adoption_until_valid_finish() {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let Some(pool) = fresh_database().await else {
         return;
     };
     let day = puzzled_core::puzzle_play::daily_time::product_day_key(chrono::Utc::now());
-    let puzzle = crate::capabilities::daily_pipeline::resolve(Some(&pool), "word-guess", day, None)
-        .await
-        .unwrap();
+    let puzzle =
+        puzzled_capabilities::daily_pipeline::resolve(Some(&pool), "word-guess", day, None)
+            .await
+            .unwrap();
     let valid = json!({"gameSlug":"word-guess","status":"won","attempts":1,
         "submissionJson":json!({"guesses":[puzzle.solution["word"]]}).to_string()});
     let invalid =

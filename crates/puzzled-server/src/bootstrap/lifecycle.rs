@@ -30,6 +30,17 @@ where
     DURABLE_TASKS.spawn(future)
 }
 
+/// Run [`puzzled_capabilities::daily_pipeline::fill`] once at start-up, off the request path.
+pub fn spawn_startup_fill(pool: Option<sqlx::PgPool>) -> Option<JoinHandle<()>> {
+    let pool = pool?;
+    Some(spawn_durable(async move {
+        let today = puzzled_core::puzzle_play::daily_time::product_day_key(chrono::Utc::now());
+        if let Err(error) = puzzled_capabilities::daily_pipeline::fill(&pool, today).await {
+            tracing::warn!(%error, "daily puzzle fill at start-up failed");
+        }
+    }))
+}
+
 /// Outcome of a shutdown drain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DrainReport {

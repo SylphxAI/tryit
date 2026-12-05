@@ -6,10 +6,10 @@
 use chrono::NaiveDate;
 use uuid::Uuid;
 
-use crate::capabilities::puzzle_play::adapters::game_sessions_db::{
+use crate::test_support::fresh_database;
+use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::{
     load_completed_session, load_today_progress, persist_validated_session, ValidatedSession,
 };
-use crate::test_support::fresh_database;
 
 fn day(d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(2026, 9, d).unwrap()

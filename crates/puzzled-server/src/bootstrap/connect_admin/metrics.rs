@@ -4,10 +4,10 @@ use super::AdminConnectService;
 use crate::capabilities::identity_access::adapters::auth_session::{
     MetricsAccess, MetricsAccessError,
 };
-use crate::capabilities::metrics::policy::{Cohorts, Day};
 use crate::proto::puzzled::v1::{
     FirstFinishCohorts, GetMetricsReportResponse, GuestStartCohort, MetricDay,
 };
+use puzzled_capabilities::metrics::policy::{Cohorts, Day};
 
 pub(super) async fn get_metrics_report(
     admin: &AdminConnectService,
@@ -26,7 +26,7 @@ pub(super) async fn get_metrics_report(
                 ConnectError::new(ErrorCode::PermissionDenied, "metrics_scope_required")
             }
         })?;
-    let rows = crate::capabilities::metrics::reports(admin.pool()?)
+    let rows = puzzled_capabilities::metrics::reports(admin.pool()?)
         .await
         .map_err(|_| ConnectError::new(ErrorCode::Unavailable, "metrics_unavailable"))?;
     let stale = rows
@@ -106,8 +106,8 @@ fn cohorts(c: Option<Cohorts>) -> Option<FirstFinishCohorts> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::capabilities::metrics::policy::GuestStartCohort as GuestStartCounts;
     use buffa::Message;
+    use puzzled_capabilities::metrics::policy::GuestStartCohort as GuestStartCounts;
 
     #[test]
     fn stored_reports_keep_not_collected_empty_and_provisional_distinct() {

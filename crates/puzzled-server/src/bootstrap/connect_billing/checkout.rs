@@ -4,14 +4,14 @@ use connectrpc::{
 
 use super::super::identity::{self, require_purchase_allowed};
 use super::{account, internal, BillingConnectService};
-use crate::capabilities::billing::service;
 use crate::capabilities::identity_access::adapters::platform_jwt::VerifiedIdentity;
-use crate::capabilities::money::{
+use crate::capabilities::preferences::adapters::attribution_db::attribution_for_user;
+use crate::proto::puzzled::v1::{CreateCheckoutRequest, CreateCheckoutResponse};
+use puzzled_capabilities::billing::service;
+use puzzled_capabilities::money::{
     checkout as money_checkout, checkout_attribution::CheckoutAttribution, claim_cookie,
     consent_db, pricing, CheckoutError, Money,
 };
-use crate::capabilities::preferences::adapters::attribution_db::attribution_for_user;
-use crate::proto::puzzled::v1::{CreateCheckoutRequest, CreateCheckoutResponse};
 
 pub(super) async fn create_checkout(
     billing: &BillingConnectService,

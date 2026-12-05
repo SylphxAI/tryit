@@ -8,14 +8,14 @@ use connectrpc::{
 };
 
 use super::state::AppState;
-use crate::capabilities::stats::adapters::sessions_stats_db::{
-    today_overview, today_percentile, user_history_on_connection, user_stats_on_connection,
-};
 use crate::proto::puzzled::v1::{
     GetHistoryRequest, GetHistoryResponse, GetLeaderboardRequest, GetLeaderboardResponse,
     GetTodayOverviewRequest, GetTodayOverviewResponse, GetTodayPercentileRequest,
     GetTodayPercentileResponse, GetUserStatsRequest, GetUserStatsResponse, SessionEntry,
     StatsService, UserGameStats,
+};
+use puzzled_capabilities::stats::adapters::sessions_stats_db::{
+    today_overview, today_percentile, user_history_on_connection, user_stats_on_connection,
 };
 use puzzled_core::puzzle_play::daily_time::product_day_key_string;
 use puzzled_core::puzzle_play::game_slugs::is_valid_game_slug;

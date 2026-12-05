@@ -1,10 +1,10 @@
 //! Retention persistence regression tests on a throwaway migrated database.
 use crate::capabilities::preferences::adapters::{account_deletion::delete_account_data, web_push};
-use crate::capabilities::puzzle_play::adapters::game_sessions_db::{
-    adopt_guest_sessions, persist_validated_session, ValidatedSession,
-};
 use crate::test_support::fresh_database;
 use chrono::NaiveDate;
+use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::{
+    adopt_guest_sessions, persist_validated_session, ValidatedSession,
+};
 use uuid::Uuid;
 
 #[tokio::test]
@@ -91,7 +91,7 @@ async fn existing_guest_claim_carries_two_days_and_today_once() {
         return;
     };
     let credential_cookie =
-        crate::capabilities::identity_access::adapters::guest_credentials::issue(&pool)
+        puzzled_capabilities::identity_access::adapters::guest_credentials::issue(&pool)
             .await
             .unwrap();
     let token = credential_cookie
@@ -101,9 +101,10 @@ async fn existing_guest_claim_carries_two_days_and_today_once() {
         .split_once('=')
         .unwrap()
         .1;
-    let hash = crate::capabilities::identity_access::adapters::guest_credentials::token_hash(token)
-        .unwrap();
-    let guest_id = crate::capabilities::identity_access::adapters::guest_credentials::lookup_hash(
+    let hash =
+        puzzled_capabilities::identity_access::adapters::guest_credentials::token_hash(token)
+            .unwrap();
+    let guest_id = puzzled_capabilities::identity_access::adapters::guest_credentials::lookup_hash(
         &pool, &hash,
     )
     .await
@@ -117,7 +118,7 @@ async fn existing_guest_claim_carries_two_days_and_today_once() {
         .execute(&pool)
         .await
         .unwrap();
-    let verified_account = crate::VerifiedIdentity {
+    let verified_account = crate::capabilities::identity_access::contract::VerifiedIdentity {
         user_id: account.clone(),
         display_name: None,
         email: None,
@@ -230,7 +231,7 @@ async fn sender_outcomes_preserve_live_endpoints_and_prune_expired_ones() {
 
 #[tokio::test]
 async fn delivery_before_ack_crash_explicitly_allows_at_least_once_retry() {
-    use crate::capabilities::jobs::adapters::jobs_db::{
+    use puzzled_capabilities::jobs::adapters::jobs_db::{
         acknowledge_daily_reminder, claim_due_daily_reminders, REMINDER_LEASE_SECONDS,
     };
     let Some(pool) = crate::test_support::fresh_database().await else {

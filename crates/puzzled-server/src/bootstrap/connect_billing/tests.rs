@@ -103,7 +103,7 @@ async fn plan_changes_reject_guests_and_delegated_credentials_before_billing() {
 #[test]
 fn plan_changes_isolate_store_items_one_off_passes_and_other_live_subscriptions() {
     use super::plan_change::{alternatives, immediate_upgrade, owned_recurring};
-    use crate::capabilities::money::{
+    use puzzled_capabilities::money::{
         client::{Catalog, Subscription},
         pricing::plans,
     };
@@ -196,7 +196,7 @@ async fn money_degradation_emits_structured_wide_event_and_propagates_traceparen
     use tower::ServiceExt;
     use tracing_subscriber::prelude::*;
 
-    use crate::capabilities::money::Money;
+    use puzzled_capabilities::money::Money;
 
     #[derive(Clone, Default)]
     struct Capture(Arc<Mutex<Vec<u8>>>);
@@ -259,7 +259,7 @@ async fn money_degradation_emits_structured_wide_event_and_propagates_traceparen
                 let money = money.clone();
                 async move {
                     if let Err(error) = money.catalog().await {
-                        crate::shared::wide_event::record_money_failure(
+                        puzzled_capabilities::shared::wide_event::record_money_failure(
                             "money_catalog_failed",
                             &error,
                         );
@@ -269,7 +269,7 @@ async fn money_degradation_emits_structured_wide_event_and_propagates_traceparen
             }),
         )
         .layer(axum::middleware::from_fn(
-            crate::shared::wide_event::observe,
+            puzzled_capabilities::shared::wide_event::observe,
         ));
 
     let incoming_tid = "abcdef0123456789abcdef0123456789";

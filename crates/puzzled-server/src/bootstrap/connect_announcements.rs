@@ -8,11 +8,11 @@ use connectrpc::{
 use tracing::warn;
 
 use super::state::AppState;
-use crate::capabilities::announcements::list_active;
 use crate::proto::puzzled::v1::{
     ActiveAnnouncement, AnnouncementService, ListActiveAnnouncementsRequest,
     ListActiveAnnouncementsResponse,
 };
+use puzzled_capabilities::announcements::list_active;
 
 #[derive(Clone)]
 pub struct AnnouncementConnectService {

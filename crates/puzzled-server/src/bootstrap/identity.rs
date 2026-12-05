@@ -153,7 +153,7 @@ async fn admit(
     pool: Option<&sqlx::PgPool>,
     guest_write: bool,
 ) -> Result<RequestAccess, ConnectError> {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     use puzzled_core::identity_policy::guest_day_id::user_id_to_storage_uuid;
     let internal = || ConnectError::new(ErrorCode::Internal, "identity_store_failed");
     let mut identities = resolve_request_identities(ctx);
@@ -254,7 +254,7 @@ async fn admit(
     if let (Some(verified), Some(guest), Some(hash)) =
         (&identities.platform, &identities.guest, hash)
     {
-        crate::capabilities::puzzle_play::adapters::game_sessions_db::adopt_guest_sessions_on_connection(
+        puzzled_capabilities::puzzle_play::adapters::game_sessions_db::adopt_guest_sessions_on_connection(
             &mut tx, verified, &guest.user_id, hash,
         ).await.map_err(|_| internal())?;
         identities.guest = None;
@@ -266,7 +266,7 @@ async fn admit(
 }
 
 pub fn guest_credential_hash(ctx: &RequestContext) -> Option<&str> {
-    use crate::capabilities::identity_access::adapters::guest_credentials::VERIFIED_GUEST_HEADER;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials::VERIFIED_GUEST_HEADER;
     ctx.headers().get(VERIFIED_GUEST_HEADER)?.to_str().ok()
 }
 

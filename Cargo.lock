@@ -2473,6 +2473,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "puzzled-capabilities"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.23.1",
+ "chrono",
+ "getrandom 0.4.3",
+ "hmac 0.13.0",
+ "log",
+ "puzzled-core",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "sqlx",
+ "sylphx",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "puzzled-core"
 version = "0.1.0"
 dependencies = [
@@ -2500,10 +2524,9 @@ dependencies = [
  "jsonwebtoken",
  "log",
  "openssl",
+ "puzzled-capabilities",
  "puzzled-core",
- "rand 0.10.3",
  "reqwest",
- "rsa",
  "serde",
  "serde_json",
  "sha2 0.11.1",

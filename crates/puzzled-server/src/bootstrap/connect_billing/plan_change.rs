@@ -4,12 +4,12 @@ use sylphx::money::{CustomerSubscription, PlanChangeEffective, PlanChangePayment
 use super::super::identity::require_purchase_allowed;
 use super::subscription::player_subscriptions;
 use super::{account, internal, BillingConnectService};
-use crate::capabilities::money::{client::Subscription, pricing::PlanPrices, Money, MoneyError};
 use crate::proto::puzzled::v1::{
     ChangePlanRequest, ChangePlanResponse, PendingPlanChange, PlanChangeTiming,
     PreviewPlanChangeRequest, PreviewPlanChangeResponse, ScheduledPlanChange,
     UndoPlanChangeRequest, UndoPlanChangeResponse,
 };
+use puzzled_capabilities::money::{client::Subscription, pricing::PlanPrices, Money, MoneyError};
 
 fn unavailable() -> ConnectError {
     ConnectError::new(ErrorCode::FailedPrecondition, "plan_change_unavailable")
@@ -154,7 +154,7 @@ async fn owned<'a>(
         .await
         .map_err(money_error)?;
     let catalog = money.catalog().await.map_err(money_error)?;
-    let plans = crate::capabilities::money::pricing::variants(&catalog);
+    let plans = puzzled_capabilities::money::pricing::variants(&catalog);
     let (subject, sub) = owned_recurring(&subs, &plans).ok_or_else(unavailable)?;
     Ok((money, subject.to_owned(), sub.clone(), plans))
 }

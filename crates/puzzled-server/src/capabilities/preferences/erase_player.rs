@@ -27,11 +27,11 @@ use serde::Serialize;
 use sqlx::PgPool;
 
 use crate::capabilities::identity_access::adapters::auth_erasure::{AuthErasure, AuthError};
-use crate::capabilities::identity_access::adapters::auth_subjects;
-use crate::capabilities::money::Money;
 use crate::capabilities::preferences::adapters::account_deletion::{
     count_account_data, erase_player, EraseError,
 };
+use puzzled_capabilities::identity_access::adapters::auth_subjects;
+use puzzled_capabilities::money::Money;
 
 /// Exit codes the job reports.
 pub mod exit {

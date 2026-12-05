@@ -35,13 +35,16 @@ ops     -> /observability/test              -> api (Rust)
 ```
 
 - **api** ([crates/puzzled-server](crates/puzzled-server)): a
-  [Connect](https://connectrpc.com) RPC server. It is the only service that
-  decides game results and the only one that writes to the database. Its
-  daily-puzzle pipeline generates and stores every game's puzzle 14 days
-  ahead (19 games), on an hourly Compute schedule, and grades guesses on the
-  server, so the browser never holds an answer. Tryit Plus entitlements,
-  checkout sessions, and price lists are served by the payments integration,
-  while the api keeps only the family membership list.
+  [Connect](https://connectrpc.com) RPC server shell (HTTP router, protobuf
+  codegen, process lifecycle, operator CLI, and external edge adapters for
+  Platform Auth/JWKS, Apple/Play IAP, Web Push, and account erasure). It is the
+  only service that decides game results and the only one that writes to the
+  database.
+- **capabilities** ([crates/puzzled-capabilities](crates/puzzled-capabilities)):
+  PostgreSQL-backed application capabilities and Money integration (daily-puzzle
+  pipeline, puzzle play, gamification, billing/entitlements, Money checkout,
+  guest custody, funnel/metrics, stats, announcements, admin, and
+  observability).
 - **core** ([crates/puzzled-core](crates/puzzled-core)): the game rules,
   answer checking and scoring, with no I/O.
 - **web** ([apps/puzzled](apps/puzzled)): the SolidStart site. It renders pages
@@ -66,7 +69,7 @@ bun install
 bun run lint
 bun run typecheck
 bun run test
-cargo test -p puzzled-core -p puzzled-server
+cargo test -p puzzled-core -p puzzled-capabilities -p puzzled-server
 ```
 
 A local full stack (api, web and a scratch Postgres) is described in

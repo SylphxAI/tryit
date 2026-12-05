@@ -88,7 +88,7 @@ impl AuthErasure {
     /// ([`AuthError::Ambiguous`]); the caller never reports a success.
     pub async fn delete_principal(&self, principal_id: &str) -> Result<Option<String>, AuthError> {
         let url = format!("{}/v1/privacy-requests", self.auth_url);
-        let response = crate::shared::wide_event::attach_traceparent(
+        let response = puzzled_capabilities::shared::wide_event::attach_traceparent(
             self.http
                 .post(&url)
                 .bearer_auth(&self.secret_key)
@@ -106,7 +106,7 @@ impl AuthErasure {
         // have accepted it.
         .map_err(|error| AuthError::Ambiguous(format!("auth privacy request failed: {error}")))?;
         let status = response.status();
-        crate::shared::wide_event::record_upstream_status(status.as_u16());
+        puzzled_capabilities::shared::wide_event::record_upstream_status(status.as_u16());
         let payload = response.json::<Value>().await.ok();
         if status.is_success() {
             return payload

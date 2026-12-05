@@ -15,12 +15,12 @@ use super::{
     admission::Admission, date_from_string, parse_status, status_label,
     submit_puzzle::SubmissionPuzzle, PuzzleConnectService, TRACE_TARGET,
 };
-use crate::capabilities::daily_pipeline;
-use crate::capabilities::puzzle_play::adapters::game_sessions_db::{
+use crate::proto::puzzled::v1::{SubmitGuessRequest, SubmitGuessResponse};
+use puzzled_capabilities::daily_pipeline;
+use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::{
     has_completed_session_on_connection, has_ritual_completion_on_connection,
     persist_validated_session_on_connection, storage_elapsed_ms, ValidatedSession,
 };
-use crate::proto::puzzled::v1::{SubmitGuessRequest, SubmitGuessResponse};
 
 const SLICE_SUBMIT: &str = "S2-puzzle-solution-connect";
 
@@ -47,7 +47,7 @@ impl PuzzleConnectService {
                     )
                 });
                 tokio::spawn(async move {
-                    crate::capabilities::metrics::count(
+                    puzzled_capabilities::metrics::count(
                         &pool,
                         if failed {
                             "free_finish_failed"
@@ -216,7 +216,7 @@ impl PuzzleConnectService {
                 today,
                 super::admission::pick_claim(
                     &ctx,
-                    crate::capabilities::puzzle_play::adapters::daily_free_picks::Via::Finish,
+                    puzzled_capabilities::puzzle_play::adapters::daily_free_picks::Via::Finish,
                 ),
             )
             .await?;
@@ -270,7 +270,7 @@ impl PuzzleConnectService {
         let mode = if date == today { "daily" } else { "archive" };
         // Ritual day_key: for daily mode use product day key; archive is not ritual.
         let ritual_day_key = if mode == "daily" { Some(today) } else { None };
-        let comparison_excluded = crate::shared::comparison::excluded(ctx.headers());
+        let comparison_excluded = puzzled_capabilities::shared::comparison::excluded(ctx.headers());
         let signal_guest_finish = ritual_day_key.is_some()
             && !comparison_excluded
             && access.platform.is_none()

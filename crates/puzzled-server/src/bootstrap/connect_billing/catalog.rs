@@ -1,8 +1,8 @@
 use connectrpc::{Response, ServiceResult};
 
 use super::BillingConnectService;
-use crate::capabilities::money::pricing;
 use crate::proto::puzzled::v1::{ListPlansResponse, Plan, PlanPrice};
+use puzzled_capabilities::money::pricing;
 
 pub(super) async fn list_plans(
     billing: &BillingConnectService,

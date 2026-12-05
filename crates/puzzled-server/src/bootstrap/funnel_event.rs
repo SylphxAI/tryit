@@ -14,7 +14,7 @@ use connectrpc::{
 use std::sync::Arc;
 
 use super::state::AppState;
-use crate::capabilities::funnel::{insert, validate_browser, Incoming};
+use puzzled_capabilities::funnel::{insert, validate_browser, Incoming};
 
 const PER_MINUTE: u64 = 1200;
 /// Packed `minute << 20 | count`.
@@ -81,9 +81,9 @@ impl FunnelService for FunnelConnectService {
         ctx: RequestContext,
         request: ServiceRequest<'_, RecordEventRequest>,
     ) -> ServiceResult<RecordEventResponse> {
-        let origin = crate::shared::public_origin::public_origin()
+        let origin = puzzled_capabilities::shared::public_origin::public_origin()
             .map_err(|_| ConnectError::new(ErrorCode::Unavailable, "public_origin_unavailable"))?;
-        if !crate::shared::public_origin::admits_browser(ctx.headers(), &origin) {
+        if !puzzled_capabilities::shared::public_origin::admits_browser(ctx.headers(), &origin) {
             return Err(ConnectError::new(
                 ErrorCode::PermissionDenied,
                 "same_origin_required",

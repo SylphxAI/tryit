@@ -4,7 +4,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::capabilities::identity_access::adapters::auth_erasure::AuthErasure;
-use crate::capabilities::identity_access::adapters::{auth_subjects, guest_credentials};
+use puzzled_capabilities::identity_access::adapters::{auth_subjects, guest_credentials};
 
 use super::{Failure, SignInState, USER_KEYED_COLUMNS};
 

@@ -218,6 +218,7 @@ path_prefixes = [
 # Platform cron callbacks target the api JobsService (retention jobs).
 watch_paths = [
   "crates/puzzled-server/**",
+  "crates/puzzled-capabilities/**",
   "crates/puzzled-core/**",
   "apps/puzzled/atlas/migrations/**",
   "Cargo.toml",

@@ -230,17 +230,17 @@ jobs:
       - name: cargo fmt
         run: |
           export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
-          cargo fmt -p puzzled-core -p puzzled-server -- --check
+          cargo fmt -p puzzled-core -p puzzled-capabilities -p puzzled-server -- --check
 
       - name: cargo clippy
         run: |
           export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
-          cargo clippy --locked -p puzzled-core -p puzzled-server -- -D warnings -A clippy::double_parens -A clippy::too_many_arguments
+          cargo clippy --locked -p puzzled-core -p puzzled-capabilities -p puzzled-server -- -D warnings -A clippy::double_parens -A clippy::too_many_arguments
 
       - name: cargo test
         run: |
           export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
-          cargo test --locked -p puzzled-core -p puzzled-server
+          cargo test --locked -p puzzled-core -p puzzled-server -p puzzled-capabilities
 
   # Release compilation and the database suite prove different things. Run them
   # concurrently; verified requires both on the same workflow revision.

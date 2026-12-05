@@ -155,7 +155,7 @@ pub(super) async fn issuance_header_refusal_precedes_unavailable_database_and_su
 }
 
 pub(super) async fn existing_cookie_parallel_bootstrap_keeps_one_registry_player() {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let Some(pool) = fresh_database().await else {
         return;
     };
@@ -179,7 +179,7 @@ pub(super) async fn existing_cookie_parallel_bootstrap_keeps_one_registry_player
 }
 
 pub(super) async fn bootstrap_is_zero_database_and_unknown_read_does_not_allocate() {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let app = router(AppState::new(None));
     let (status, body, cookie) = request(&app, "/v1/guest/session", None, None, None).await;
     assert_eq!(status, StatusCode::OK);

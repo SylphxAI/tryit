@@ -3,7 +3,7 @@
 use chrono::Utc;
 use puzzled_core::puzzle_play::daily_time::product_day_key;
 
-use crate::capabilities::jobs::adapters::jobs_db;
+use puzzled_capabilities::jobs::adapters::jobs_db;
 
 /// Injectable delivery keeps the real claim/release loop testable without
 /// contacting browser push services or loading VAPID credentials.

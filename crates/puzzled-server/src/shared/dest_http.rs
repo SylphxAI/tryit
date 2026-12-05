@@ -166,14 +166,14 @@ pub(crate) async fn dest_events_post(path: &str, body: Value) -> Result<(), Stri
     }
     let origin = dest_events_origin();
     let url = format!("{origin}{path}");
-    let response = crate::shared::wide_event::attach_traceparent(
+    let response = puzzled_capabilities::shared::wide_event::attach_traceparent(
         client.post(&url).headers(headers).json(&body),
         &url,
     )
     .send()
     .await
     .map_err(|e| format!("events dest request failed: {e}"))?;
-    crate::shared::wide_event::record_upstream_status(response.status().as_u16());
+    puzzled_capabilities::shared::wide_event::record_upstream_status(response.status().as_u16());
     if !response.status().is_success() {
         let status = response.status();
         let text = response.text().await.unwrap_or_default();

@@ -10,8 +10,8 @@ use puzzled_core::puzzle_play::generate::{
     self, Generated, DAILY_SEED_V2_START, GENERATOR_NONOGRAM_V2, GENERATOR_V1,
 };
 
-use crate::capabilities::daily_pipeline::{self, store};
 use crate::test_support::fresh_database;
+use puzzled_capabilities::daily_pipeline::{self, store};
 
 type Row = (
     Uuid,

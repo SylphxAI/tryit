@@ -1,6 +1,7 @@
 //! Aggregate acceptance against migrated Postgres; no production rows.
-use crate::{capabilities::metrics, test_support::fresh_database};
+use crate::test_support::fresh_database;
 use chrono::{DateTime, Utc};
+use puzzled_capabilities::metrics;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -34,7 +35,7 @@ async fn a_delayed_audience_observation_does_not_recreate_an_erased_account() {
         .unwrap();
     assert_eq!(count, 1);
     let mut tx = pool.begin().await.unwrap();
-    crate::capabilities::identity_access::adapters::guest_credentials::lock_players(
+    puzzled_capabilities::identity_access::adapters::guest_credentials::lock_players(
         &mut tx,
         vec![user],
     )
@@ -475,7 +476,7 @@ async fn first_finish_cohorts_count_once_by_entry_identity_and_never_invent_zero
 #[rustfmt::skip]
 async fn guest_starts_use_first_adopted_pick_and_only_convert_on_the_same_game_and_hk_day() {
     use crate::capabilities::identity_access::adapters::platform_jwt::VerifiedIdentity;
-    use crate::capabilities::puzzle_play::adapters::game_sessions_db::adopt_guest_sessions;
+    use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::adopt_guest_sessions;
     let Some(pool) = fresh_database().await else { return };
     let q = sqlx::query::<sqlx::Postgres>;
     let day = "2026-10-25";

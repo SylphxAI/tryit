@@ -43,7 +43,7 @@ async fn rpc(
     if method == "StartDaily" {
         req = req.header(
             "origin",
-            crate::shared::public_origin::public_origin().unwrap(),
+            puzzled_capabilities::shared::public_origin::public_origin().unwrap(),
         );
     }
     if let Some(jwt) = account {

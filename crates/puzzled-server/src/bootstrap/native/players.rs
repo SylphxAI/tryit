@@ -8,10 +8,10 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{direct_account, error, fresh_account, nonambient, private, AppState, GUEST_HEADER};
-use crate::capabilities::identity_access::adapters::guest_credentials::{
+use puzzled_capabilities::identity_access::adapters::guest_credentials::{
     self, VERIFIED_GUEST_HEADER,
 };
-use crate::capabilities::puzzle_play::adapters::game_sessions_db::adopt_guest_sessions;
+use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::adopt_guest_sessions;
 
 pub(super) async fn today() -> Response {
     private(

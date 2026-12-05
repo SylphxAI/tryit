@@ -8,9 +8,9 @@ use super::compute_ticks::TickAudienceOrigin;
 
 use crate::capabilities::identity_access::adapters::auth_erasure::AuthErasure;
 use crate::capabilities::identity_access::adapters::auth_session::AuthSessions;
-use crate::capabilities::money::{pricing, Money, MoneyError};
 use crate::capabilities::preferences::unsubscribe::UnsubscribeTokens;
 use crate::capabilities::tryit_conversions::TryitReporter;
+use puzzled_capabilities::money::{pricing, Money, MoneyError};
 use sylphx::auth::verify::CALLBACK_RECEIPT_JWKS_URL;
 
 #[derive(Clone)]

@@ -8,8 +8,8 @@ use puzzled_core::puzzle_play::daily_time::product_day_key;
 use puzzled_core::puzzle_play::game_slugs::{canonicalize_game_slug, is_valid_game_slug};
 
 use super::{date_from_string, PuzzleConnectService, TRACE_TARGET};
-use crate::capabilities::gamification::adapters::streak_read::load_settled_streak_on_connection;
-use crate::capabilities::puzzle_play::adapters::result_shares_db::{
+use puzzled_capabilities::gamification::adapters::streak_read::load_settled_streak_on_connection;
+use puzzled_capabilities::puzzle_play::adapters::result_shares_db::{
     load_shared_result, record_share_on_connection, set_share_streak_on_connection,
 };
 
@@ -126,9 +126,9 @@ impl PuzzleConnectService {
         ctx: RequestContext,
         request: ServiceRequest<'_, RecordShareLandingRequest>,
     ) -> ServiceResult<RecordShareLandingResponse> {
-        let origin = crate::shared::public_origin::public_origin()
+        let origin = puzzled_capabilities::shared::public_origin::public_origin()
             .map_err(|_| ConnectError::new(ErrorCode::Unavailable, "public_origin_unavailable"))?;
-        if !crate::shared::public_origin::admits_browser(ctx.headers(), &origin) {
+        if !puzzled_capabilities::shared::public_origin::admits_browser(ctx.headers(), &origin) {
             return Err(ConnectError::new(
                 ErrorCode::PermissionDenied,
                 "same_origin_required",
@@ -150,7 +150,7 @@ impl PuzzleConnectService {
         let connection = access
             .connection()
             .ok_or_else(|| ConnectError::new(ErrorCode::Unavailable, "database_unavailable"))?;
-        crate::capabilities::metrics::landing_on(connection, uid, share)
+        puzzled_capabilities::metrics::landing_on(connection, uid, share)
             .await
             .map_err(|_| ConnectError::new(ErrorCode::Unavailable, "landing_unavailable"))?;
         access.commit().await?;

@@ -6,15 +6,18 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{fresh_database, post_event};
-use crate::capabilities::identity_access::adapters::guest_credentials;
+use puzzled_capabilities::identity_access::adapters::guest_credentials;
 
 async fn counts(pool: &PgPool, day: &str, case: &str, expected: &[(&str, &str, &str, &str, i64)]) {
     let rows: Vec<(String, String, String, String, String, i64)> =
-        sqlx::query_as(include_str!("../capabilities/funnel/daily_completions.sql"))
-            .bind(day)
-            .fetch_all(pool)
-            .await
-            .unwrap();
+        sqlx::query_as(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../puzzled-capabilities/src/funnel/daily_completions.sql"
+        )))
+        .bind(day)
+        .fetch_all(pool)
+        .await
+        .unwrap();
     let report = rows
         .iter()
         .map(|(actual_day, game, class, status, identity, count)| {
@@ -43,15 +46,16 @@ async fn durable_daily_completion_survives_no_callback_and_ignores_client_duplic
     };
     let app = crate::router(crate::AppState::new(Some(pool.clone())));
     let day = product_day_key(chrono::Utc::now());
-    let puzzle = crate::capabilities::daily_pipeline::resolve(Some(&pool), "word-guess", day, None)
-        .await
-        .unwrap();
+    let puzzle =
+        puzzled_capabilities::daily_pipeline::resolve(Some(&pool), "word-guess", day, None)
+            .await
+            .unwrap();
     let day = day.to_string();
     let mut valid = json!({"gameSlug":"word-guess","puzzleDate":day,"status":"won","attempts":1,
         "submissionJson":json!({"guesses":[puzzle.solution["word"]]}).to_string()});
     let cookie = guest_credentials::mint_cookie(None).unwrap();
     let pair = cookie.split(';').next().unwrap();
-    let origin = crate::shared::public_origin::public_origin().unwrap();
+    let origin = puzzled_capabilities::shared::public_origin::public_origin().unwrap();
     let submit = |input: Value, cookie: Option<&str>, auth: Option<&str>, verify: bool| {
         let mut req = axum::http::Request::post("/puzzled.v1.PuzzleService/SubmitGuess")
             .header("content-type", "application/json");

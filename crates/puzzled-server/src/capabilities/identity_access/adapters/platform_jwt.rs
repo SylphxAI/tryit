@@ -12,7 +12,6 @@
 //! across network I/O and no tokio worker blocks.
 
 mod jwks;
-mod types;
 mod verify;
 
 #[cfg(test)]
@@ -21,6 +20,7 @@ mod tests;
 pub use jwks::spawn_jwks_refresher;
 #[cfg(test)]
 pub use jwks::test_key_lock;
+use puzzled_capabilities::identity_access::adapters::platform_jwt as types;
 pub use types::{actor_from_claim, extract_bearer, JwtError, PlatformClaims, VerifiedIdentity};
 pub use verify::{resolve_verified_identity, verify_platform_jwt};
 

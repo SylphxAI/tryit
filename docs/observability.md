@@ -8,7 +8,7 @@ script or host.
 | Source | Path | Code |
 | --- | --- | --- |
 | Browser (uncaught errors, rejections, error boundaries, media failures, ineffective clicks and [CSP violations](reference/csp.md)) | same-origin `POST /api/observability/errors`; captured server side | `lib/observability/browser.ts`, `lib/observability/relay.ts` |
-| Rust api (every 5xx, every panic) | axum middleware and panic hook | `crates/puzzled-server/src/observability/mod.rs` (`sylphx` crate) |
+| Rust api (every 5xx, every panic) | axum middleware and panic hook | `crates/puzzled-capabilities/src/observability/mod.rs` (`sylphx` crate) |
 
 ## Key and SDK route
 
@@ -38,7 +38,7 @@ stacks.
 
 ## Api reporter
 
-`crates/puzzled-server/src/observability/mod.rs`. Each event carries service
+`crates/puzzled-capabilities/src/observability/mod.rs`. Each event carries service
 (`SYLPHX_SERVICE_NAME`, default `api`), release (`SYLPHX_GIT_COMMIT_SHA`),
 environment (`SYLPHX_ENVIRONMENT_TYPE`, as tag `environment`), the route
 template as tag `route` (`unmatched` when no route matched; never the raw
@@ -149,7 +149,7 @@ FROM funnel_events WHERE event = 'web_vitals' GROUP BY 1;
 
 ### Daily finishes
 
-Run the [daily completion query](../crates/puzzled-server/src/capabilities/funnel/daily_completions.sql)
+Run the [daily completion query](../crates/puzzled-capabilities/src/funnel/daily_completions.sql)
 using the approved Tryit read-only database connection. It takes one Hong Kong
 product day (`YYYY-MM-DD`). For example, with that connection already selected
 in your PostgreSQL client environment, from the repo root:
@@ -158,7 +158,7 @@ in your PostgreSQL client environment, from the repo root:
 set -o pipefail
 {
   echo "BEGIN READ ONLY; SET LOCAL statement_timeout = '5s'; PREPARE daily_finishes(text) AS"
-  cat crates/puzzled-server/src/capabilities/funnel/daily_completions.sql
+  cat crates/puzzled-capabilities/src/funnel/daily_completions.sql
   printf "EXECUTE daily_finishes('%s');\nROLLBACK;\n" '2026-11-26'
 } | psql -X -v ON_ERROR_STOP=1
 ```
@@ -182,7 +182,7 @@ or pick attribution is returned. Existing consent-gated GA is unchanged.
 
 ### Pick to finish by game
 
-Run the [pick completion query](../crates/puzzled-server/src/capabilities/funnel/pick_completions.sql)
+Run the [pick completion query](../crates/puzzled-capabilities/src/funnel/pick_completions.sql)
 from the repo root with the approved Tryit read-only PostgreSQL connection
 already selected in your client environment. Both Hong Kong product day keys
 (`YYYY-MM-DD`) are inclusive:
@@ -192,7 +192,7 @@ set -o pipefail
 {
   echo "BEGIN READ ONLY; SET LOCAL statement_timeout = '5s'; PREPARE pick_finishes(date, date) AS"
   cat crates/puzzled-core/src/capabilities/puzzle_play/domain/ritual_completion/implausible_finish_players.sql \
-      crates/puzzled-server/src/capabilities/funnel/pick_completions.sql
+      crates/puzzled-capabilities/src/funnel/pick_completions.sql
   printf "EXECUTE pick_finishes('%s', '%s');\nROLLBACK;\n" '2026-11-19' '2026-11-25'
 } | psql -X -v ON_ERROR_STOP=1
 ```
@@ -223,7 +223,7 @@ them into work items without anyone reading a log. Puzzled only writes the lines
 The route subject is the route template with its parameters removed
 (`/v1/puzzles/{game}/…` → `v1_puzzles…`), so no id, game slug or body ever
 enters a line. The code is in
-`crates/puzzled-server/src/shared/signals.rs`; the middleware is layered once
+`crates/puzzled-capabilities/src/shared/signals.rs`; the middleware is layered once
 in `crates/puzzled-server/src/bootstrap/router.rs`.
 
 The user-write journey enumerates submissions, result shares, profile and

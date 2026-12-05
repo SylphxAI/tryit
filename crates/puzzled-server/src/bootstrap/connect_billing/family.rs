@@ -6,12 +6,12 @@ use sha2::Sha256;
 use sqlx::PgPool;
 
 use super::{account, internal, BillingConnectService};
-use crate::capabilities::billing::adapters::billing_db::{self, JoinRefused};
-use crate::capabilities::money::access as money_access;
 use crate::proto::puzzled::v1::{
     Family, FamilyMember, JoinFamilyRequest, JoinFamilyResponse, LeaveFamilyResponse,
     RemoveFamilyMemberRequest, RemoveFamilyMemberResponse, ResetFamilyInviteResponse,
 };
+use puzzled_capabilities::billing::adapters::billing_db::{self, JoinRefused};
+use puzzled_capabilities::money::access as money_access;
 
 pub(super) async fn join_family(
     billing: &BillingConnectService,
@@ -212,7 +212,7 @@ async fn max_members(billing: &BillingConnectService, owner: &str) -> Result<u32
             Ok(Some(seats)) => return Ok(seats),
             Ok(None) => {}
             Err(error) => {
-                crate::shared::wide_event::record_money_failure(
+                puzzled_capabilities::shared::wide_event::record_money_failure(
                     "money_family_seats_failed",
                     &error,
                 );

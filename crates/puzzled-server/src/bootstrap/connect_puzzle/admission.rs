@@ -6,8 +6,8 @@ use puzzled_core::identity_policy::guest_day_id::user_id_to_storage_uuid;
 
 use super::{PuzzleConnectService, TRACE_TARGET};
 use crate::bootstrap::identity::RequestAccess;
-use crate::capabilities::billing::service::access as entitlement_access;
-use crate::capabilities::puzzle_play::adapters::daily_free_picks::{self, Picks};
+use puzzled_capabilities::billing::service::access as entitlement_access;
+use puzzled_capabilities::puzzle_play::adapters::daily_free_picks::{self, Picks};
 
 /// How a request for a puzzle was admitted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +27,7 @@ pub(super) fn pick_claim(
 ) -> daily_free_picks::Claim {
     daily_free_picks::Claim {
         via,
-        comparison: crate::shared::comparison::excluded(ctx.headers()),
+        comparison: puzzled_capabilities::shared::comparison::excluded(ctx.headers()),
     }
 }
 
@@ -55,7 +55,7 @@ impl PuzzleConnectService {
                 "future_puzzle_date",
             ));
         }
-        if (today - date).num_days() > crate::capabilities::daily_pipeline::ARCHIVE_DAYS {
+        if (today - date).num_days() > puzzled_capabilities::daily_pipeline::ARCHIVE_DAYS {
             return Err(ConnectError::new(ErrorCode::NotFound, "puzzle_unavailable"));
         }
         let is_today = date == today;

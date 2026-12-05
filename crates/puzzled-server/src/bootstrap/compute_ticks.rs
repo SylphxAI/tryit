@@ -10,8 +10,8 @@ use serde_json::json;
 use sylphx::auth::verify::{Expect, Verifier, VerifyError};
 
 use super::state::AppState;
-use crate::capabilities::daily_pipeline;
-use crate::capabilities::jobs::adapters::jobs_db;
+use puzzled_capabilities::daily_pipeline;
+use puzzled_capabilities::jobs::adapters::jobs_db;
 
 pub const DAILY_PUZZLES_PATH: &str = "/internal/compute/daily-puzzles";
 pub const AUDIT_RETENTION_PATH: &str = "/internal/compute/audit-log-retention";
@@ -356,11 +356,11 @@ pub async fn metrics_tick(
         )
             .into_response();
     };
-    match crate::capabilities::metrics::rollup(pool, chrono::Utc::now()).await {
+    match puzzled_capabilities::metrics::rollup(pool, chrono::Utc::now()).await {
         Ok(days) => (StatusCode::OK, Json(json!({"days":days}))).into_response(),
         Err(_) => {
-            crate::shared::signals::issue(
-                crate::shared::signals::Kind::ToolFailed,
+            puzzled_capabilities::shared::signals::issue(
+                puzzled_capabilities::shared::signals::Kind::ToolFailed,
                 "metrics_rollup",
                 "rollup_failed",
             );

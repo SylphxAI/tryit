@@ -11,8 +11,9 @@ use axum::{
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::capabilities::money::{attempts, fixtures, Money};
+use crate::capabilities::money::fixtures;
 use crate::test_support::fresh_database;
+use puzzled_capabilities::money::{attempts, Money};
 
 #[derive(Default)]
 struct Remote {
@@ -230,10 +231,10 @@ async fn fixture_registration_is_atomic_idempotent_and_cannot_reclassify_a_playe
             .await
             .unwrap();
     assert_eq!(real, unchanged);
-    crate::capabilities::funnel::record_signup(&pool, &player.to_string())
+    puzzled_capabilities::funnel::record_signup(&pool, &player.to_string())
         .await
         .unwrap();
-    crate::capabilities::metrics::audience(&pool, &player.to_string(), true).await;
+    puzzled_capabilities::metrics::audience(&pool, &player.to_string(), true).await;
     let observed: i64 = sqlx::query_scalar("SELECT (SELECT count(*) FROM funnel_signup_receipts)+(SELECT count(*) FROM metric_audiences)").fetch_one(&pool).await.unwrap();
     assert_eq!(observed, 0);
     sqlx::query("DELETE FROM auth_subjects WHERE subject='example-synthetic'")
@@ -270,7 +271,7 @@ async fn registered_synthetic_activity_is_excluded_from_canonical_and_product_re
     for uid in [fixture, player] {
         sqlx::query("INSERT INTO game_sessions(user_id,game_slug,day_key,is_ritual,module_class,status,started_at,completed_at) VALUES ($1,'sudoku',$2,true,'puzzle_ritual','won',$3,$3)")
             .bind(uid).bind(&day).bind(now.naive_utc()).execute(&pool).await.unwrap();
-        crate::capabilities::metrics::audience(&pool, &uid.to_string(), true).await;
+        puzzled_capabilities::metrics::audience(&pool, &uid.to_string(), true).await;
     }
     let counts: (chrono::DateTime<chrono::Utc>, i64, i64, i64, i64) =
         sqlx::query_as("SELECT * FROM desk_report.activity_summary($1)")
@@ -279,7 +280,7 @@ async fn registered_synthetic_activity_is_excluded_from_canonical_and_product_re
             .await
             .unwrap();
     assert_eq!((counts.1, counts.2, counts.3, counts.4), (1, 1, 1, 1));
-    crate::capabilities::metrics::rollup(&pool, now)
+    puzzled_capabilities::metrics::rollup(&pool, now)
         .await
         .unwrap();
     let report: Value = sqlx::query_scalar("SELECT report FROM metric_days WHERE day_key=$1")

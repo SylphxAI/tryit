@@ -9,9 +9,9 @@ use super::{
     assert_no_ritual_rows, fresh_database, rpc, spawn_money, token, Fake, OUTAGE, PAID,
     PRACTICE_RPCS, UNPAID,
 };
-use crate::capabilities::identity_access::adapters::guest_credentials;
-use crate::capabilities::money::Money;
 use crate::{router, AppState};
+use puzzled_capabilities::identity_access::adapters::guest_credentials;
+use puzzled_capabilities::money::Money;
 
 fn assert_denied((status, body): (StatusCode, Value), expected: StatusCode, message: &str) {
     assert_eq!(status, expected, "{body}");

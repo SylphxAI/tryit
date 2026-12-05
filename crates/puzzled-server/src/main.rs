@@ -3,13 +3,15 @@
 use std::time::Duration;
 
 use puzzled_server::shared::db_config::{api_writer_pool_options, select_database_url};
-use puzzled_server::{http_port, router, shutdown_signal, AppState};
+use puzzled_server::{
+    http_port, router, shutdown_signal, spawn_jwks_refresher, spawn_startup_fill, AppState,
+};
 use tokio::net::TcpListener;
 use tracing::info;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    puzzled_server::shared::wide_event::init_tracing();
+    puzzled_capabilities::shared::wide_event::init_tracing();
     // Operator commands run in the api's own environment (sylphx.toml
     // `[[jobs]]`), with its bindings, and exit instead of serving.
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -21,8 +23,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             puzzled_server::capabilities::preferences::erase_player::main(&args[1..]).await,
         );
     }
-    puzzled_server::observability::init();
-    if let Err(message) = puzzled_server::shared::public_origin::public_origin() {
+    puzzled_capabilities::observability::init();
+    if let Err(message) = puzzled_capabilities::shared::public_origin::public_origin() {
         tracing::error!(message, "public origin configuration refused");
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, message).into());
     }
@@ -50,20 +52,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     // Platform JWKS loads and refreshes off the request path (async, bounded).
-    let _jwks_refresher = puzzled_server::spawn_jwks_refresher();
+    let _jwks_refresher = spawn_jwks_refresher();
 
     // Audit-log retention: IPs stripped after 30 days, rows deleted after a year.
     let _audit_retention =
-        puzzled_server::capabilities::jobs::adapters::jobs_db::spawn_audit_log_retention(
-            pool.clone(),
-        );
+        puzzled_capabilities::jobs::adapters::jobs_db::spawn_audit_log_retention(pool.clone());
 
     // Daily puzzles: fill 14 days ahead and the archive at start-up; the
     // Compute schedule keeps it filled (issue #246).
-    let _daily_fill =
-        puzzled_server::capabilities::daily_pipeline::spawn_startup_fill(pool.clone());
+    let _daily_fill = spawn_startup_fill(pool.clone());
 
-    let money = puzzled_server::capabilities::money::Money::from_env();
+    let money = puzzled_capabilities::money::Money::from_env();
     if let Some(money) = &money {
         // The org, project and env come from the key's own whoami.
         if let Err(error) = money.warm().await {

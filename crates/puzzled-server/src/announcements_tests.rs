@@ -5,12 +5,12 @@
 use chrono::{Duration, NaiveDateTime, Utc};
 use sqlx::PgPool;
 
-use crate::capabilities::admin::adapters::admin_db::{
+use crate::test_support::fresh_database;
+use puzzled_capabilities::admin::adapters::admin_db::{
     create_announcement, list_announcements, parse_announcement_bound, update_announcement,
     validate_announcement_window,
 };
-use crate::capabilities::announcements::list_active;
-use crate::test_support::fresh_database;
+use puzzled_capabilities::announcements::list_active;
 
 async fn insert(
     pool: &PgPool,

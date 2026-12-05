@@ -5,11 +5,11 @@ use serde_json::Value;
 
 use super::super::identity::require_admin;
 use super::AdminConnectService;
-use crate::capabilities::admin::adapters::admin_db;
 use crate::proto::puzzled::v1::{
     DlqEntry, ListDlqRequest, ListDlqResponse, MarkDlqFailedRequest, MarkDlqFailedResponse,
     ResolveDlqRequest, ResolveDlqResponse, RetryDlqRequest, RetryDlqResponse,
 };
+use puzzled_capabilities::admin::adapters::admin_db;
 
 fn dlq_from_json(v: &Value) -> DlqEntry {
     DlqEntry {
