@@ -112,19 +112,6 @@ impl Palette {
             .background(self.ink)
             .color(self.paper)
     }
-    pub fn pill(self, label: &str, active: bool) -> Component {
-        let (fill, ink) = if active {
-            (self.ink, self.paper)
-        } else {
-            (self.tray, self.ink)
-        };
-        self.control(label)
-            .background(fill)
-            .color(ink)
-            .radius(22.)
-            .height(44.)
-            .aria_pressed(keel::ui::Checked::from_bool(active))
-    }
     /// A grouped surface: rows separated by hairlines.
     pub fn group(self, rows: Vec<Component>) -> Component {
         let mut items = Vec::with_capacity(rows.len() * 2);
@@ -571,8 +558,12 @@ pub(super) fn tabs(
         keel::ui::row(
             tabs.into_iter()
                 .map(|(key, glyph, label)| {
-                    let selected =
-                        current == key || (key == Screen::Stats && current == Screen::Account);
+                    let selected = current == key
+                        || (key == Screen::Stats
+                            && matches!(
+                                current,
+                                Screen::Settings | Screen::Account | Screen::Delete
+                            ));
                     let ink = if selected { p.ink } else { p.muted };
                     col![
                         icon(&format!("tab-{label}"), glyph, 24., ink),
@@ -805,7 +796,13 @@ pub(super) struct Summary {
     pub solved_today: usize,
 }
 
-pub(super) fn stats(status: &Snapshot, summary: Summary, l: Locale, p: Palette) -> Component {
+pub(super) fn stats(
+    status: &Snapshot,
+    summary: Summary,
+    l: Locale,
+    p: Palette,
+    tab: Signal<Screen, Write>,
+) -> Component {
     let records = status.records.as_ref();
     let streak = status.streak.unwrap_or_default();
     let hero = row![
@@ -864,8 +861,24 @@ pub(super) fn stats(status: &Snapshot, summary: Summary, l: Locale, p: Palette) 
             )
         })
         .collect::<Vec<_>>();
+    let gear = col![icon("stats-settings", Icon::Gear, 22., p.ink)]
+        .width(44.)
+        .height(44.)
+        .radius(22.)
+        .background(p.card)
+        .main_axis(MainAxisAlignment::Center)
+        .cross_axis(CrossAxisAlignment::Center)
+        .role(SemanticRole::Button)
+        .aria_label(l.t("Settings", "設定", "设置"))
+        .on_press(move |_| tab.set(Screen::Settings));
     col![
-        display(l.t("Stats", "紀錄", "记录"), 36.).color(p.ink),
+        row![
+            display(l.t("Stats", "紀錄", "记录"), 36.)
+                .color(p.ink)
+                .flex(1.),
+            gear
+        ]
+        .cross_axis(CrossAxisAlignment::Center),
         hero,
         row![
             tile_stat(

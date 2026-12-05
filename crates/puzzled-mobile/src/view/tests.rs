@@ -352,7 +352,10 @@ fn native_390x844_3x_journeys_and_screenshots() -> Test {
     // The bottom key row clears the 34pt home indicator, and letters sit
     // vertically centred in their keycaps.
     let enter = node(&host, "Enter")?.bounds;
-    assert!(enter.max.y <= 844. - 34., "keyboard under home indicator: {enter:?}");
+    assert!(
+        enter.max.y <= 844. - 34.,
+        "keyboard under home indicator: {enter:?}"
+    );
     for key in ["Q", "M"] {
         let cap = node(&host, key)?.bounds;
         let glyph = host
@@ -458,10 +461,11 @@ fn native_390x844_3x_journeys_and_screenshots() -> Test {
     }
     touch(&mut host, "Back to puzzles", false)?;
 
-    // Stats and settings.
+    // Stats, then Settings behind the gear.
     touch(&mut host, "Stats", false)?;
     rendered_contrast(&host, "Personal bests")?;
     capture(&host, "11-stats")?;
+    touch(&mut host, "Settings", false)?;
     for (label, active) in [("System", false), ("Light", true), ("Dark", false)] {
         assert_eq!(
             node(&host, label)?.pressed,
@@ -472,6 +476,8 @@ fn native_390x844_3x_journeys_and_screenshots() -> Test {
     assert!(
         node(&host, "Manage Subscription")?.bounds.max.y + 12. < node(&host, "Stats")?.bounds.min.y
     );
+    touch(&mut host, "Back", false)?;
+    node(&host, "Personal bests")?;
 
     // Dark boards.
     reveal(&mut dark, "Sudoku · Play")?;
@@ -491,6 +497,163 @@ fn native_390x844_3x_journeys_and_screenshots() -> Test {
     touch(&mut dark, "Back to puzzles", false)?;
     touch(&mut dark, "Stats", false)?;
     capture(&dark, "14-stats-dark")?;
+    Ok(())
+}
+
+fn native(host: &mut NativePaintHostSession, edit: impl FnOnce(&mut Snapshot)) -> Test {
+    let mut native = host
+        .session_mut()
+        .resource_mut::<Native>()
+        .ok_or("missing Native")?;
+    edit(&mut native.ui);
+    drop(native);
+    paint(host)?;
+    paint(host)
+}
+
+fn scroll_by(host: &mut NativePaintHostSession, dy: f32) -> Test {
+    host.session_mut().dispatch(AppHostEvent::Wheel {
+        dx: 0.,
+        dy,
+        x: 195.,
+        y: 420.,
+    });
+    paint(host)
+}
+
+fn checked(
+    host: &NativePaintHostSession,
+    label: &str,
+) -> std::result::Result<bool, Box<dyn Error>> {
+    Ok(node(host, label)?.checked == Some(keel::ui::Checked::from_bool(true)))
+}
+
+/// Every shell surface (Stats, Settings, Account, Paywall, Delete) by real
+/// touch, in Light and Dark, with each captured at 1170×2532.
+#[test]
+fn shell_surfaces_light_and_dark_3x() -> Test {
+    for (theme, tone) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+        let disk = tempfile::tempdir()?;
+        let mut host = session(theme, disk.path())?;
+        native(&mut host, |ui| {
+            ui.available = true;
+            ui.streak = Some(12);
+        })?;
+        touch(&mut host, "Stats", false)?;
+        rendered_contrast(&host, "Personal bests")?;
+        let gear = node(&host, "Settings")?.bounds;
+        assert!(gear.width() >= 44. && gear.height() >= 44. && gear.min.y >= 47.);
+        capture(&host, &format!("shell-01-stats-{tone}"))?;
+
+        // Settings: fixed bar, membership first, real switches.
+        touch(&mut host, "Settings", false)?;
+        let back = node(&host, "Back")?.bounds;
+        assert!(back.min.y >= 47., "nav bar under the status bar: {back:?}");
+        node(&host, "Explore Tryit Plus")?;
+        rendered_contrast(&host, "Explore Tryit Plus")?;
+        assert_eq!(node(&host, "Haptics")?.role, SemanticRole::Switch);
+        assert!(checked(&host, "Haptics")?);
+        touch(&mut host, "Haptics", false)?;
+        assert!(!checked(&host, "Haptics")?);
+        touch(&mut host, "Haptics", false)?;
+        assert!(checked(&host, "Haptics")?);
+        assert!(!checked(&host, "Daily reminders")?);
+        touch(&mut host, "繁體中文", false)?;
+        node(&host, "觸感回饋")?;
+        capture(&host, &format!("shell-02-settings-zh-hk-{tone}"))?;
+        touch(&mut host, "English", false)?;
+        capture(&host, &format!("shell-02-settings-top-{tone}"))?;
+        scroll_by(&mut host, 4000.)?;
+        reveal(&mut host, "Terms of Service")?;
+        for label in ["Continue with Apple", "Continue with Google", "Send code"] {
+            node(&host, label)?;
+        }
+        rendered_contrast(&host, "Continue with Apple")?;
+        rendered_contrast(&host, "Continue with Google")?;
+        // Content scrolls beneath the bar, never above it.
+        let bar = node(&host, "Back")?.bounds;
+        assert!(node(&host, "Terms of Service")?.bounds.min.y > bar.max.y);
+        capture(&host, &format!("shell-03-settings-bottom-{tone}"))?;
+
+        // Paywall: loading, then live prices with a selectable plan.
+        scroll_by(&mut host, -4000.)?;
+        touch(&mut host, "Explore Tryit Plus", false)?;
+        node(&host, "Load store prices")?;
+        native(&mut host, |ui| {
+            ui.prices = [
+                ("tryit_plus_monthly", "$4.99"),
+                ("tryit_plus_annual", "$39.99"),
+                ("tryit_family_monthly", "$7.99"),
+                ("tryit_family_annual", "$59.99"),
+                ("tryit_3day_pass", "$1.99"),
+            ]
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .into();
+        })?;
+        assert_eq!(
+            node(&host, "Plus · Annual · $39.99")?.pressed,
+            Some(keel::ui::Checked::from_bool(true))
+        );
+        // Focused flow: no tab bar; the purchase CTA is pinned above the fold.
+        assert!(node(&host, "Archive").is_err(), "tab bar shown on paywall");
+        let cta = node(&host, "Sign in to buy or restore")?.bounds;
+        assert!(
+            cta.max.y <= 844. - 34.,
+            "CTA under the home indicator: {cta:?}"
+        );
+        capture(&host, &format!("shell-04-paywall-{tone}"))?;
+        reveal(&mut host, "Privacy Policy")?;
+        touch(&mut host, "Sign in to buy or restore", false)?;
+
+        // Account: signed out, then the OTP step, then signed in.
+        node(&host, "Continue with Apple")?;
+        capture(&host, &format!("shell-05-account-{tone}"))?;
+        native(&mut host, |ui| ui.flow = true)?;
+        node(&host, "Verify code")?;
+        node(&host, "Six-digit code")?;
+        capture(&host, &format!("shell-06-account-otp-{tone}"))?;
+        native(&mut host, |ui| {
+            ui.flow = false;
+            ui.signed_in = true;
+        })?;
+        node(&host, "Signed in")?;
+        assert!(node(&host, "Continue with Apple").is_err());
+        capture(&host, &format!("shell-07-account-signed-in-{tone}"))?;
+
+        // Delete: destructive confirmation, Cancel pops back to Account.
+        touch(&mut host, "Delete Account", false)?;
+        rendered_contrast(&host, "Permanently delete my account")?;
+        assert!(node(&host, "Archive").is_err(), "tab bar shown on delete");
+        node(&host, "Manage Subscription")?;
+        capture(&host, &format!("shell-08-delete-{tone}"))?;
+        reveal(&mut host, "Cancel")?;
+        touch(&mut host, "Cancel", false)?;
+        node(&host, "Signed in")?;
+
+        // Back pops Account → Paywall (now signed in: plans + Restore).
+        touch(&mut host, "Back", false)?;
+        touch(&mut host, "Plus · Monthly · $4.99", false)?;
+        assert_eq!(
+            node(&host, "Plus · Monthly · $4.99")?.pressed,
+            Some(keel::ui::Checked::from_bool(true))
+        );
+        // The pinned CTA tracks the selection without scrolling.
+        let cta = node(&host, "Continue · Plus · Monthly · $4.99")?.bounds;
+        assert!(cta.max.y <= 844. - 34.);
+        node(&host, "Restore Purchases")?;
+        capture(&host, &format!("shell-09-paywall-signed-in-{tone}"))?;
+        scroll_by(&mut host, 4000.)?;
+        node(&host, "Terms of Service")?;
+        capture(&host, &format!("shell-09-paywall-checkout-{tone}"))?;
+        native(&mut host, |ui| ui.entitled = true)?;
+        scroll_by(&mut host, -4000.)?;
+        capture(&host, &format!("shell-10-paywall-member-{tone}"))?;
+        touch(&mut host, "Back", false)?;
+        node(&host, "Tryit Plus · Active")?;
+        capture(&host, &format!("shell-11-settings-member-{tone}"))?;
+        touch(&mut host, "Back", false)?;
+        node(&host, "Personal bests")?;
+    }
     Ok(())
 }
 
