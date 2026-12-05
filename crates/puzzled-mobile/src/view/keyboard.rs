@@ -79,90 +79,112 @@ pub(super) fn entry(
         .into_iter()
         .filter(|row| !row.is_empty())
         .map(|row| {
-            let row = row
-                .chars()
+            row.chars()
                 .map(|glyph| {
                     let (fill, ink, label) = match marks.get(&glyph) {
                         Some(Mark::Correct) => {
-                            (hex(0x64CD9E), INK, format!("{glyph}, correct position"))
+                            (hex(0x2FB27A), INK, format!("{glyph}, correct position"))
                         }
                         Some(Mark::Present) => (AMBER, INK, format!("{glyph}, wrong position")),
-                        Some(Mark::Absent) => {
-                            (hex(0x4C5260), Srgba::WHITE, format!("{glyph}, not present"))
-                        }
-                        None => (p.tray, p.ink, glyph.to_string()),
+                        Some(Mark::Absent) => (
+                            if p.dark { hex(0x0B0A09) } else { hex(0xBDB5A8) },
+                            if p.dark { hex(0x6F6A62) } else { hex(0x4A443B) },
+                            format!("{glyph}, not present"),
+                        ),
+                        None => (p.card, p.ink, glyph.to_string()),
                     };
                     let model = model.clone();
                     let commit = commit.clone();
-                    button(glyph.to_string())
-                        .aria_label(label)
-                        .height(46.)
-                        .flex(1.)
-                        .radius(7.)
-                        .font_weight(800)
-                        .text_size(16.)
-                        .modify_style(|s| s.padding = Default::default())
-                        .background(fill)
-                        .color(ink)
-                        .on_press(move |_| {
-                            model.borrow().buzz(HapticPreset::ImpactLight);
-                            if limit == 1 {
-                                commit(glyph.to_string());
-                            } else {
-                                entry.update(|v| {
-                                    if v.len() < limit {
-                                        v.push(glyph);
-                                    }
-                                });
-                            }
-                        })
+                    centered(
+                        text(glyph.to_string())
+                            .font_weight(700)
+                            .text_size(19.)
+                            .color(ink),
+                    )
+                    .aria_label(label)
+                    .role(SemanticRole::Button)
+                    .height(50.)
+                    .flex(1.)
+                    .radius(9.)
+                    .background(fill)
+                    .on_press(move |_| {
+                        model.borrow().buzz(HapticPreset::ImpactLight);
+                        if limit == 1 {
+                            commit(glyph.to_string());
+                        } else {
+                            entry.update(|v| {
+                                if v.len() < limit {
+                                    v.push(glyph);
+                                }
+                            });
+                        }
+                    })
                 })
-                .collect::<Vec<_>>();
-            keel::ui::row(row).modify_style(|s| s.gap = 4.)
+                .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
     let erase = model.clone();
-    let controls = if limit == 1 {
-        empty()
-    } else {
-        row![
-            p.control("⌫")
-                .width(60.)
-                .aria_label("Delete letter")
-                .on_press(move |_| {
-                    erase.borrow().buzz(HapticPreset::ImpactLight);
-                    entry.update(|v| {
-                        v.pop();
-                    });
-                }),
-            primary("Enter ↵")
-                .height(46.)
-                .flex(1.)
-                .aria_label("Enter")
-                .on_press(move |_| {
-                    let value = entry.get();
-                    if !value.is_empty() && commit(value) {
-                        entry.set(String::new());
-                    }
-                })
-        ]
-        .gap(SpaceRole::Xs)
-    };
-    col![
+    let mut rows = rows;
+    if limit > 1
+        && let Some(last) = rows.last_mut()
+    {
+        let erase_key = col![super::icons::icon(
+            "key-erase",
+            super::icons::Icon::Erase,
+            22.,
+            p.ink
+        )]
+        .flex(1.5)
+        .height(50.)
+        .radius(9.)
+        .background(p.card)
+        .main_axis(MainAxisAlignment::Center)
+        .cross_axis(CrossAxisAlignment::Center)
+        .role(SemanticRole::Button)
+        .aria_label("Delete letter")
+        .on_press(move |_| {
+            erase.borrow().buzz(HapticPreset::ImpactLight);
+            entry.update(|v| {
+                v.pop();
+            });
+        });
+        let enter_key = p
+            .action("Enter")
+            .height(50.)
+            .radius(9.)
+            .text_size(14.)
+            .flex(1.5)
+            .modify_style(|s| s.padding = Default::default())
+            .aria_label("Enter")
+            .on_press(move |_| {
+                let value = entry.get();
+                if !value.is_empty() && commit(value) {
+                    entry.set(String::new());
+                }
+            });
+        last.insert(0, enter_key);
+        last.push(erase_key);
+    }
+    let rows = rows
+        .into_iter()
+        .map(|row| keel::ui::row(row).modify_style(|s| s.gap = 5.))
+        .collect::<Vec<_>>();
+    let keys = col![
         if show_entry && limit > 1 {
             branch(entry, move |v| {
                 text(if v.is_empty() { "·".into() } else { v })
-                    .text_size(19.)
+                    .text_size(22.)
                     .font_weight(800)
-                    .height(31.)
+                    .font_family("display")
+                    .height(34.)
                     .aria_label("Current entry")
                     .text_align(TextAlign::Center)
             })
         } else {
             empty()
         },
-        column(rows).modify_style(|s| s.gap = 4.),
-        controls
+        column(rows).modify_style(|s| s.gap = 7.),
     ]
-    .modify_style(|s| s.gap = 4.)
+    .modify_style(|s| s.gap = 7.);
+    keys.pad(SpaceRole::Xs).radius(18.).background(p.tray)
 }

@@ -538,6 +538,87 @@ impl Run {
         }
     }
 
+    /// Return a grid board to its givens as one Undo step. Other boards
+    /// reset through their own `Action::Clear` reducer.
+    pub fn reset(&mut self) {
+        if self.result().is_some() || self.pending().is_some() || self.game.guess_field().is_some()
+        {
+            return;
+        }
+        if self.draft.grid != self.givens {
+            self.draft.undo.push(self.draft.grid.clone());
+            self.draft.grid = self.givens.clone();
+        }
+        self.draft.notes.clear();
+    }
+
+    /// Practice hint for grid boards: place one correct value in the first
+    /// empty or wrong square. Dailies never hold a solution, so they get none.
+    pub fn hint(&mut self) -> Option<(usize, usize)> {
+        if self.is_daily() || self.result().is_some() || self.pending().is_some() {
+            return None;
+        }
+        let want = |r: usize, c: usize| -> Option<u8> {
+            match self.game {
+                Game::Sudoku | Game::KillerSudoku | Game::Duo => {
+                    let v = &self.solution["grid"][r][c];
+                    v.as_u64().map(|n| n as u8).or(match v.as_str() {
+                        Some("sun") => Some(1),
+                        Some("moon") => Some(2),
+                        _ => None,
+                    })
+                }
+                Game::Crowns => crate::boards::items(&self.solution["queens"])
+                    .iter()
+                    .any(|q| q[0].as_u64() == Some(r as u64) && q[1].as_u64() == Some(c as u64))
+                    .then_some(1),
+                _ => None,
+            }
+        };
+        let size = self.draft.grid.len();
+        let mut target = None;
+        // Wrong entries first, then the first square still to fill.
+        for pass in 0..2 {
+            for r in 0..size {
+                for c in 0..self.draft.grid[r].len() {
+                    if self.givens.get(r).and_then(|row| row.get(c)) != Some(&None) {
+                        continue;
+                    }
+                    let (have, need) = (self.draft.grid[r][c], want(r, c));
+                    let hit = if pass == 0 {
+                        have.is_some() && have != need
+                    } else {
+                        have.is_none() && need.is_some()
+                    };
+                    if hit && target.is_none() {
+                        target = Some((r, c, need));
+                    }
+                }
+            }
+        }
+        let (r, c, value) = target?;
+        self.edit(r, c, value);
+        Some((r, c))
+    }
+
+    /// Practice hint for guess boards: the first position no guess has
+    /// placed correctly yet, and its character. Dailies carry no solution.
+    pub fn letter_hint(&self) -> Option<(usize, char)> {
+        if self.is_daily() || self.result().is_some() {
+            return None;
+        }
+        let answer = self.solution[self.game.guess_field()?]
+            .as_str()?
+            .to_ascii_uppercase();
+        answer.chars().enumerate().find(|(i, _)| {
+            !self
+                .draft
+                .guesses
+                .iter()
+                .any(|g| g.marks.get(*i) == Some(&Mark::Correct))
+        })
+    }
+
     pub fn guess(&mut self, input: &str) -> Result<(), String> {
         if self.result().is_some() || self.pending().is_some() {
             return Ok(());

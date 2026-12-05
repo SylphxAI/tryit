@@ -8,6 +8,7 @@ use serde_json::Value;
 
 #[derive(Clone)]
 pub(super) struct Input {
+    pub locale: shell::Locale,
     pub rank: Rank,
     pub note: Signal<String, Write>,
     pub revision: Signal<u64, Write>,
@@ -284,16 +285,19 @@ pub(super) fn game(
             actions.push(word_entry(run, p, entry, input.clone()));
         }
         Progress::Groups(groups) => {
-            for (name, words) in &groups.solved {
+            for (groups_band, (name, words)) in groups.solved.iter().enumerate() {
                 parts.push(
-                    col![text(name.clone()).font_weight(800), text(words.join(" · "))]
-                        .pad(SpaceRole::Sm)
-                        .radius(8.)
-                        .background(if dark {
-                            Srgba::rgb(0.14, 0.27, 0.25)
-                        } else {
-                            Srgba::rgb(0.77, 0.93, 0.89)
-                        }),
+                    col![
+                        text(name.clone()).font_weight(800).color(INK),
+                        text(words.join(" · ")).color(INK)
+                    ]
+                    .cross_axis(CrossAxisAlignment::Center)
+                    .pad(SpaceRole::Sm)
+                    .radius(12.)
+                    .width(340.)
+                    .background(editorial::hex(
+                        [0xF4D35E, 0x8FD4A8, 0x9DB8F5, 0xC5A3EC][groups_band % 4],
+                    )),
                 );
             }
             let remaining: Vec<_> = strings(&data["words"])
@@ -315,15 +319,17 @@ pub(super) fn game(
                                 let selected = groups.selected.contains(i);
                                 let (i, input) = (*i, input.clone());
                                 let (fill, ink) = if selected {
-                                    (INK, Srgba::WHITE)
+                                    (p.ink, p.paper)
                                 } else {
-                                    (editorial::hex(0xEFEAE0), INK)
+                                    (p.card, p.ink)
                                 };
                                 p.control(word)
                                     .background(fill)
                                     .color(ink)
-                                    .height(57.)
-                                    .text_size(10.5)
+                                    .height(64.)
+                                    .radius(12.)
+                                    .text_size(12.)
+                                    .font_weight(800)
                                     .modify_style(|s| s.padding = Default::default())
                                     .flex(1.)
                                     .on_press(move |_| {
@@ -412,7 +418,7 @@ pub(super) fn game(
     }
     let fixed = !actions.is_empty();
     if active {
-        let tools = board_actions(&input, check, clear, undo);
+        let tools = board_actions(&input, run.game, dark, check, clear, undo);
         if fixed {
             actions.push(tools);
         } else {
@@ -441,27 +447,69 @@ fn clues(v: &Value, sep: &str) -> String {
     }
 }
 
-fn board_actions(input: &Input, check: Option<&str>, clear: bool, undo: bool) -> Component {
-    let mut actions = Vec::new();
+fn board_actions(
+    input: &Input,
+    game: Game,
+    dark: bool,
+    check: Option<&str>,
+    clear: bool,
+    undo: bool,
+) -> Component {
+    let p = editorial::Palette::new(dark);
+    let l = input.locale;
+    let mut tools = Vec::new();
     if undo {
         let undo = input.clone();
-        actions.push(secondary("Undo").on_press(move |_| {
-            change(&undo.rank.model, undo.note, undo.revision, |run| {
-                run.undo_extra();
-                Ok(())
-            });
-        }));
+        tools.push(tool(
+            "tool-undo",
+            icons::Icon::Undo,
+            l.t("Undo", "復原", "撤销"),
+            false,
+            p,
+            move || {
+                change(&undo.rank.model, undo.note, undo.revision, |run| {
+                    run.undo_extra();
+                    Ok(())
+                });
+            },
+        ));
     }
+    let hint = input.clone();
+    tools.push(tool(
+        "tool-hint",
+        icons::Icon::Hint,
+        l.t("Hint", "提示", "提示"),
+        false,
+        p,
+        move || {
+            if game == Game::Cryptogram {
+                hint.act(Action::Hint);
+            } else {
+                hint.note.set(shell::game_copy(game, l).1.into());
+            }
+        },
+    ));
     if clear {
-        actions.push(input.control("Clear", Action::Clear));
+        let reset = input.clone();
+        tools.push(tool(
+            "tool-reset",
+            icons::Icon::Reset,
+            l.t("Reset", "重設", "重置"),
+            false,
+            p,
+            move || {
+                reset.act(Action::Clear);
+            },
+        ));
     }
+    let mut out = vec![keel::ui::row(tools).gap(SpaceRole::Xs)];
     if let Some(label) = check {
         let input = input.clone();
-        actions.push(primary(label).flex(1.).on_press(move |_| {
+        out.push(primary(label).on_press(move |_| {
             input.act(Action::Check);
         }));
     }
-    keel::ui::row(actions).gap(SpaceRole::Sm)
+    column(out).gap(SpaceRole::Sm)
 }
 
 fn entry_row(
@@ -508,7 +556,7 @@ fn word_entry(
 }
 
 fn cell_size(cols: usize, left: f32) -> f32 {
-    ((288. - left - 2. * cols.saturating_sub(1) as f32) / cols.max(1) as f32).clamp(14., 48.)
+    ((340. - left - 3. * cols.saturating_sub(1) as f32) / cols.max(1) as f32).clamp(14., 52.)
 }
 
 struct Tile {
@@ -535,34 +583,38 @@ impl Tile {
         self
     }
     fn view(self, size: f32, dark: bool, area: String) -> Component {
-        let ink = if !dark || self.selected || self.color.is_some() {
-            INK
-        } else {
-            Srgba::WHITE
-        };
-        let fill = if self.selected {
-            AMBER
+        let p = editorial::Palette::new(dark);
+        let (fill, ink) = if self.selected {
+            (AMBER, INK)
         } else if let Some(c) = self.color {
-            c
-        } else if dark {
-            Srgba::rgb(0.22, 0.20, 0.18)
+            (c, INK)
         } else {
-            Srgba::rgb(0.93, 0.91, 0.86)
+            (p.card, p.ink)
         };
+        let content = centered(
+            text(self.text)
+                .font_family("display")
+                .font_weight(800)
+                .text_size((size * 0.5).min(20.))
+                .color(ink),
+        );
         let content = if let Some(tap) = self.tap {
-            button(self.text).on_press(move |_| tap())
+            content.role(SemanticRole::Button).on_press(move |_| tap())
         } else {
-            text(self.text).text_align(TextAlign::Center)
+            content
         };
         content
             .aria_label(area)
             .width(size)
             .height(size)
-            .text_size((size * 0.52).min(18.))
-            .radius(4.)
+            .text_size((size * 0.5).min(20.))
+            .radius((size * 0.2).min(9.))
             .background(fill)
-            .font_weight(700)
-            .modify_style(move |s| s.foreground = Some(ink.into()))
+            .font_weight(800)
+            .modify_style(move |s| {
+                s.foreground = Some(ink.into());
+                s.padding = Default::default();
+            })
     }
 }
 
@@ -584,10 +636,15 @@ fn matrix(
                     })
                     .collect::<Vec<_>>(),
             )
-            .modify_style(|s| s.gap = 2.)
+            .modify_style(|s| s.gap = 3.)
         })
         .collect::<Vec<_>>();
-    column(rows).modify_style(|s| s.gap = 2.)
+    let p = editorial::Palette::new(dark);
+    column(rows)
+        .modify_style(|s| s.gap = 3.)
+        .pad(SpaceRole::Xs)
+        .radius(16.)
+        .background(p.tray)
 }
 
 fn slide_board(
@@ -1027,7 +1084,20 @@ fn spatial(
         }
     };
     if active {
-        parts.push(board_actions(&input, check, true, true));
+        parts.push(board_actions(
+            &input,
+            input
+                .rank
+                .model
+                .borrow()
+                .run
+                .as_ref()
+                .map_or(Game::BlockSlide, |r| r.game),
+            dark,
+            check,
+            true,
+            true,
+        ));
     }
     column(parts)
         .gap(SpaceRole::Sm)

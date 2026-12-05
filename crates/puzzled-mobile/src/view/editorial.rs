@@ -1,18 +1,32 @@
+//! Tryit's visual system and its three home surfaces: Today, Archive, Stats.
+//!
+//! Colours come from `brand/tokens.json` (paper, card, ink, muted, border,
+//! accent). Each game carries one identity colour (see `catalog`). Every
+//! tappable row is one press target with a stable label.
 use super::{
     catalog::*,
+    icons::{Icon, flame, icon},
     shell::{Locale, Screen},
     *,
 };
 use chrono::{Datelike, NaiveDate};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(super) struct Palette {
     pub dark: bool,
+    /// Page ground.
     pub paper: Srgba,
+    /// Raised surfaces: grouped lists, the tab bar, keys.
+    pub card: Srgba,
     pub ink: Srgba,
     pub muted: Srgba,
+    /// Tonal fill for secondary controls and empty squares.
     pub tray: Srgba,
     pub line: Srgba,
+    /// Text that carries the accent.
+    pub accent_text: Srgba,
+    /// Solved / correct.
+    pub success: Srgba,
 }
 
 pub(super) fn hex(rgb: u32) -> Srgba {
@@ -25,19 +39,26 @@ pub(super) fn hex(rgb: u32) -> Srgba {
 
 impl Palette {
     pub fn new(dark: bool) -> Self {
-        let [paper, ink, muted, tray, line] = if dark {
-            [0x000000, 0xF8F3EC, 0xBDB4A6, 0x161512, 0x3D3832]
+        let [paper, card, ink, muted, tray, line, accent_text, success] = if dark {
+            [
+                0x121110, 0x1C1B18, 0xF2EEE6, 0xAAA396, 0x2A2824, 0x2F2C27, 0xF7CF73, 0x5FD39A,
+            ]
         } else {
-            [0xFCFAF5, 0x171512, 0x575148, 0xEFEAE0, 0xD5C9B9]
+            [
+                0xF7F4EE, 0xFFFFFF, 0x1A1712, 0x5F584C, 0xEDE8DE, 0xE4DED2, 0x6E4A00, 0x17834F,
+            ]
         }
         .map(hex);
         Self {
             dark,
             paper,
+            card,
             ink,
             muted,
             tray,
             line,
+            accent_text,
+            success,
         }
     }
     pub fn theme(self) -> std::sync::Arc<keel::ui::Theme> {
@@ -52,41 +73,79 @@ impl Palette {
                 keel::ui::Theme::light()
             };
             t.background = self.paper;
-            t.surface = self.paper;
+            t.surface = self.card;
             t.surface_high = self.tray;
             t.on_surface = self.ink;
             t.on_surface_variant = self.muted;
-            t.primary = AMBER;
-            t.on_primary = INK;
+            t.primary = self.ink;
+            t.on_primary = self.paper;
             t.secondary = self.tray;
             t.on_secondary = self.ink;
             t.accent = self.tray;
             t.on_accent = self.ink;
             t.outline = self.line;
-            t.ring = if self.dark { AMBER } else { hex(0x825615) };
-            t.link = Some(if self.dark { AMBER } else { hex(0x73501B) });
+            t.ring = if self.dark {
+                hex(0x7EA6FF)
+            } else {
+                hex(0x2458D6)
+            };
+            t.link = Some(self.accent_text);
             Arc::new(t)
         }))
     }
+    /// Tonal secondary control.
     pub fn control(self, label: impl Into<String>) -> Component {
         secondary(label)
             .height(48.)
-            .radius(12.)
+            .radius(14.)
             .background(self.tray)
             .color(self.ink)
             .font_weight(700)
     }
+    /// Primary action: ink capsule, paper text (brand: ink is the action fill).
+    pub fn action(self, label: &str) -> Component {
+        button(label)
+            .height(52.)
+            .radius(26.)
+            .font_weight(800)
+            .text_size(16.)
+            .background(self.ink)
+            .color(self.paper)
+    }
     pub fn pill(self, label: &str, active: bool) -> Component {
-        let (fill, ink) = match (active, self.dark) {
-            (true, false) => (INK, Srgba::WHITE),
-            (true, true) => (self.ink, INK),
-            (false, _) => (self.tray, self.ink),
+        let (fill, ink) = if active {
+            (self.ink, self.paper)
+        } else {
+            (self.tray, self.ink)
         };
         self.control(label)
             .background(fill)
             .color(ink)
-            .radius(24.)
+            .radius(22.)
+            .height(44.)
             .aria_pressed(keel::ui::Checked::from_bool(active))
+    }
+    /// A grouped surface: rows separated by hairlines.
+    pub fn group(self, rows: Vec<Component>) -> Component {
+        let mut items = Vec::with_capacity(rows.len() * 2);
+        for (i, row) in rows.into_iter().enumerate() {
+            if i > 0 {
+                items.push(
+                    empty()
+                        .height(1.)
+                        .background(self.line)
+                        .margin(keel::ui::EdgeInsets::only(76., 0., 0., 0.)),
+                );
+            }
+            items.push(row);
+        }
+        column(items).radius(22.).background(self.card).clip(true)
+    }
+    pub fn eyebrow(self, label: impl Into<String>) -> Component {
+        text(label.into())
+            .text_size(13.)
+            .font_weight(700)
+            .color(self.muted)
     }
 }
 
@@ -110,7 +169,16 @@ pub(super) fn date_string(day: NaiveDate, l: Locale) -> String {
     }
 }
 
+fn long_date(day: NaiveDate, l: Locale) -> String {
+    match l {
+        Locale::En => day.format("%A, %B %-d").to_string(),
+        _ => date_string(day, l),
+    }
+}
+
+/// The game's answer-free miniature, drawn in ink and paper on its colour.
 fn art(edition: &Edition, size: f32) -> Component {
+    let gap = (size * 0.18).max(1.5);
     column(
         edition
             .art
@@ -121,113 +189,65 @@ fn art(edition: &Edition, size: f32) -> Component {
                         .map(|token| {
                             let (glyph, fill) = match token {
                                 "0" => ("", Srgba::rgb(0., 0., 0.).with_alpha(0.)),
-                                "#" => ("", hex(0x514339)),
+                                "#" => ("", INK.with_alpha(0.45)),
                                 "+" => ("", INK),
-                                "_" => ("", hex(0xF9F3E8)),
-                                x => (x, hex(0xFCF8ED)),
+                                "_" => ("", Srgba::WHITE.with_alpha(0.55)),
+                                x => (x, Srgba::WHITE.with_alpha(0.94)),
                             };
                             col![
                                 text(glyph)
-                                    .text_size(size * 0.62)
+                                    .text_size(size * 0.6)
                                     .font_weight(800)
                                     .color(INK)
                             ]
                             .height(size)
                             .width(size)
-                            .radius(size * 0.22)
+                            .radius(size * 0.24)
                             .background(fill)
                             .main_axis(MainAxisAlignment::Center)
                             .cross_axis(CrossAxisAlignment::Center)
                         })
                         .collect::<Vec<_>>(),
                 )
-                .modify_style(|s| s.gap = 3.)
+                .modify_style(move |s| s.gap = gap)
             })
             .collect::<Vec<_>>(),
     )
-    .modify_style(|s| s.gap = 3.)
+    .modify_style(move |s| s.gap = gap)
 }
 
-fn flame() -> Component {
-    use keel::{
-        ui::kit::paint_canvas,
-        vector::{Path, PathDraw},
-    };
-    fn shape(d: &str, fill: Srgba) -> Option<keel::paint::PaintOp> {
-        Some(PathDraw::fill(Path::from_svg(d).ok()?, fill).into())
-    }
-    let ops = [
-        shape("M 9 1 C 15 4 17 8 16 11 C 19 9 20 7 20 7 C 24 15 20 23 12 23 C 6 23 2 19 2 14 C 2 10 5 7 6 6 C 6 10 8 10 8 10 C 10 7 10 4 9 1 Z", hex(0x8B360B)),
-        shape("M 12 13 C 14 16 17 17 16 20 C 15 22 10 23 9 20 C 8 18 10 15 12 13 Z", hex(0xF9BA4C)),
-    ].into_iter().flatten().collect::<Vec<_>>();
-    paint_canvas("streak-flame", Vec2::new(24., 24.), signal(ops))
-        .build()
-        .width(18.)
-        .height(18.)
+/// A game's app-icon tile.
+fn badge(edition: &Edition, side: f32) -> Component {
+    col![art(edition, side * 0.17)]
+        .width(side)
+        .height(side)
+        .radius(side * 0.27)
+        .background(hex(edition.color))
+        .main_axis(MainAxisAlignment::Center)
+        .cross_axis(CrossAxisAlignment::Center)
 }
 
-pub(super) fn streak_badge(streak: u64) -> Component {
+pub(super) fn streak_badge(streak: u64, p: Palette) -> Component {
     row![
-        flame(),
+        flame(
+            &format!("streak-flame-{streak}"),
+            17.,
+            hex(0xE0641C),
+            hex(0xF9BA4C)
+        ),
         text(streak.to_string())
-            .text_size(16.)
+            .text_size(15.)
             .font_weight(800)
-            .color(INK)
+            .tabular_numbers(true)
+            .color(p.ink)
     ]
     .cross_axis(CrossAxisAlignment::Center)
     .gap(SpaceRole::Xs)
     .pad(SpaceRole::Sm)
+    .height(36.)
     .radius(18.)
-    .background(hex(0xFFC966))
+    .background(p.card)
     .aria_label(format!("{streak} day streak"))
-}
-
-fn progress_ring(picks: u8, p: Palette) -> Component {
-    use keel::{
-        paint::PaintOp,
-        ui::{Alignment, kit::paint_canvas, stack},
-    };
-    const SEGMENTS: u32 = 144;
-    let point = |i: u32| {
-        let angle =
-            (i as f32 / SEGMENTS as f32) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
-        let (y, x) = angle.sin_cos();
-        (24.5 + 19. * x, 24.5 + 19. * y)
-    };
-    let ops = (0..SEGMENTS)
-        .map(|i| {
-            let (x0, y0) = point(i);
-            let (x1, y1) = point(i + 1);
-            PaintOp::Line {
-                x0,
-                y0,
-                x1,
-                y1,
-                width: 3.,
-                dash: Vec::new(),
-                color: if i < u32::from(picks) * SEGMENTS / 3 {
-                    AMBER
-                } else {
-                    p.line
-                },
-            }
-        })
-        .collect::<Vec<_>>();
-    stack([
-        paint_canvas("daily-picks-ring", Vec2::new(49., 49.), signal(ops))
-            .build()
-            .width(49.)
-            .height(49.),
-        text(format!("{picks}/3"))
-            .text_size(12.)
-            .font_weight(800)
-            .tabular_numbers(true)
-            .color(p.ink)
-            .align(Alignment::Center),
-    ])
-    .width(49.)
-    .height(49.)
-    .aria_label(format!("{picks} of 3 free daily picks used"))
 }
 
 pub(super) fn result_tiles(run: &Run) -> Component {
@@ -244,48 +264,82 @@ pub(super) fn result_tiles(run: &Run) -> Component {
                 line.into_iter()
                     .map(|mark| {
                         let color = match mark {
-                            Mark::Correct => 0x138253,
-                            Mark::Present => 0xECAA29,
-                            Mark::Absent => 0x666056,
+                            Mark::Correct => 0x2FB27A,
+                            Mark::Present => 0xF4B42A,
+                            Mark::Absent => 0x8A8378,
                         };
                         empty()
-                            .width(20.)
-                            .height(20.)
-                            .radius(4.)
+                            .width(22.)
+                            .height(22.)
+                            .radius(6.)
                             .background(hex(color))
                     })
                     .collect::<Vec<_>>(),
             )
-            .gap(SpaceRole::Xs)
+            .modify_style(|s| s.gap = 5.)
             .aria_label(description)
         })
         .collect::<Vec<_>>();
     column(rows)
-        .gap(SpaceRole::Xs)
+        .modify_style(|s| s.gap = 5.)
         .aria_label("Spoiler-free result pattern")
 }
 
-fn state_text(
-    journal: &Journal,
-    status: &Snapshot,
-    day: NaiveDate,
-    game: Game,
-    l: Locale,
-) -> String {
+#[derive(Clone, Copy, PartialEq)]
+enum State {
+    Play,
+    Resume,
+    Solved(Option<u64>),
+    Played,
+    Practice,
+}
+
+impl State {
+    fn label(self, l: Locale) -> String {
+        match self {
+            Self::Play => l.t("Play", "開始", "开始").into(),
+            Self::Resume => l.t("Resume", "繼續", "继续").into(),
+            Self::Solved(Some(ms)) => format!("✓ {}", duration(ms)),
+            Self::Solved(None) => "✓".into(),
+            Self::Played => l.t("Played", "已玩", "已玩").into(),
+            Self::Practice => l.t("Practice", "練習", "练习").into(),
+        }
+    }
+    fn chip(self, l: Locale, p: Palette) -> Component {
+        let (fill, ink) = match self {
+            Self::Play | Self::Practice => (p.tray, p.ink),
+            Self::Resume => (hex(0xF4B42A), INK),
+            Self::Solved(_) => (p.success.with_alpha(0.16), p.success),
+            Self::Played => (p.tray, p.muted),
+        };
+        text(self.label(l))
+            .text_size(14.)
+            .font_weight(800)
+            .tabular_numbers(true)
+            .color(ink)
+            .text_align(TextAlign::Center)
+            .pad(SpaceRole::Sm)
+            .width(78.)
+            .radius(16.)
+            .background(fill)
+    }
+}
+
+fn state(journal: &Journal, status: &Snapshot, day: NaiveDate, game: Game) -> State {
     if let Some((won, millis)) = status
         .completion(day, game)
         .or_else(|| journal.completion(day, game))
     {
         return if won {
-            millis.map_or_else(|| "✓".into(), |ms| format!("✓ {}", duration(ms)))
+            State::Solved(millis)
         } else {
-            l.t("Played", "已玩", "已玩").into()
+            State::Played
         };
     }
     if journal.has_daily(day, game) || status.picked(day, game) || journal.has_practice(day, game) {
-        l.t("Resume", "繼續", "继续").into()
+        State::Resume
     } else {
-        l.t("Play", "開始", "开始").into()
+        State::Play
     }
 }
 
@@ -296,64 +350,95 @@ pub(super) fn duration(ms: u64) -> String {
 
 type Open = Rc<dyn Fn(Game)>;
 
-fn cards(
-    editions: impl Iterator<Item = &'static Edition>,
-    l: Locale,
-    p: Palette,
-    label: impl Fn(Game) -> String,
-    open: Open,
-) -> Component {
-    let cards = editions
-        .map(|ed| {
-            let (title, state) = (shell::game_copy(ed.game, l).0, label(ed.game));
-            let activate = open.clone();
-            col![
-                row![
-                    art(ed, 8.),
-                    text(state.clone())
-                        .text_size(11.)
-                        .font_weight(800)
-                        .color(INK)
-                        .pad(SpaceRole::Xs)
-                        .radius(10.)
-                        .background(hex(0xFCF7EB))
-                ]
-                .main_axis(MainAxisAlignment::SpaceBetween)
-                .cross_axis(CrossAxisAlignment::Center),
-                text(title)
-                    .font_family("display")
-                    .font_weight(800)
-                    .text_size(16.)
-                    .color(INK),
-                text(ed.line(l)).text_size(11.).color(hex(0x46372B)),
-            ]
-            .modify_style(|s| s.gap = 5.)
-            .pad(SpaceRole::Sm)
-            .radius(16.)
-            .background(hex(ed.color))
-            .min_height(108.)
-            .flex(1.)
-            .role(SemanticRole::Button)
-            .aria_label(format!("{title} · {state}"))
-            .on_press(move |_| activate(ed.game))
-        })
-        .collect::<Vec<_>>();
-    let mut iter = cards.into_iter();
-    let rows = std::iter::from_fn(|| {
-        let first = iter.next()?;
-        let second = iter.next().unwrap_or_else(|| empty().flex(1.));
-        Some(row![first, second].gap(SpaceRole::Sm))
-    })
-    .collect::<Vec<_>>();
-    column(rows).gap(SpaceRole::Sm).color(p.ink)
+/// One game row: icon, name, one-line rule, state chip. The whole row is the
+/// press target, labelled "{title} · {state}".
+fn game_row(ed: &'static Edition, state: State, l: Locale, p: Palette, open: Open) -> Component {
+    let title = shell::game_copy(ed.game, l).0;
+    let label = state.label(l);
+    row![
+        badge(ed, 52.),
+        col![
+            text(title)
+                .font_family("display")
+                .font_weight(800)
+                .text_size(17.)
+                .color(p.ink),
+            text(ed.line(l)).text_size(13.).color(p.muted).max_lines(1),
+        ]
+        .modify_style(|s| s.gap = 2.)
+        .flex(1.),
+        state.chip(l, p),
+    ]
+    .gap(SpaceRole::Md)
+    .cross_axis(CrossAxisAlignment::Center)
+    .pad(SpaceRole::Sm)
+    .min_height(72.)
+    .role(SemanticRole::Button)
+    .aria_label(format!("{title} · {label}"))
+    .on_press(move |_| open(ed.game))
+}
+
+fn section(title: &str, count: usize, l: Locale, p: Palette) -> Component {
+    row![
+        display(title, 21.).color(p.ink).flex(1.),
+        text(format!("{count} {}", l.t("games", "款", "款")))
+            .text_size(13.)
+            .font_weight(700)
+            .color(p.muted)
+    ]
+    .cross_axis(CrossAxisAlignment::Center)
+    .margin(keel::ui::EdgeInsets::only(4., 14., 4., 0.))
+}
+
+fn shelf(l: Locale, p: Palette, state: impl Fn(Game) -> State, open: Open) -> Vec<Component> {
+    let mut out = Vec::new();
+    for filter in [
+        Filter::Words,
+        Filter::Logic,
+        Filter::Numbers,
+        Filter::Spatial,
+    ] {
+        let games: Vec<_> = EDITIONS.iter().filter(|ed| ed.filter == filter).collect();
+        out.push(section(filter.label(l), games.len(), l, p));
+        out.push(
+            p.group(
+                games
+                    .into_iter()
+                    .map(|ed| game_row(ed, state(ed.game), l, p, open.clone()))
+                    .collect(),
+            ),
+        );
+    }
+    out
+}
+
+fn progress_bar(done: usize, total: usize, p: Palette) -> Component {
+    let done = done.min(total);
+    let fill = if done == 0 {
+        empty()
+    } else {
+        empty()
+            .flex(done as f32)
+            .height(8.)
+            .radius(4.)
+            .background(hex(0xF4B42A))
+    };
+    let rest = if done == total {
+        empty()
+    } else {
+        empty().flex((total - done) as f32).height(8.)
+    };
+    row![fill, rest]
+        .height(8.)
+        .radius(4.)
+        .background(p.tray)
+        .clip(true)
 }
 
 pub(super) struct Today<'a> {
     pub journal: &'a Journal,
     pub status: &'a Snapshot,
     pub day: NaiveDate,
-    pub filter: Signal<Filter, Write>,
-    pub current: Filter,
     pub open: Open,
 }
 
@@ -365,92 +450,105 @@ pub(super) fn today(v: Today<'_>, l: Locale, p: Palette) -> Component {
         .unwrap_or_else(|| v.journal.daily_count(v.day));
     let title = shell::game_copy(ed.game, l).0;
     let spot = v.open.clone();
-    let open = state_text(v.journal, v.status, v.day, ed.game, l);
-    let minutes = format!("~{} {}", ed.mins, l.t("min", "分鐘", "分钟"));
-    let filters = keel::ui::row(
-        Filter::ALL
-            .into_iter()
-            .map(|f| {
-                p.pill(f.label(l), f == v.current)
-                    .text_size(12.)
-                    .flex(1.)
-                    .on_press(move |_| v.filter.set(f))
-            })
-            .collect::<Vec<_>>(),
-    )
-    .modify_style(|s| s.gap = 5.);
-    col![
+    let hero_state = state(v.journal, v.status, v.day, ed.game);
+    let solved = Game::ALL
+        .into_iter()
+        .filter(|&g| matches!(state(v.journal, v.status, v.day, g), State::Solved(_)))
+        .count();
+    let hero_cta = match hero_state {
+        State::Play => l.t("Play", "開始", "开始").to_string(),
+        other => other.label(l),
+    };
+    let header = row![
+        col![
+            p.eyebrow(long_date(v.day, l)),
+            display(l.t("Today", "今日", "今日"), 36.).color(p.ink)
+        ]
+        .flex(1.),
+        streak_badge(v.status.streak.unwrap_or_default(), p),
+    ]
+    .cross_axis(CrossAxisAlignment::End);
+    let hero = col![
+        row![
+            text(l.t("TODAY'S PICK", "今日推介", "今日推荐"))
+                .text_size(12.)
+                .font_weight(800)
+                .color(INK.with_alpha(0.72)),
+            text(format!("· {} {}", ed.mins, l.t("min", "分鐘", "分钟")))
+                .text_size(12.)
+                .font_weight(800)
+                .color(INK.with_alpha(0.72)),
+        ]
+        .gap(SpaceRole::Xs),
         row![
             col![
-                text(date_string(v.day, l))
-                    .text_size(13.)
-                    .font_weight(800)
-                    .color(p.muted),
-                display(l.t("Today", "今日", "今日"), 37.)
-            ],
-            row![
-                streak_badge(v.status.streak.unwrap_or_default()),
-                progress_ring(picks, p)
+                display(title, 34.).color(INK),
+                text(ed.line(l)).text_size(15.).color(INK.with_alpha(0.78)),
             ]
-            .gap(SpaceRole::Sm)
-            .cross_axis(CrossAxisAlignment::Center)
+            .modify_style(|s| s.gap = 2.)
+            .flex(1.),
+            art(ed, 17.),
         ]
-        .main_axis(MainAxisAlignment::SpaceBetween)
+        .gap(SpaceRole::Md)
         .cross_axis(CrossAxisAlignment::Center),
-        col![
-            row![
-                text(l.t("Today's Spotlight", "今日焦點", "今日焦点"))
-                    .font_weight(800)
-                    .text_size(13.)
-                    .color(INK),
-                text(minutes)
-                    .text_size(12.)
-                    .font_weight(700)
-                    .color(INK)
-                    .pad(SpaceRole::Xs)
-                    .radius(8.)
-                    .background(hex(0xFCF7EB))
-            ]
-            .main_axis(MainAxisAlignment::SpaceBetween)
-            .cross_axis(CrossAxisAlignment::Center),
-            row![
-                col![
-                    display(title, 32.).color(INK),
-                    text(ed.line(l)).color(hex(0x46372B)).text_size(13.)
-                ]
-                .flex(1.),
-                art(ed, 18.)
-            ]
-            .gap(SpaceRole::Sm)
-            .cross_axis(CrossAxisAlignment::Center),
-            primary(&open)
-                .aria_label(format!("{title} · {open} · Spotlight"))
-                .on_press(move |_| spot(ed.game)),
+        row![
+            text(hero_cta.clone())
+                .font_weight(800)
+                .text_size(16.)
+                .color(hex(0xF7F4EE)),
+            icon("hero-go", Icon::Forward, 18., hex(0xF7F4EE)),
         ]
-        .gap(SpaceRole::Sm)
-        .pad(SpaceRole::Md)
-        .radius(22.)
-        .background(hex(ed.color)),
-        text(l.t(
-            "Pick any 3 daily games for free. Starting a new daily uses a pick.",
-            "每日免費任選三款，開始新挑戰會使用一次名額。",
-            "每日免费任选三款，开始新挑战会使用一次名额。"
-        ))
-        .text_size(12.)
-        .color(p.muted),
-        filters,
-        display(l.t("The puzzle shelf", "益智遊戲", "益智游戏"), 22.),
-        cards(
-            EDITIONS
-                .iter()
-                .filter(|ed| v.current == Filter::All || v.current == ed.filter),
-            l,
-            p,
-            |game| state_text(v.journal, v.status, v.day, game, l),
-            v.open
-        ),
+        .gap(SpaceRole::Xs)
+        .cross_axis(CrossAxisAlignment::Center)
+        .main_axis(MainAxisAlignment::Center)
+        .height(50.)
+        .radius(25.)
+        .background(INK),
+    ]
+    .gap(SpaceRole::Md)
+    .pad(SpaceRole::Lg)
+    .radius(28.)
+    .background(hex(ed.color))
+    .role(SemanticRole::Button)
+    .aria_label(format!("{title} · {hero_cta} · Spotlight"))
+    .on_press(move |_| spot(ed.game));
+    let summary = col![
+        row![
+            text(format!(
+                "{solved} {} 19 {}",
+                l.t("of", "/", "/"),
+                l.t("solved today", "今日已解", "今日已解")
+            ))
+            .font_weight(800)
+            .text_size(15.)
+            .tabular_numbers(true)
+            .color(p.ink)
+            .flex(1.),
+            text(format!(
+                "{} {}",
+                3u8.saturating_sub(picks),
+                l.t("free picks left", "次免費名額", "次免费名额")
+            ))
+            .text_size(13.)
+            .font_weight(700)
+            .color(p.muted)
+            .aria_label(format!("{picks} of 3 free daily picks used")),
+        ]
+        .cross_axis(CrossAxisAlignment::Center),
+        progress_bar(solved, 19, p),
     ]
     .gap(SpaceRole::Sm)
+    .pad(SpaceRole::Md)
+    .radius(22.)
+    .background(p.card);
+    let mut parts = vec![header, hero, summary];
+    parts.extend(shelf(
+        l,
+        p,
+        |game| state(v.journal, v.status, v.day, game),
+        v.open,
+    ));
+    column(parts).gap(SpaceRole::Md)
 }
 
 pub(super) fn tabs(
@@ -460,9 +558,13 @@ pub(super) fn tabs(
     p: Palette,
 ) -> Component {
     let tabs = [
-        (Screen::Today, "▦", l.t("Today", "今日", "今日")),
-        (Screen::Archive, "▤", l.t("Archive", "檔案", "档案")),
-        (Screen::Stats, "▥", l.t("Stats", "紀錄", "记录")),
+        (Screen::Today, Icon::Today, l.t("Today", "今日", "今日")),
+        (
+            Screen::Archive,
+            Icon::Archive,
+            l.t("Archive", "檔案", "档案"),
+        ),
+        (Screen::Stats, Icon::Stats, l.t("Stats", "紀錄", "记录")),
     ];
     col![
         empty().height(1.).background(p.line),
@@ -473,41 +575,41 @@ pub(super) fn tabs(
                         current == key || (key == Screen::Stats && current == Screen::Account);
                     let ink = if selected { p.ink } else { p.muted };
                     col![
-                        text(glyph).font_weight(800).text_size(16.).color(ink),
+                        icon(&format!("tab-{label}"), glyph, 24., ink),
                         text(label).text_size(11.).font_weight(800).color(ink)
                     ]
                     .cross_axis(CrossAxisAlignment::Center)
                     .main_axis(MainAxisAlignment::Center)
-                    .height(50.)
+                    .modify_style(|s| s.gap = 3.)
+                    .height(54.)
                     .flex(1.)
-                    .radius(14.)
-                    .background(if selected { p.tray } else { p.paper })
-                    .color(if selected { p.ink } else { p.muted })
                     .role(SemanticRole::Button)
                     .aria_label(label)
+                    .aria_pressed(keel::ui::Checked::from_bool(selected))
                     .on_press(move |_| next.set(key))
                 })
                 .collect::<Vec<_>>()
         )
         .pad(SpaceRole::Xs)
-        .gap(SpaceRole::Sm)
     ]
-    .background(p.paper)
+    .background(p.card)
 }
 
-pub(super) struct Archive {
+pub(super) struct Archive<'a> {
     pub today: NaiveDate,
     pub selection: Signal<Option<NaiveDate>, Write>,
     pub day: Option<NaiveDate>,
+    pub journal: &'a Journal,
     pub open: Open,
     pub plus: Rc<dyn Fn()>,
 }
 
-pub(super) fn archive(view: Archive, l: Locale, p: Palette) -> Component {
+pub(super) fn archive(view: Archive<'_>, l: Locale, p: Palette) -> Component {
     let Archive {
         today,
         selection,
         day,
+        journal,
         open,
         plus,
     } = view;
@@ -532,72 +634,137 @@ pub(super) fn archive(view: Archive, l: Locale, p: Palette) -> Component {
     let mut cells = vec![];
     if let Some(date) = dates.first() {
         for _ in 0..date.weekday().num_days_from_monday() {
-            cells.push(empty().flex(1.));
+            cells.push(empty().flex(1.).height(44.));
         }
     }
     cells.extend(dates.into_iter().map(|date| {
         let active = day == Some(date);
-        p.control(date.day().to_string())
-            .text_size(13.)
-            .flex(1.)
-            .aria_label(date_string(date, l))
-            .background(if active { AMBER } else { p.tray })
-            .color(if active { INK } else { p.ink })
-            .on_press(move |_| selection.set(Some(date)))
+        let played = Game::ALL.into_iter().any(|g| journal.has_practice(date, g));
+        let (fill, ink) = if active {
+            (p.ink, p.paper)
+        } else {
+            (Srgba::rgb(0., 0., 0.).with_alpha(0.), p.ink)
+        };
+        col![
+            text(date.day().to_string())
+                .text_size(16.)
+                .font_weight(if active { 800 } else { 600 })
+                .tabular_numbers(true)
+                .color(ink),
+            empty()
+                .width(5.)
+                .height(5.)
+                .radius(2.5)
+                .background(if played {
+                    hex(0xF4B42A)
+                } else {
+                    Srgba::rgb(0., 0., 0.).with_alpha(0.)
+                }),
+        ]
+        .modify_style(|s| s.gap = 1.)
+        .cross_axis(CrossAxisAlignment::Center)
+        .main_axis(MainAxisAlignment::Center)
+        .height(44.)
+        .flex(1.)
+        .radius(22.)
+        .background(fill)
+        .role(SemanticRole::Button)
+        .aria_label(date_string(date, l))
+        .aria_pressed(keel::ui::Checked::from_bool(active))
+        .on_press(move |_| selection.set(Some(date)))
     }));
     while cells.len() % 7 != 0 {
-        cells.push(empty().flex(1.));
+        cells.push(empty().flex(1.).height(44.));
     }
-    let mut rows = vec![keel::ui::row(["M", "T", "W", "T", "F", "S", "S"].map(
-        |d| {
-            text(d)
-                .flex(1.)
-                .text_align(TextAlign::Center)
-                .text_size(11.)
-                .color(p.muted)
-        },
-    ))];
+    let week = match l {
+        Locale::En => ["M", "T", "W", "T", "F", "S", "S"],
+        _ => ["一", "二", "三", "四", "五", "六", "日"],
+    };
+    let mut rows = vec![keel::ui::row(week.map(|d| {
+        text(d)
+            .flex(1.)
+            .text_align(TextAlign::Center)
+            .text_size(12.)
+            .font_weight(700)
+            .color(p.muted)
+    }))];
     let mut cells = cells.into_iter().peekable();
     while cells.peek().is_some() {
         rows.push(
-            keel::ui::row(cells.by_ref().take(7).collect::<Vec<_>>()).modify_style(|s| s.gap = 4.),
+            keel::ui::row(cells.by_ref().take(7).collect::<Vec<_>>()).modify_style(|s| s.gap = 2.),
         );
     }
-    let plans = primary(l.t("Explore Tryit Plus", "探索 Tryit Plus", "探索 Tryit Plus"))
-        .on_press(move |_| plus());
-    col![
-        display(l.t("Archive", "檔案", "档案"), 37.),
-        text(period).font_weight(800).color(p.ink),
-        text(l.t(
-            "Choose a date to play its practice set.",
-            "選擇日期，即可玩當天的練習版。",
-            "选择日期，即可玩当天的练习版。"
-        ))
-        .color(p.muted),
-        column(rows).gap(SpaceRole::Xs),
-        plans,
-        match day {
-            Some(date) => col![
-                display(date_string(date, l), 23.),
-                text(l.t(
-                    "Practice editions work offline and don't count toward your daily streak.",
-                    "練習版可離線遊玩，不計入每日連勝。",
-                    "练习版可离线游玩，不计入每日连胜。"
-                ))
-                .color(p.muted),
-                cards(
-                    EDITIONS.iter(),
-                    l,
-                    p,
-                    |_| l.t("Practice", "練習", "练习").into(),
-                    open
-                )
-            ]
-            .gap(SpaceRole::Sm),
-            None => empty(),
-        }
+    let calendar = col![
+        text(period).font_weight(800).text_size(15.).color(p.ink),
+        column(rows).modify_style(|s| s.gap = 4.),
     ]
-    .gap(SpaceRole::Md)
+    .gap(SpaceRole::Sm)
+    .pad(SpaceRole::Md)
+    .radius(22.)
+    .background(p.card);
+    let plus = row![
+        col![
+            text("Tryit Plus")
+                .font_weight(800)
+                .text_size(16.)
+                .color(INK),
+            text(l.t(
+                "Every daily, every day. No ads, ever.",
+                "每日所有謎題，永不賣廣告。",
+                "每日全部谜题，永无广告。"
+            ))
+            .text_size(13.)
+            .color(INK.with_alpha(0.78)),
+        ]
+        .modify_style(|s| s.gap = 2.)
+        .flex(1.),
+        icon("plus-go", Icon::Forward, 20., INK),
+    ]
+    .cross_axis(CrossAxisAlignment::Center)
+    .pad(SpaceRole::Md)
+    .radius(22.)
+    .background(hex(0xF4B42A))
+    .role(SemanticRole::Button)
+    .aria_label(l.t("Explore Tryit Plus", "探索 Tryit Plus", "探索 Tryit Plus"))
+    .on_press(move |_| plus());
+    let mut parts = vec![
+        col![
+            p.eyebrow(l.t("Past 30 days", "過去 30 日", "过去 30 天")),
+            display(l.t("Archive", "檔案", "档案"), 36.).color(p.ink),
+        ],
+        calendar,
+    ];
+    match day {
+        Some(date) => {
+            parts.push(
+                col![
+                    display(date_string(date, l), 22.).color(p.ink),
+                    text(l.t(
+                        "Practice editions work offline and don't affect your streak.",
+                        "練習版可離線遊玩，不影響連勝。",
+                        "练习版可离线游玩，不影响连胜。"
+                    ))
+                    .text_size(13.)
+                    .color(p.muted),
+                ]
+                .modify_style(|s| s.gap = 2.)
+                .margin(keel::ui::EdgeInsets::only(4., 6., 4., 0.)),
+            );
+            parts.extend(shelf(l, p, |_| State::Practice, open));
+        }
+        None => parts.push(
+            text(l.t(
+                "Choose a date to play its practice set.",
+                "選擇日期，即可玩當天的練習版。",
+                "选择日期，即可玩当天的练习版。",
+            ))
+            .text_size(14.)
+            .color(p.muted)
+            .text_align(TextAlign::Center),
+        ),
+    }
+    parts.push(plus);
+    column(parts).gap(SpaceRole::Md)
 }
 
 pub(super) fn preview(game: Game) -> Component {
@@ -605,38 +772,70 @@ pub(super) fn preview(game: Game) -> Component {
         .iter()
         .find(|ed| ed.game == game)
         .map_or_else(empty, |ed| {
-            col![art(ed, 27.)]
-                .pad(SpaceRole::Md)
-                .radius(20.)
+            col![art(ed, 28.)]
+                .pad(SpaceRole::Lg)
+                .radius(28.)
                 .background(hex(ed.color))
                 .cross_axis(CrossAxisAlignment::Center)
         })
 }
 
-pub(super) fn stats(status: &Snapshot, offline_streak: u32, l: Locale, p: Palette) -> Component {
-    let records = status.records.as_ref();
-    let summary = col![
-        text(l.t("DAILY STREAK", "每日連勝", "每日连胜"))
+fn tile_stat(value: String, label: &str, p: Palette) -> Component {
+    col![
+        text(value)
+            .font_family("display")
             .font_weight(800)
-            .text_size(12.)
-            .color(INK),
-        row![
-            streak_badge(status.streak.unwrap_or_default()),
-            text(l.t("days in a row", "日連勝", "天连胜")).color(INK)
-        ]
-        .cross_axis(CrossAxisAlignment::Center)
-        .gap(SpaceRole::Sm),
-        text(format!(
-            "{} · {offline_streak}",
-            l.t("Practice streak", "練習連勝", "练习连胜")
-        ))
-        .text_size(12.)
-        .color(INK),
+            .text_size(28.)
+            .tabular_numbers(true)
+            .color(p.ink),
+        text(label.to_string())
+            .text_size(13.)
+            .font_weight(700)
+            .color(p.muted),
     ]
-    .gap(SpaceRole::Xs)
+    .modify_style(|s| s.gap = 2.)
     .pad(SpaceRole::Md)
-    .radius(20.)
-    .background(hex(0xF5CB6D));
+    .flex(1.)
+    .radius(22.)
+    .background(p.card)
+}
+
+pub(super) struct Summary {
+    pub practice_streak: u32,
+    pub solved_today: usize,
+}
+
+pub(super) fn stats(status: &Snapshot, summary: Summary, l: Locale, p: Palette) -> Component {
+    let records = status.records.as_ref();
+    let streak = status.streak.unwrap_or_default();
+    let hero = row![
+        col![
+            text(l.t("DAILY STREAK", "每日連勝", "每日连胜"))
+                .font_weight(800)
+                .text_size(12.)
+                .color(INK.with_alpha(0.72)),
+            row![
+                display(streak.to_string(), 54.).color(INK),
+                text(if streak == 1 {
+                    l.t("day", "日", "天")
+                } else {
+                    l.t("days", "日", "天")
+                })
+                .font_weight(800)
+                .text_size(17.)
+                .color(INK)
+            ]
+            .gap(SpaceRole::Xs)
+            .cross_axis(CrossAxisAlignment::End),
+        ]
+        .flex(1.),
+        flame("stats-flame", 64., hex(0xC4470F), hex(0xFFE08A)),
+    ]
+    .cross_axis(CrossAxisAlignment::Center)
+    .pad(SpaceRole::Lg)
+    .radius(28.)
+    .background(hex(0xF4B42A))
+    .aria_label(format!("{streak} day streak"));
     let items = records
         .and_then(|r| r["games"].as_array())
         .into_iter()
@@ -646,32 +845,65 @@ pub(super) fn stats(status: &Snapshot, offline_streak: u32, l: Locale, p: Palett
                 .into_iter()
                 .find(|g| r["gameSlug"].as_str() == Some(g.slug()))?;
             let best = r["bestScore"].as_u64()?;
+            let ed = EDITIONS.iter().find(|ed| ed.game == game)?;
             Some(
                 row![
-                    text(shell::game_copy(game, l).0).font_weight(700),
-                    text(best.to_string()).font_weight(800)
+                    badge(ed, 36.),
+                    text(shell::game_copy(game, l).0)
+                        .font_weight(700)
+                        .color(p.ink)
+                        .flex(1.),
+                    text(best.to_string())
+                        .font_weight(800)
+                        .tabular_numbers(true)
+                        .color(p.ink)
                 ]
-                .main_axis(MainAxisAlignment::SpaceBetween)
-                .pad(SpaceRole::Sm)
-                .radius(10.)
-                .background(p.tray),
+                .gap(SpaceRole::Md)
+                .cross_axis(CrossAxisAlignment::Center)
+                .pad(SpaceRole::Sm),
             )
         })
         .collect::<Vec<_>>();
     col![
-        display(l.t("Stats", "紀錄", "记录"), 37.),
-        summary,
-        display(l.t("Personal bests", "個人最佳", "个人最佳"), 23.),
+        display(l.t("Stats", "紀錄", "记录"), 36.).color(p.ink),
+        hero,
+        row![
+            tile_stat(
+                format!("{}/19", summary.solved_today),
+                l.t("Solved today", "今日已解", "今日已解"),
+                p
+            ),
+            tile_stat(
+                summary.practice_streak.to_string(),
+                l.t("Practice streak", "練習連勝", "练习连胜"),
+                p
+            ),
+        ]
+        .gap(SpaceRole::Sm),
+        display(l.t("Personal bests", "個人最佳", "个人最佳"), 21.)
+            .color(p.ink)
+            .margin(keel::ui::EdgeInsets::only(4., 8., 4., 0.)),
         if items.is_empty() {
             text(l.t(
                 "Finish a daily puzzle to start your record.",
                 "完成每日謎題，開始建立紀錄。",
                 "完成每日谜题，开始建立记录。",
             ))
+            .text_size(14.)
             .color(p.muted)
+            .pad(SpaceRole::Md)
+            .radius(22.)
+            .background(p.card)
         } else {
-            column(items).gap(SpaceRole::Xs)
+            p.group(items)
         }
     ]
-    .gap(SpaceRole::Sm)
+    .gap(SpaceRole::Md)
+}
+
+pub(super) fn solved_today(journal: &Journal, status: &Snapshot, day: NaiveDate) -> usize {
+    Game::ALL
+        .into_iter()
+        .filter(|&g| matches!(state(journal, status, day, g), State::Solved(_)))
+        .count()
 }
