@@ -698,6 +698,24 @@ fn title_surface_with(
             let email = signal(String::new());
             let otp = signal(String::new());
             let archive_day = signal(None::<chrono::NaiveDate>);
+            let plan = signal(String::from("tryit_plus_annual"));
+            // Pushed screens stack above a tab root; Back pops to the previous one.
+            let trail = Rc::new(RefCell::new(vec![Screen::Today]));
+            {
+                let trail = trail.clone();
+                keel::ui::effect(
+                    move || tab.get(),
+                    move |screen| {
+                        let mut trail = trail.borrow_mut();
+                        if screen.is_root() {
+                            trail.clear();
+                        } else if let Some(i) = trail.iter().position(|s| *s == screen) {
+                            trail.truncate(i);
+                        }
+                        trail.push(screen);
+                    },
+                );
+            }
             let snapshot = world.select(|world| {
                 world
                     .resource::<Native>()
@@ -802,7 +820,7 @@ fn title_surface_with(
                         prefs.get(),
                         style.get(),
                         snapshot.get(),
-                        archive_day.get(),
+                        (archive_day.get(), plan.get()),
                         (
                             b.revision.get(),
                             b.selected.get(),
@@ -826,7 +844,7 @@ fn title_surface_with(
                     pref,
                     system_dark,
                     status,
-                    picked_day,
+                    (picked_day, _),
                     (_, _, _, pending, _, _, _, _, _, _),
                 )| {
                     let l = pref.locale;
@@ -842,6 +860,7 @@ fn title_surface_with(
                         let open_online = b.clone();
                         let open_local = b.clone();
                         let state = model.borrow();
+                        let mut bar = None;
                         let (id, body) = match route {
                             Screen::Today => (
                                 "today",
@@ -885,63 +904,82 @@ fn title_surface_with(
                             }
                             Screen::Stats => (
                                 "stats",
-                                col![
-                                    editorial::stats(
-                                        &status,
-                                        editorial::Summary {
-                                            practice_streak: state.journal.streak(today),
-                                            solved_today: editorial::solved_today(
-                                                &state.journal,
-                                                &status,
-                                                today
-                                            ),
-                                        },
-                                        l,
-                                        p
+                                editorial::stats(
+                                    &status,
+                                    editorial::Summary {
+                                        practice_streak: state.journal.streak(today),
+                                        solved_today: editorial::solved_today(
+                                            &state.journal,
+                                            &status,
+                                            today,
+                                        ),
+                                    },
+                                    l,
+                                    p,
+                                    tab,
+                                ),
+                            ),
+                            pushed => {
+                                let trail = trail.clone();
+                                let ctx = shell::Ctx {
+                                    screen: tab,
+                                    back: Rc::new(move || {
+                                        let back = trail
+                                            .borrow()
+                                            .iter()
+                                            .rev()
+                                            .nth(1)
+                                            .copied()
+                                            .unwrap_or(Screen::Stats);
+                                        tab.set(back);
+                                    }),
+                                    prefs,
+                                    current: pref,
+                                    snapshot: &status,
+                                    world: world.clone(),
+                                    email,
+                                    otp,
+                                    plan,
+                                    p,
+                                };
+                                let (id, title, body) = match pushed {
+                                    Screen::Settings => (
+                                        "settings",
+                                        l.t("Settings", "設定", "设置"),
+                                        shell::settings(&ctx),
                                     ),
-                                    shell::settings(
-                                        tab,
-                                        prefs,
-                                        pref,
-                                        &status,
-                                        world.clone(),
-                                        email,
-                                        otp
-                                    )
-                                ]
-                                .gap(SpaceRole::Lg),
-                            ),
-                            Screen::Account => (
-                                "account",
-                                col![
-                                    p.control(l.t("‹ Back to Stats", "‹ 返回紀錄", "‹ 返回记录"))
-                                        .on_press(move |_| tab.set(Screen::Stats)),
-                                    shell::account(tab, l, &status, world.clone(), email, otp),
-                                ]
-                                .gap(SpaceRole::Md),
-                            ),
-                            Screen::Delete => {
-                                ("delete", shell::delete(tab, l, &status, world.clone()))
-                            }
-                            Screen::Paywall => {
-                                ("plus", shell::paywall(tab, l, &status, world.clone()))
+                                    Screen::Account => (
+                                        "account",
+                                        l.t("Account", "帳戶", "账户"),
+                                        shell::account(&ctx),
+                                    ),
+                                    Screen::Delete => (
+                                        "delete",
+                                        l.t("Delete Account", "刪除帳戶", "删除账户"),
+                                        shell::delete(&ctx),
+                                    ),
+                                    _ => ("plus", "Tryit Plus", shell::paywall(&ctx)),
+                                };
+                                bar = Some(shell::bar(title, l, p, ctx.back.clone()));
+                                (id, body)
                             }
                         };
-                        let message = if matches!(
-                            route,
-                            Screen::Stats | Screen::Paywall | Screen::Account | Screen::Delete
-                        ) && !status.message.is_empty()
-                        {
-                            text(status.message)
-                                .role(SemanticRole::Status)
-                                .text_size(13.)
-                                .pad(SpaceRole::Sm)
-                                .background(p.tray)
-                                .radius(10.)
+                        let message = if !route.is_root() || route == Screen::Stats {
+                            if status.message.is_empty() {
+                                empty()
+                            } else {
+                                text(status.message)
+                                    .role(SemanticRole::Status)
+                                    .text_size(13.)
+                                    .pad(SpaceRole::Sm)
+                                    .background(p.tray)
+                                    .radius(10.)
+                            }
                         } else {
                             empty()
                         };
                         col![
+                            bar.unwrap_or_else(empty),
                             scroll(
                                 id,
                                 0.,
@@ -949,13 +987,13 @@ fn title_surface_with(
                                     col![
                                         message,
                                         body,
-                                        if route == Screen::Stats {
-                                            empty().height(28.)
-                                        } else {
+                                        if route == Screen::Today || route == Screen::Archive {
                                             empty()
+                                        } else {
+                                            empty().height(28.)
                                         }
                                     ]
-                                    .gap(SpaceRole::Xs)
+                                    .gap(SpaceRole::Sm)
                                     .pad(SpaceRole::Md)
                                 ]
                             )
