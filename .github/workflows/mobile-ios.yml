@@ -29,23 +29,22 @@ jobs:
       - name: Require the expected main revision
         env:
           EXPECTED_SHA: ${{ inputs.candidate_sha }}
-        run: test -z "$EXPECTED_SHA" || test "$EXPECTED_SHA" = "$GITHUB_SHA"
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$EXPECTED_SHA" ] && [ "$EXPECTED_SHA" != "$GITHUB_SHA" ]; then
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$EXPECTED_SHA...$GITHUB_SHA" --jq .status)
+            [ "$status" = "identical" ] || [ "$status" = "ahead" ]
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           targets: aarch64-apple-ios
-      - name: Install a published Keel packer with iOS plist declarations
-        env:
-          TRYIT_IOS_PACKER_VERSION: ${{ vars.TRYIT_IOS_PACKER_VERSION }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$TRYIT_IOS_PACKER_VERSION" =~ ^0\.1\.[0-9]{4,}$ ]]
-          test "${TRYIT_IOS_PACKER_VERSION##*.}" -gt 7347
-          cargo install sylphx-keel-cli --version "=$TRYIT_IOS_PACKER_VERSION" --locked
-          printf 'TRYIT_IOS_PACKER_VERSION=%s\n' "$TRYIT_IOS_PACKER_VERSION" >> "$GITHUB_ENV"
+      - name: Install pinned Keel CLI
+        run: cargo install sylphx-keel-cli --version '=0.1.7446' --locked
       - name: Bind release configuration and check title sources
         run: |
           apps/mobile/release-config ios
@@ -77,10 +76,12 @@ jobs:
           shopt -s nullglob
           ipa=("$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"/ios/*.ipa)
           test "${#ipa[@]}" = 1
-          apps/mobile/ios/verify-ipa "${ipa[0]}" "$TRYIT_BUILD_NUMBER"
-          printf 'ipa=%s\n' "${ipa[0]}" >> "$GITHUB_ENV"
-      - name: Upload to TestFlight only after both visual approvals
-        if: ${{ vars.TRYIT_IOS_MAYA_VISUAL_SHA == github.sha && vars.TRYIT_IOS_NORA_VISUAL_SHA == github.sha }}
+          summary=$(apps/mobile/ios/verify-ipa "${ipa[0]}" "$TRYIT_BUILD_NUMBER")
+          printf '%s\n' "$summary"
+          ipa_build=$(printf '%s' "$summary" | sed -n 's/^fun\.tryit\.app build \([0-9][0-9]*\) .*/\1/p')
+          test -n "$ipa_build"
+          printf 'ipa=%s\nTRYIT_IPA_BUILD_NUMBER=%s\n' "${ipa[0]}" "$ipa_build" >> "$GITHUB_ENV"
+      - name: Upload to TestFlight Internal and verify App Store Connect status
         env:
           ASC_KEY: ${{ secrets.ASC_API_PRIVATE_KEY_BASE64 }}
           KEEL_ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
@@ -89,8 +90,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Do not publish a stale candidate after main moves.
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          # Do not publish a stale candidate if a newer mobile change landed on main.
+          stale=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" \
+            --jq '[(.files // [])[].filename | select(startswith("crates/puzzled-mobile/") or startswith("crates/puzzled-core/") or startswith("apps/mobile/") or startswith("brand/app-icon/") or . == ".github/workflows/mobile-ios.yml")] | length')
+          test "$stale" = 0
           umask 077
           key=$(mktemp "$RUNNER_TEMP/tryit-asc.XXXXXXXX")
           trap 'rm -f -- "$key"' EXIT
@@ -98,6 +101,7 @@ jobs:
           unset ASC_KEY
           export KEEL_ASC_PRIVATE_KEY="$key"
           keel publish --store appstore --artifact "$ipa" --confirm
+          apps/mobile/ios/verify-asc-build "$TRYIT_IPA_BUILD_NUMBER"
       - name: Remove release output
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/tryit-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"

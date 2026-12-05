@@ -20,8 +20,7 @@ concurrency:
 
 jobs:
   android:
-    # The Play App Signing fingerprint is supplied after Play enrolment.
-    if: github.ref == 'refs/heads/main' && vars.ANDROID_PLAY_APP_SIGNING_SHA256 != ''
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || 'sylphx-linux-standard' }}
     timeout-minutes: 60
     env:
@@ -63,7 +62,7 @@ jobs:
             "$sdk" "$sdk" "$sdk/ndk/29.0.14206865" >> "$GITHUB_ENV"
       - name: Install pinned Keel and check title sources
         run: |
-          cargo install sylphx-keel-cli --version '=0.1.7347' --locked
+          cargo install sylphx-keel-cli --version '=0.1.7446' --locked
           apps/mobile/pack android --preflight
       - name: Build and verify signed Play bundle
         env:

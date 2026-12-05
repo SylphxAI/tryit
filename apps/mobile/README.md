@@ -7,7 +7,7 @@ Archive offers a 30-day calendar and separately labelled offline practice. The c
 ## Check the app
 
 ```sh
-CARGO_BUILD_JOBS=2 cargo install sylphx-keel-cli --version '=0.1.7347' --locked
+CARGO_BUILD_JOBS=2 cargo install sylphx-keel-cli --version '=0.1.7446' --locked
 CARGO_BUILD_JOBS=2 cargo test --locked --manifest-path crates/puzzled-mobile/Cargo.toml
 CARGO_BUILD_JOBS=2 cargo clippy --locked --manifest-path crates/puzzled-mobile/Cargo.toml --all-targets -- -D warnings
 apps/mobile/pack ios --preflight

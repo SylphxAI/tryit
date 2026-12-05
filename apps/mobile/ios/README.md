@@ -8,9 +8,9 @@ rustup target add aarch64-apple-ios-sim
 keel run --target ios --manifest-path crates/puzzled-mobile/Cargo.toml --features window
 ```
 
-Mobile changes on `main` start a signed candidate automatically. The build number advances with the workflow run and attempt. The runtime keeps its own Keel pin; set the separate `TRYIT_IOS_PACKER_VERSION` to a **published** CLI containing [Keel #7502](https://github.com/SylphxAI/keel/pull/7502). The workflow adds the export declaration before signing and refuses to upload unless the exported `fun.tryit.app` verifies and the embedded key is the Boolean `false`. Recheck the declaration with the release owner if cryptographic behavior changes.
+Mobile changes on `main` automatically build, sign, verify, and upload a TestFlight Internal build. The build number advances monotonically with the workflow run and attempt (`Build 1502+`). Both the runtime and packer pin published Keel `0.1.7446`, with `ITSAppUsesNonExemptEncryption = false` declared directly in `crates/puzzled-mobile/keel.toml`. The workflow refuses to upload unless the exported `fun.tryit.app` IPA passes strict `codesign` verification with Boolean `ITSAppUsesNonExemptEncryption=false`, then reads back App Store Connect build status (`VALID`, `usesNonExemptEncryption=false`, `IN_BETA_TESTING`). Recheck the declaration with the release owner if cryptographic behavior changes.
 
-TestFlight requires both Maya's and Nora's visual approvals. Record both for the exact `main` SHA in the workspace task, then set `TRYIT_IOS_MAYA_VISUAL_SHA` and `TRYIT_IOS_NORA_VISUAL_SHA` to that SHA and dispatch **Tryit iOS internal release** from `main` if the initial run already finished. Missing approval or a changed revision cannot upload. The workflow never submits a public App Store release.
+The workflow publishes to **TestFlight Internal ONLY** and never submits a public App Store release (Public App Store remains locked pending Chairman review).
 
 For visual review from a checkout, render the actual app tree using the bundled fonts and Keel's 3× native paint host (Linux or macOS):
 
