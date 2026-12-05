@@ -52,6 +52,8 @@ impl Apple {
         if jws.len() > 32768 {
             return Err(StoreError::Invalid);
         }
+        // External protocol boundary: App Store Server JWS is ES256 (P-256)
+        // with an x5c chain to Apple Root CA G3; the algorithm is Apple's.
         let hdr = decode_header(jws).map_err(invalid)?;
         let Some(chain) = hdr
             .x5c

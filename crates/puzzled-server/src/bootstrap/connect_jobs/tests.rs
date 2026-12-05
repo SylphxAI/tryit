@@ -11,7 +11,8 @@ use uuid::Uuid;
 #[test]
 fn tryit_win_back_copy_uses_signed_opt_out_and_configured_origin() -> Result<(), String> {
     const ISSUED: i64 = 1_700_000_000_000;
-    const TOKEN: &str = "00000000-0000-0000-0000-000000000001.loyw3v28.ce95d784698caad5";
+    const TOKEN: &str =
+        "00000000-0000-0000-0000-000000000001.loyw3v28.zpXXhGmMqtUKVzG-RcOYA52BmqhZu0wSYTbrgigwjjY";
     let tokens = UnsubscribeTokens::new("test-unsubscribe-key".into());
     let other_key = UnsubscribeTokens::new("wrong-key".into());
     let user_id = Uuid::from_u128(1);

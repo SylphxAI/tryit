@@ -931,7 +931,7 @@ jobs:
         run: |
           set -euo pipefail
           export FIXTURE_AUTH_TLS_DIR="$(mktemp -d "$RUNNER_TEMP/auth-tls.XXXXXXXX")"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 \
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj /CN=127.0.0.1 \
             -addext subjectAltName=IP:127.0.0.1 -keyout "$FIXTURE_AUTH_TLS_DIR/key.pem" -out "$FIXTURE_AUTH_TLS_DIR/cert.pem"
           export NODE_EXTRA_CA_CERTS="$FIXTURE_AUTH_TLS_DIR/cert.pem"
           bun scripts/serve-sign-in-fixture.ts > "$RUNNER_TEMP/fixture-auth.log" 2>&1 &

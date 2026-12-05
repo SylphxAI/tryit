@@ -75,6 +75,9 @@ impl PushSender for DirectVapidSender {
             .post(&subscription.endpoint)
             .header("TTL", "3600")
             .header("Content-Type", "application/octet-stream")
+            // External protocol boundary: RFC 8291 Web Push message encryption
+            // (ECDH P-256 + aes128gcm per RFC 8188) and RFC 8292 VAPID ES256
+            // are fixed by browser push services; not a local algorithm choice.
             .header("Content-Encoding", "aes128gcm");
         for (name, value) in encrypted.crypto_headers {
             request = request.header(name, value);
