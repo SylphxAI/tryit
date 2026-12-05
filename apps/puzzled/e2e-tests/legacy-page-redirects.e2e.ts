@@ -208,7 +208,9 @@ test('account billing deep links 308 permanently to canonical subscription setti
 
 	const jaCanonicalGuest = await request.get(`/ja/settings/subscription${query}`, options)
 	expect(jaCanonicalGuest.status()).toBe(302)
-	expect(jaCanonicalGuest.headers().location).toBe('/ja/sign-in?next=%2Fja%2Fsettings%2Fsubscription')
+	expect(jaCanonicalGuest.headers().location).toBe(
+		'/ja/sign-in?next=%2Fja%2Fsettings%2Fsubscription',
+	)
 
 	for (const path of [
 		'/account/billing/unknown',
