@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Read back the uploaded iOS build from App Store Connect (read-only GET)."""
+import base64
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ASC_API = "https://api.appstoreconnect.apple.com"
+BUNDLE_ID = "fun.tryit.app"
+
+
+def b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def der_to_raw_es256(der: bytes) -> bytes:
+    """Convert an ASN.1 DER ECDSA P-256 signature to raw 64-byte r||s."""
+    idx = 0
+    if len(der) < 8 or der[idx] != 0x30:
+        raise ValueError("Expected DER SEQUENCE for ECDSA signature")
+    idx += 1
+    seq_len = der[idx]
+    idx += 1
+    if seq_len & 0x80:
+        nbytes = seq_len & 0x7F
+        seq_len = int.from_bytes(der[idx : idx + nbytes], "big")
+        idx += nbytes
+    if idx + seq_len != len(der):
+        raise ValueError("Malformed DER SEQUENCE length")
+
+    parts = []
+    for _ in range(2):
+        if idx >= len(der) or der[idx] != 0x02:
+            raise ValueError("Expected DER INTEGER")
+        idx += 1
+        length = der[idx]
+        idx += 1
+        if length & 0x80:
+            nbytes = length & 0x7F
+            length = int.from_bytes(der[idx : idx + nbytes], "big")
+            idx += nbytes
+        raw = der[idx : idx + length]
+        idx += length
+        while len(raw) > 32 and raw[0] == 0:
+            raw = raw[1:]
+        if len(raw) > 32:
+            raise ValueError(f"ECDSA coordinate exceeds 32 bytes ({len(raw)})")
+        parts.append(raw.rjust(32, b"\x00"))
+    if idx != len(der):
+        raise ValueError("Trailing bytes after DER ECDSA signature")
+    return parts[0] + parts[1]
+
+
+def mint_jwt(key_path: str, key_id: str, issuer_id: str) -> str:
+    now = int(time.time())
+    header = json.dumps({"alg": "ES256", "kid": key_id, "typ": "JWT"}, separators=(",", ":")).encode("ascii")
+    payload = json.dumps(
+        {"iss": issuer_id, "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"},
+        separators=(",", ":"),
+    ).encode("ascii")
+    signing_input = f"{b64url(header)}.{b64url(payload)}".encode("ascii")
+    proc = subprocess.run(
+        ["openssl", "dgst", "-sha256", "-sign", key_path],
+        input=signing_input,
+        capture_output=True,
+        check=True,
+    )
+    sig = der_to_raw_es256(proc.stdout)
+    return f"{signing_input.decode('ascii')}.{b64url(sig)}"
+
+
+def asc_get(path: str, token: str) -> dict:
+    req = urllib.request.Request(
+        f"{ASC_API}{path}",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "tryit-ios-release/1.0",
+        },
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def main() -> int:
+    if len(sys.argv) != 2 or not sys.argv[1].isascii() or not sys.argv[1].isdecimal():
+        raise SystemExit("Usage: apps/mobile/ios/verify-asc-build <build-number>")
+    build_number = sys.argv[1]
+    if int(build_number) < 1502:
+        raise SystemExit(f"Build number {build_number} must be >= 1502")
+
+    key_path = os.environ.get("KEEL_ASC_PRIVATE_KEY", "")
+    key_id = os.environ.get("KEEL_ASC_KEY_ID", "")
+    issuer_id = os.environ.get("KEEL_ASC_ISSUER_ID", "")
+    if not key_path or not key_id or not issuer_id:
+        raise SystemExit("Missing KEEL_ASC_PRIVATE_KEY, KEEL_ASC_KEY_ID, or KEEL_ASC_ISSUER_ID")
+
+    wait_seconds = int(os.environ.get("TRYIT_ASC_WAIT_SECONDS", "900"))
+    poll_seconds = int(os.environ.get("TRYIT_ASC_POLL_SECONDS", "15"))
+
+    token_issued = 0.0
+    token = ""
+
+    def get_token() -> str:
+        nonlocal token, token_issued
+        now = time.monotonic()
+        if not token or now - token_issued >= 300:
+            token = mint_jwt(key_path, key_id, issuer_id)
+            token_issued = now
+        return token
+
+    apps_resp = asc_get(f"/v1/apps?filter[bundleId]={urllib.parse.quote(BUNDLE_ID)}", get_token())
+    apps = [
+        item
+        for item in apps_resp.get("data", [])
+        if item.get("attributes", {}).get("bundleId") == BUNDLE_ID
+    ]
+    if len(apps) != 1:
+        raise SystemExit(f"Expected 1 App Store Connect app for {BUNDLE_ID}, found {len(apps)}")
+    app_id = apps[0]["id"]
+
+    deadline = time.monotonic() + wait_seconds
+    ready_since = None
+    last_summary = None
+
+    query = (
+        f"/v1/builds?filter[app]={urllib.parse.quote(app_id)}"
+        f"&filter[version]={urllib.parse.quote(build_number)}"
+        f"&include=buildBetaDetail"
+        f"&fields[builds]=version,processingState,usesNonExemptEncryption,uploadedDate,expired"
+        f"&fields[buildBetaDetails]=internalBuildState,externalBuildState,autoNotifyEnabled"
+    )
+
+    while True:
+        try:
+            payload = asc_get(query, get_token())
+        except urllib.error.HTTPError as exc:
+            if exc.code in {429, 500, 502, 503, 504} and time.monotonic() < deadline:
+                print(f"ASC readback transient HTTP {exc.code}; retrying...", flush=True)
+                time.sleep(poll_seconds)
+                continue
+            raise SystemExit(f"ASC readback failed with HTTP {exc.code}")
+        except urllib.error.URLError as exc:
+            if time.monotonic() < deadline:
+                print(f"ASC readback transient network error ({exc.reason}); retrying...", flush=True)
+                time.sleep(poll_seconds)
+                continue
+            raise SystemExit(f"ASC readback failed: {exc.reason}")
+
+        builds = [
+            item
+            for item in payload.get("data", [])
+            if item.get("attributes", {}).get("version") == build_number
+        ]
+        included = {
+            (item.get("type"), item.get("id")): item.get("attributes", {})
+            for item in payload.get("included", [])
+        }
+
+        if builds:
+            build = builds[0]
+            attrs = build.get("attributes", {})
+            proc = attrs.get("processingState")
+            enc = attrs.get("usesNonExemptEncryption")
+            expired = attrs.get("expired")
+            beta_rel = build.get("relationships", {}).get("buildBetaDetail", {}).get("data") or {}
+            beta = included.get(("buildBetaDetails", beta_rel.get("id")), {})
+            internal = beta.get("internalBuildState")
+            external = beta.get("externalBuildState")
+            summary = (
+                f"ASC build {BUNDLE_ID} ({build_number}) id={build.get('id')} · "
+                f"processingState={proc} · usesNonExemptEncryption={enc} · "
+                f"internalBuildState={internal} · externalBuildState={external} · expired={expired}"
+            )
+            if summary != last_summary:
+                print(summary, flush=True)
+                last_summary = summary
+
+            if proc in {"FAILED", "INVALID"}:
+                raise SystemExit(f"ASC build failed processing: {summary}")
+            if internal in {"MISSING_EXPORT_COMPLIANCE", "EXPIRED", "PROCESSING_EXCEPTION"}:
+                raise SystemExit(f"ASC build blocked in TestFlight internal state: {summary}")
+            if enc is True:
+                raise SystemExit(f"ASC build unexpectedly flagged usesNonExemptEncryption=true: {summary}")
+
+            if proc == "VALID":
+                if enc is not False:
+                    raise SystemExit(f"ASC VALID build missing usesNonExemptEncryption=false: {summary}")
+                if internal == "IN_BETA_TESTING":
+                    print(f"VERIFIED: {summary}", flush=True)
+                    return 0
+                if internal == "READY_FOR_BETA_TESTING":
+                    if ready_since is None:
+                        ready_since = time.monotonic()
+                    elif time.monotonic() - ready_since >= 90:
+                        print(
+                            f"VERIFIED (internal group auto-distribute idle): {summary}",
+                            flush=True,
+                        )
+                        return 0
+        else:
+            if last_summary != "pending":
+                print(f"ASC build {BUNDLE_ID} ({build_number}) not yet visible in /v1/builds; waiting...", flush=True)
+                last_summary = "pending"
+
+        if time.monotonic() >= deadline:
+            raise SystemExit(
+                f"Timed out waiting for ASC VALID + TestFlight internal state for build {build_number} "
+                f"(last: {last_summary})"
+            )
+        time.sleep(poll_seconds)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

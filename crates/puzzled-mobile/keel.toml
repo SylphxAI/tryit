@@ -14,6 +14,9 @@ commerce = true
 [mobile.ios]
 icon = "assets/app-icon.png"
 
+[mobile.ios.info_plist]
+ITSAppUsesNonExemptEncryption = false
+
 [fonts]
 ui = "assets/fonts/figtree-latin.woff2"
 fallback = ["assets/fonts/tryit-han.woff2", "assets/fonts/noto-symbols-subset.ttf", "assets/fonts/dejavu-symbols-subset.ttf"]
