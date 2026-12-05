@@ -13,9 +13,9 @@ use puzzled_core::puzzle_play::daily_time::product_day_key;
 use puzzled_core::puzzle_play::game_slugs::canonicalize_game_slug;
 
 use super::{admission::Admission, date_from_string, PuzzleConnectService};
-use crate::capabilities::daily_pipeline;
-use crate::capabilities::puzzle_play::adapters::daily_puzzles_db::fetch_puzzle_by_id;
 use crate::proto::puzzled::v1::{CheckGuessRequest, CheckGuessResponse};
+use puzzled_capabilities::daily_pipeline;
+use puzzled_capabilities::puzzle_play::adapters::daily_puzzles_db::fetch_puzzle_by_id;
 
 impl PuzzleConnectService {
     pub(super) async fn check_guess_rpc(
@@ -95,7 +95,7 @@ impl PuzzleConnectService {
                 today,
                 super::admission::pick_claim(
                     &ctx,
-                    crate::capabilities::puzzle_play::adapters::daily_free_picks::Via::Guess,
+                    puzzled_capabilities::puzzle_play::adapters::daily_free_picks::Via::Guess,
                 ),
             )
             .await?;

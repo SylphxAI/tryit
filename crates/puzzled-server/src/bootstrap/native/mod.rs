@@ -152,7 +152,7 @@ pub(crate) fn ranked(headers: &HeaderMap) -> bool {
     nonambient(headers) && (
         bearer(headers).is_some() && auth_session::verified_identity(headers).is_some()
         || headers.contains_key(GUEST_HEADER) && headers.contains_key(
-            crate::capabilities::identity_access::adapters::guest_credentials::VERIFIED_GUEST_HEADER,
+            puzzled_capabilities::identity_access::adapters::guest_credentials::VERIFIED_GUEST_HEADER,
         )
     )
 }

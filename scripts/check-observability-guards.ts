@@ -81,7 +81,7 @@ const RULES: readonly RuleSpec[] = [
 			/\b(?:money|observed_money|self)\.(?:catalog|subscription_detail|checkout_session|try_check|subscriptions)\s*\([\s\S]{0,160}?\.await\s*\.(?:ok|is_ok)\(\)/g,
 		applies: (rel) =>
 			(rel.startsWith('crates/puzzled-server/src/bootstrap/connect_billing/') ||
-				rel.startsWith('crates/puzzled-server/src/capabilities/money/')) &&
+				rel.startsWith('crates/puzzled-capabilities/src/money/')) &&
 			rel.endsWith('.rs'),
 		preprocess: (content) => stripRustTestModule(content),
 	},

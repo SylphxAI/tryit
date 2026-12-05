@@ -5,12 +5,12 @@ use serde_json::Value;
 
 use super::super::identity::require_admin;
 use super::AdminConnectService;
-use crate::capabilities::admin::adapters::admin_db;
 use crate::proto::puzzled::v1::{
     Announcement, CreateAnnouncementRequest, CreateAnnouncementResponse, DeleteAnnouncementRequest,
     DeleteAnnouncementResponse, ListAnnouncementsResponse, UpdateAnnouncementRequest,
     UpdateAnnouncementResponse,
 };
+use puzzled_capabilities::admin::adapters::admin_db;
 
 pub(super) fn announcement_from_json(v: &Value) -> Announcement {
     Announcement {

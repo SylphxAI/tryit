@@ -46,10 +46,7 @@ pub fn router(state: AppState) -> Router {
     let guest_pool = state.pool.clone();
     Router::new()
         .merge(super::native::player_routes())
-        .route(
-            "/v1/guest/session",
-            post(crate::capabilities::identity_access::adapters::guest_credentials::session),
-        )
+        .route("/v1/guest/session", post(super::guest_session::session))
         .route(METRICS_PATH, post(metrics_tick))
         .route(DAILY_PUZZLES_PATH, post(daily_puzzles_tick))
         .route(AUDIT_RETENTION_PATH, post(audit_retention_tick))
@@ -68,7 +65,7 @@ pub fn router(state: AppState) -> Router {
         ))
         .layer(axum::middleware::from_fn_with_state(
             (guest_pool, state_for_public.native.guest_key.clone()),
-            crate::capabilities::identity_access::adapters::guest_credentials::attach_guest,
+            super::guest_session::attach_guest,
         ))
         // Sylphx Auth end-user sessions are checked once, before any service.
         .layer(axum::middleware::from_fn_with_state(
@@ -76,7 +73,7 @@ pub fn router(state: AppState) -> Router {
             attach_auth_session,
         ))
         .layer(axum::middleware::from_fn(
-            crate::capabilities::identity_access::adapters::guest_credentials::bootstrap_guard,
+            super::guest_session::bootstrap_guard,
         ))
         // This exact RPC verifies a direct Auth principal without materializing
         // a player or consulting guest credentials, even for an admin.
@@ -87,14 +84,16 @@ pub fn router(state: AppState) -> Router {
         .route("/readyz", get(availability))
         .route("/healthz", get(liveness))
         .layer(axum::middleware::from_fn(
-            crate::observability::capture_server_errors,
+            puzzled_capabilities::observability::capture_server_errors,
         ))
         // Quality signals: a 5xx is one
         // `puzzled.issue.turn_failed.<route>` line, a user-mutating RPC one
         // `puzzled.user.write.ok|failed` journey line. Outside the capturer so
         // it sees every response, including a captured error's.
-        .layer(axum::middleware::from_fn(crate::shared::signals::observe))
         .layer(axum::middleware::from_fn(
-            crate::shared::wide_event::observe,
+            puzzled_capabilities::shared::signals::observe,
+        ))
+        .layer(axum::middleware::from_fn(
+            puzzled_capabilities::shared::wide_event::observe,
         ))
 }

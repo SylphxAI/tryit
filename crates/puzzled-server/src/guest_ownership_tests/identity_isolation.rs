@@ -58,7 +58,7 @@ pub(super) async fn unsigned_ids_and_forged_internal_headers_cannot_read_or_adop
 }
 
 pub(super) async fn allocation_collision_never_aliases_existing_account_or_guest() {
-    use crate::capabilities::identity_access::adapters::{auth_subjects, guest_credentials};
+    use puzzled_capabilities::identity_access::adapters::{auth_subjects, guest_credentials};
     let Some(pool) = fresh_database().await else {
         return;
     };
@@ -94,7 +94,7 @@ pub(super) async fn allocation_collision_never_aliases_existing_account_or_guest
 }
 
 pub(super) async fn second_guest_cookie_never_reads_or_adopts_a_public_player_id() {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let Some(pool) = fresh_database().await else {
         return;
     };

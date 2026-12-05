@@ -4,8 +4,8 @@ use serde_json::Value;
 use tracing::warn;
 
 use super::{PuzzleConnectService, TRACE_TARGET};
-use crate::capabilities::daily_pipeline;
-use crate::capabilities::puzzle_play::adapters::daily_puzzles_db::fetch_puzzle_by_id;
+use puzzled_capabilities::daily_pipeline;
+use puzzled_capabilities::puzzle_play::adapters::daily_puzzles_db::fetch_puzzle_by_id;
 
 /// The authoritative board and answer used to validate a final submission.
 pub(super) struct SubmissionPuzzle {

@@ -84,7 +84,7 @@ async fn replay_expiry_revocation_and_erasure_cannot_reassign_a_store_grant() {
         .await
         .unwrap());
     assert!(
-        crate::capabilities::billing::service::access(&pool, None, &player.to_string())
+        puzzled_capabilities::billing::service::access(&pool, None, &player.to_string())
             .await
             .unwrap()
             .entitled

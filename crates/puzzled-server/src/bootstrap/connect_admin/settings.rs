@@ -5,10 +5,10 @@ use serde_json::Value;
 
 use super::super::identity::require_admin;
 use super::AdminConnectService;
-use crate::capabilities::admin::adapters::admin_db;
 use crate::proto::puzzled::v1::{
     AppSettings, GetSettingsResponse, UpdateSettingsRequest, UpdateSettingsResponse,
 };
+use puzzled_capabilities::admin::adapters::admin_db;
 
 pub(super) async fn get_settings(
     admin: &AdminConnectService,

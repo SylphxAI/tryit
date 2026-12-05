@@ -15,11 +15,12 @@ use tower::ServiceExt;
 use crate::capabilities::identity_access::adapters::auth_session::{
     encode_identity, AuthSessions, VERIFIED_IDENTITY_HEADER,
 };
-use crate::capabilities::metrics::policy::Day;
+use crate::capabilities::identity_access::contract::VerifiedIdentity;
 use crate::test_support::{
     body_json, build_connect_request, fresh_database, mint_test_token_with_scope,
 };
-use crate::{router, AppState, VerifiedIdentity};
+use crate::{router, AppState};
+use puzzled_capabilities::metrics::policy::Day;
 
 const REPORT: &str = "/puzzled.v1.AdminService/GetMetricsReport";
 const SETTINGS: &str = "/puzzled.v1.AdminService/GetSettings";

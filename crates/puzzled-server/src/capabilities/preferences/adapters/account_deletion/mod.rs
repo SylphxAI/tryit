@@ -5,7 +5,6 @@
 //! player-id column that is not listed here, so a new table cannot be left out
 //! of erasure silently.
 
-mod rows;
 mod transaction;
 
 #[cfg(test)]
@@ -21,7 +20,9 @@ use crate::capabilities::identity_access::adapters::auth_erasure::{AuthErasure, 
 
 use transaction::erase_once;
 
-pub use rows::{count_account_data, USER_KEYED_COLUMNS};
+pub use puzzled_capabilities::identity_access::adapters::user_keyed_columns::{
+    count_account_data, USER_KEYED_COLUMNS,
+};
 
 /// How many times one erasure runs its transaction before it reports a
 /// database failure, and the pause before each retry. Bounded and short: the

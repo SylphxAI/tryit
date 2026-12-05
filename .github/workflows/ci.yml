@@ -66,7 +66,7 @@ jobs:
         web: apps/puzzled/src/* apps/puzzled/tests/* apps/puzzled/e2e-tests/* apps/puzzled/scripts/* apps/puzzled/public/* apps/puzzled/*.ts apps/puzzled/*.json apps/puzzled/*.mts apps/puzzled/*.mjs apps/puzzled/*.cjs apps/puzzled/*.css apps/puzzled/bunfig.toml apps/puzzled/Dockerfile proto/* brand/* config/commercial/* package.json bun.lock bunfig.toml turbo.json biome.json buf.yaml buf.gen.yaml scripts/* .github/workflows/ci.yml .github/workflows/verify.yml .github/workflows/first-session-captures.yml .github/scripts/*
         rust: crates/* proto/* Cargo.toml Cargo.lock rust-toolchain* .cargo/* apps/puzzled/atlas/* apps/puzzled/atlas.hcl scripts/check-dockerfile-puzzled-core.sh scripts/check-migration-order* .github/workflows/ci.yml
         mobile: crates/puzzled-mobile/* crates/puzzled-core/* apps/mobile/* brand/app-icon/* apps/puzzled/src/app/fonts/* .github/workflows/ci.yml
-        migrations: apps/puzzled/atlas/* apps/puzzled/atlas.hcl crates/puzzled-server/src/*_tests.rs crates/puzzled-server/src/capabilities/preferences/* scripts/check-migration-order* .github/workflows/ci.yml
+        migrations: apps/puzzled/atlas/* apps/puzzled/atlas.hcl crates/puzzled-server/src/*_tests.rs crates/puzzled-server/src/capabilities/preferences/* crates/puzzled-capabilities/src/identity_access/* scripts/check-migration-order* .github/workflows/ci.yml
 
   # Zero-install Python/bash static contracts on the control pool (~6s).
   contracts:
@@ -250,16 +250,16 @@ jobs:
 
       - uses: SylphxAI/.github/.github/actions/rust-sccache@main
 
-      # One workspace of two crates; the server depends on core, so both run.
+      # Workspace crates: puzzled-core -> puzzled-capabilities -> puzzled-server.
       # Database-backed tests run in the migrations lane and post-merge verify.yml.
       - name: cargo fmt
-        run: cargo fmt -p puzzled-core -p puzzled-server -- --check
+        run: cargo fmt -p puzzled-core -p puzzled-capabilities -p puzzled-server -- --check
 
       - name: cargo clippy
-        run: cargo clippy --locked -p puzzled-core -p puzzled-server -- -D warnings -A clippy::double_parens -A clippy::too_many_arguments
+        run: cargo clippy --locked -p puzzled-core -p puzzled-capabilities -p puzzled-server -- -D warnings -A clippy::double_parens -A clippy::too_many_arguments
 
       - name: cargo test (unit, no database)
-        run: cargo test --locked -p puzzled-core -p puzzled-server --lib --bins
+        run: cargo test --locked -p puzzled-core -p puzzled-capabilities -p puzzled-server --lib --bins
 
   # ==========================================
   # Database Migrations: exercised before they reach main, because DDL cannot
@@ -388,7 +388,8 @@ jobs:
         run: |
           set -euo pipefail
           LOG="${RUNNER_TEMP}/puzzled-migration-backed-tests.log"
-          CARGO_TERM_COLOR=never cargo test --locked -p puzzled-server --lib -- checkout_attempt_tests metrics_tests billing_flow_tests billing_cutover_tests money_access_tests result_shares_tests account_erasure_tests account_deletion retention_push_tests guest_ownership_tests today_progress_tests | tee "$LOG"
+          CARGO_TERM_COLOR=never cargo test --locked -p puzzled-capabilities --lib -- billing:: money:: puzzle_play:: allocation_tests
+          CARGO_TERM_COLOR=never cargo test --locked -p puzzled-server --lib -- checkout_attempt_tests metrics_tests billing_flow_tests billing_cutover_tests money_access_tests result_shares_tests account_erasure_tests account_deletion retention_push_tests guest_ownership_tests today_progress_tests store_iap:: shared::db_config | tee "$LOG"
           grep -Eq '^test checkout_attempt_tests::concurrent_requests_submit_once_and_a_lost_reply_recovers_the_named_resource \.\.\. ok$' "$LOG"
           grep -Eq '^test checkout_attempt_tests::a_crash_before_the_network_call_remains_pending_without_replay \.\.\. ok$' "$LOG"
           grep -Eq '^test checkout_attempt_tests::fixture_registration_is_atomic_idempotent_and_cannot_reclassify_a_player \.\.\. ok$' "$LOG"

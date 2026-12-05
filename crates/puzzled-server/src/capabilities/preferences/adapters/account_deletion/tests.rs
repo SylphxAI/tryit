@@ -165,6 +165,7 @@ fn retiring_billing_tables_have_no_runtime_reader() {
     let mut files = Vec::new();
     for dir in [
         "crates/puzzled-core/src",
+        "crates/puzzled-capabilities/src",
         "crates/puzzled-server/src",
         "apps/puzzled/src",
     ] {

@@ -13,11 +13,11 @@ use serde_json::Value;
 use super::connect_puzzle::{parse_status, status_label};
 use super::identity::require_identity;
 use super::state::AppState;
-use crate::capabilities::billing::service::access as entitlement_access;
 use crate::proto::puzzled::v1::{
     CheckGuessResponse, CheckPracticeGuessRequest, GetPracticePuzzleRequest,
     GetPracticePuzzleResponse, SubmitPracticeRequest, SubmitPracticeResponse,
 };
+use puzzled_capabilities::billing::service::access as entitlement_access;
 
 const GUESS_WINDOW: Duration = Duration::from_secs(24 * 60 * 60);
 const MAX_TRACKED_PUZZLES: usize = 65_536;

@@ -1,0 +1,7 @@
+//! Puzzle-play outbound adapters.
+
+pub mod daily_free_picks;
+pub mod daily_puzzles_db;
+pub mod daily_snapshot;
+pub mod game_sessions_db;
+pub mod result_shares_db;

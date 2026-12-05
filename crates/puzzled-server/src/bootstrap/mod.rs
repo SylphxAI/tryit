@@ -12,6 +12,7 @@ mod connect_preferences;
 mod connect_puzzle;
 mod connect_stats;
 mod funnel_event;
+pub(crate) mod guest_session;
 mod health;
 pub(crate) mod identity;
 pub(crate) mod lifecycle;
@@ -22,6 +23,8 @@ mod signals_induce;
 mod state;
 mod write_limits;
 
-pub use lifecycle::{drain_tasks, http_port, request_shutdown, shutdown_signal};
+pub use lifecycle::{
+    drain_tasks, http_port, request_shutdown, shutdown_signal, spawn_startup_fill,
+};
 pub use router::router;
 pub use state::AppState;

@@ -6,13 +6,13 @@ use super::super::identity::{require_identity, require_purchase_allowed};
 use super::family::{family_view, store_family_active};
 use super::plan_change;
 use super::{account, internal, BillingConnectService, LOG_TARGET};
-use crate::capabilities::billing::service;
-use crate::capabilities::money::{
-    checkout as money_checkout, checkout_aliases, client::Subscription, pricing, Money, MoneyError,
-};
 use crate::proto::puzzled::v1::{
     CancelSubscriptionResponse, CreatePortalRequest, CreatePortalResponse, GetSubscriptionRequest,
     GetSubscriptionResponse, ResumeSubscriptionResponse, SettledCheckout,
+};
+use puzzled_capabilities::billing::service;
+use puzzled_capabilities::money::{
+    checkout as money_checkout, checkout_aliases, client::Subscription, pricing, Money, MoneyError,
 };
 
 pub(super) async fn get_subscription(
@@ -75,7 +75,7 @@ pub(super) async fn get_subscription(
                     let catalog = match money.catalog().await {
                         Ok(catalog) => Some(catalog),
                         Err(error) => {
-                            crate::shared::wide_event::record_money_failure(
+                            puzzled_capabilities::shared::wide_event::record_money_failure(
                                 "money_catalog_failed",
                                 &error,
                             );
@@ -126,7 +126,7 @@ pub(super) async fn get_subscription(
                 }
             }
             Err(error) => {
-                crate::shared::wide_event::record_money_failure(
+                puzzled_capabilities::shared::wide_event::record_money_failure(
                     "money_subscriptions_failed",
                     &error,
                 );
@@ -146,15 +146,15 @@ pub(super) async fn get_subscription(
         match observed_money
             .try_check(
                 &observed_user,
-                crate::capabilities::money::access::FEATURE_PLUS,
+                puzzled_capabilities::money::access::FEATURE_PLUS,
             )
             .await
         {
             Ok(_) => {
-                crate::capabilities::metrics::audience(&observed_pool, &observed_user, paid).await;
+                puzzled_capabilities::metrics::audience(&observed_pool, &observed_user, paid).await;
             }
             Err(error) => {
-                crate::shared::wide_event::record_money_failure(
+                puzzled_capabilities::shared::wide_event::record_money_failure(
                     "money_audience_check_failed",
                     &error,
                 );
@@ -182,7 +182,7 @@ async fn pending_plan_change_view(
             .pending_plan_change
             .map(|pending| plan_change::pending_view(&pending))
             .unwrap_or_else(|| {
-                crate::shared::wide_event::record_money_anomaly(
+                puzzled_capabilities::shared::wide_event::record_money_anomaly(
                     "money_pending_plan_change_missing",
                     "subscription_detail omitted pending_plan_change",
                 );
@@ -192,7 +192,7 @@ async fn pending_plan_change_view(
                 }
             }),
         Err(error) => {
-            crate::shared::wide_event::record_money_failure(
+            puzzled_capabilities::shared::wide_event::record_money_failure(
                 "money_subscription_detail_failed",
                 &error,
             );

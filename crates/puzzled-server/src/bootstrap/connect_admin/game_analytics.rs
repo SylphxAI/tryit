@@ -4,10 +4,10 @@ use connectrpc::{
 
 use super::super::identity::require_admin;
 use super::AdminConnectService;
-use crate::capabilities::admin::adapters::admin_db;
 use crate::proto::puzzled::v1::{
     DailyStat, GamesOverviewResponse, GetGameAnalyticsRequest, GetGameAnalyticsResponse,
 };
+use puzzled_capabilities::admin::adapters::admin_db;
 
 pub(super) async fn games_overview(
     admin: &AdminConnectService,

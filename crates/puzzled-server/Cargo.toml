@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Puzzled Rust API runtime (ADR-168 S2 health + puzzle grid + solution submit)"
+description = "Puzzled Rust API runtime shell (ConnectRPC/HTTP router, protobuf codegen, process lifecycle)"
 
 [lints]
 workspace = true
@@ -17,6 +17,7 @@ name = "puzzled-server"
 path = "src/main.rs"
 
 [dependencies]
+puzzled-capabilities = { path = "../puzzled-capabilities" }
 puzzled-core = { path = "../puzzled-core" }
 axum = "0.8"
 chrono = { version = "0.4", features = ["serde"] }
@@ -28,7 +29,6 @@ tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal
 tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 log = "0.4"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 uuid = { version = "1", features = ["serde", "v4", "v7"] }
 jsonwebtoken = { version = "11.0", default-features = false, features = ["rust_crypto", "use_pem"] }
 base64 = "0.23"
@@ -50,13 +50,13 @@ buffa-types = { workspace = true }
 connectrpc-build = { workspace = true }
 
 [dev-dependencies]
+puzzled-capabilities = { path = "../puzzled-capabilities", features = ["test-support"] }
 # Mint schedule receipts in router tests; production verification is SDK-owned.
 ed25519-dalek = "3"
 axum = "0.8"
 puzzled-core = { path = "../puzzled-core" }
-rand = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
-rsa = { version = "0.9", features = ["pem"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
 tower = "0.5"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }

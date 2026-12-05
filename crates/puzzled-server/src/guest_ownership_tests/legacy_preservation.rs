@@ -1,8 +1,8 @@
 use super::support::{bootstrap, request};
-use crate::capabilities::identity_access::adapters::guest_credentials;
 use crate::test_support::fresh_database;
 use crate::{router, AppState};
 use axum::http::StatusCode;
+use puzzled_capabilities::identity_access::adapters::guest_credentials;
 use serde_json::{json, Value};
 use uuid::Uuid;
 

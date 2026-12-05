@@ -14,11 +14,6 @@ use tracing::warn;
 
 use super::identity::require_identity;
 use super::state::AppState;
-use crate::capabilities::billing::service;
-use crate::capabilities::identity_access::adapters::{
-    auth_subjects, platform_jwt::VerifiedIdentity,
-};
-use crate::capabilities::money::Money;
 use crate::proto::puzzled::v1::{
     BillingService, CancelSubscriptionRequest, CancelSubscriptionResponse, ChangePlanRequest,
     ChangePlanResponse, ClaimCheckoutRequest, ClaimCheckoutResponse, CreateCheckoutAttemptRequest,
@@ -31,6 +26,11 @@ use crate::proto::puzzled::v1::{
     ResumeSubscriptionRequest, ResumeSubscriptionResponse, UndoPlanChangeRequest,
     UndoPlanChangeResponse,
 };
+use puzzled_capabilities::billing::service;
+use puzzled_capabilities::identity_access::adapters::{
+    auth_subjects, platform_jwt::VerifiedIdentity,
+};
+use puzzled_capabilities::money::Money;
 
 mod catalog;
 mod checkout;

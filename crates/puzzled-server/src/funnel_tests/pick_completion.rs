@@ -3,7 +3,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::fresh_database;
-use crate::capabilities::{
+use puzzled_capabilities::{
     identity_access::adapters::platform_jwt::VerifiedIdentity,
     puzzle_play::adapters::game_sessions_db::adopt_guest_sessions,
 };
@@ -58,7 +58,7 @@ async fn report(pool: &PgPool, from: &str, to: &str) -> Vec<GameCounts> {
     // Same two SQL files and order as the documented operator command.
     sqlx::query_as(concat!(
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../puzzled-core/src/capabilities/puzzle_play/domain/ritual_completion/implausible_finish_players.sql")),
-        include_str!("../capabilities/funnel/pick_completions.sql"),
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../puzzled-capabilities/src/funnel/pick_completions.sql")),
     ))
         .bind(from.parse::<chrono::NaiveDate>().unwrap())
         .bind(to.parse::<chrono::NaiveDate>().unwrap())

@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 pub(super) async fn issued_cookie_is_fresh_host_only_and_progress_adopts_without_deleting_collisions(
 ) {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let Some(pool) = fresh_database().await else {
         return;
     };
@@ -155,7 +155,7 @@ pub(super) async fn issued_cookie_is_fresh_host_only_and_progress_adopts_without
 }
 
 pub(super) async fn freeze_failure_rolls_back_adoption_and_keeps_credential_live() {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let Some(pool) = fresh_database().await else {
         return;
     };
@@ -215,7 +215,7 @@ pub(super) async fn freeze_failure_rolls_back_adoption_and_keeps_credential_live
 
 pub(super) async fn private_access_lease_serializes_adoption_and_revocation() {
     use crate::bootstrap::identity::admitted_request_identities;
-    use crate::capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let Some(pool) = fresh_database().await else {
         return;
     };

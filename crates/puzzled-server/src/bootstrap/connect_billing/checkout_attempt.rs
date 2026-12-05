@@ -54,7 +54,7 @@ pub(super) async fn get_checkout(
             .fetch_optional(pool)
             .await
             .map_err(|_| ConnectError::new(ErrorCode::Unavailable, "checkout_unavailable"))?;
-    let attempt = crate::capabilities::money::attempts::get(
+    let attempt = puzzled_capabilities::money::attempts::get(
         pool,
         money,
         &identity.user_id,
@@ -65,7 +65,7 @@ pub(super) async fn get_checkout(
         ConnectError::new(
             if matches!(
                 error,
-                crate::capabilities::money::attempts::Error::InvalidRequest
+                puzzled_capabilities::money::attempts::Error::InvalidRequest
             ) {
                 ErrorCode::InvalidArgument
             } else {

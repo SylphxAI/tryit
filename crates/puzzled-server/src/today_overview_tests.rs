@@ -1,7 +1,7 @@
 //! The public overview stays fresh and matches the ritual contract on migrated
 //! scratch Postgres. No production data or credentials are involved.
-use crate::capabilities::stats::adapters::sessions_stats_db::today_overview;
 use crate::test_support::fresh_database;
+use puzzled_capabilities::stats::adapters::sessions_stats_db::today_overview;
 use puzzled_core::puzzle_play::ritual_completion::{
     compute_today_overview, RitualOverviewRow, DRC_RECOMPUTE_SQL,
 };

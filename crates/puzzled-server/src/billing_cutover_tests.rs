@@ -33,3 +33,42 @@ async fn reader_removal_refuses_every_kind_of_legacy_record() {
         pool.close().await;
     }
 }
+
+#[tokio::test]
+async fn concurrent_joins_never_overfill_and_deleted_invite_cannot_create_a_member() {
+    use puzzled_capabilities::billing::adapters::billing_db::{
+        family_members, join_family, set_family_invite_code, JoinRefused,
+    };
+
+    let Some(pool) = fresh_database().await else {
+        return;
+    };
+    let owner = uuid::Uuid::now_v7();
+    let owner_str = owner.to_string();
+    let first = uuid::Uuid::now_v7().to_string();
+    let second = uuid::Uuid::now_v7().to_string();
+    set_family_invite_code(&pool, &owner_str, "LIVE")
+        .await
+        .unwrap();
+    let (a, b) = tokio::join!(
+        join_family(&pool, &owner_str, &first, 2, "LIVE", false),
+        join_family(&pool, &owner_str, &second, 2, "LIVE", false),
+    );
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert!(matches!(
+        (a, b),
+        (Ok(()), Err(JoinRefused::Full)) | (Err(JoinRefused::Full), Ok(()))
+    ));
+    crate::capabilities::preferences::adapters::account_deletion::erase_player(
+        &pool, owner, None, None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        join_family(&pool, &owner_str, &first, 2, "LIVE", false)
+            .await
+            .unwrap(),
+        Err(JoinRefused::InviteChanged)
+    );
+    assert!(family_members(&pool, &owner_str).await.unwrap().is_empty());
+}

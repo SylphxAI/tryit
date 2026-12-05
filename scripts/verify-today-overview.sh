@@ -24,6 +24,6 @@ export PUZZLED_TEST_DATABASE_URL="postgresql://postgres@localhost:55487/postgres
 export PUZZLED_REQUIRE_DB_TESTS=1
 cargo fmt --all --check
 cargo test -p puzzled-server overview --lib -- --nocapture
-cargo clippy -p puzzled-core -p puzzled-server -- -D warnings -A clippy::double_parens -A clippy::too_many_arguments
-cargo test -p puzzled-core -p puzzled-server
+cargo clippy -p puzzled-core -p puzzled-capabilities -p puzzled-server -- -D warnings -A clippy::double_parens -A clippy::too_many_arguments
+cargo test -p puzzled-core -p puzzled-capabilities -p puzzled-server
 printf 'completed_at='; date -u +%Y-%m-%dT%H:%M:%SZ

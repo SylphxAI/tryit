@@ -1,7 +1,8 @@
 //! Puzzled product API shell (ADR-169).
 //!
-//! Imperative shell: HTTP interfaces, SQL/JWT adapters, composition root.
-//! Domain decisions live in `puzzled-core`.
+//! Imperative HTTP/ConnectRPC transport shell, protobuf codegen, and process
+//! composition root. Application capabilities live in `puzzled-capabilities`;
+//! pure deterministic domain rules live in `puzzled-core`.
 
 pub mod bootstrap;
 
@@ -11,10 +12,11 @@ pub mod proto {
 }
 
 pub mod capabilities;
-pub mod observability;
 pub mod shared;
 
-pub use bootstrap::{drain_tasks, http_port, request_shutdown, router, shutdown_signal, AppState};
+pub use bootstrap::{
+    drain_tasks, http_port, request_shutdown, router, shutdown_signal, spawn_startup_fill, AppState,
+};
 pub use shared::db_config;
 
 // Compatibility re-exports used by binary and integration surfaces.

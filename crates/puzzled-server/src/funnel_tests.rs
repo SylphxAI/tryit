@@ -12,10 +12,10 @@ use axum::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
-use crate::capabilities::funnel::{insert, record_signup, validate_browser, Incoming};
 use crate::test_support::fresh_database;
+use puzzled_capabilities::funnel::{insert, record_signup, validate_browser, Incoming};
 
-fn row(json: &str) -> crate::capabilities::funnel::Row {
+fn row(json: &str) -> puzzled_capabilities::funnel::Row {
     validate_browser(&serde_json::from_str::<Incoming>(json).unwrap()).unwrap()
 }
 
@@ -84,7 +84,8 @@ async fn same_origin_behavioral_events_persist_only_exact_params() {
         return;
     };
     let app = crate::router(crate::AppState::new(Some(pool.clone())));
-    let origin = crate::shared::public_origin::public_origin().unwrap_or_else(|e| panic!("{e}"));
+    let origin = puzzled_capabilities::shared::public_origin::public_origin()
+        .unwrap_or_else(|e| panic!("{e}"));
     let cases = [
         (
             json!({

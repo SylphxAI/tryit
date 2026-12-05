@@ -4,9 +4,9 @@ use chrono::Utc;
 use uuid::Uuid;
 
 use crate::bootstrap::AppState;
-use crate::capabilities::jobs::adapters::jobs_db;
 use crate::capabilities::preferences::unsubscribe::UnsubscribeTokens;
 use crate::shared::dest_http::{dest_email_connector_id, dest_email_delivery, dest_events_deliver};
+use puzzled_capabilities::jobs::adapters::jobs_db;
 
 pub(super) async fn run_win_back_emails(state: &AppState) -> Result<u32, Vec<String>> {
     let Some(unsubscribe) = &state.unsubscribe else {
@@ -16,7 +16,8 @@ pub(super) async fn run_win_back_emails(state: &AppState) -> Result<u32, Vec<Str
         return Err(vec!["no database pool".to_string()]);
     };
     let connector_id = dest_email_connector_id().map_err(|e| vec![e])?;
-    let origin = crate::shared::public_origin::public_origin().map_err(|e| vec![e.to_string()])?;
+    let origin = puzzled_capabilities::shared::public_origin::public_origin()
+        .map_err(|e| vec![e.to_string()])?;
     let mut errors = Vec::new();
     let mut processed = 0u32;
     let today = Utc::now().date_naive();

@@ -9,9 +9,9 @@ use sqlx::PgPool;
 
 use crate::shared::dest_http::{dest_current_session_origin, dest_identity_origin};
 
-use super::super::auth_subjects;
 use super::super::platform_jwt::VerifiedIdentity;
 use super::principal::{principal_from_session, session_token};
+use puzzled_capabilities::identity_access::adapters::auth_subjects;
 
 mod metrics_access;
 
@@ -220,7 +220,9 @@ impl AuthSessions {
             })
             .ok()?;
         if !response.status().is_success() {
-            crate::shared::wide_event::record_upstream_status(response.status().as_u16());
+            puzzled_capabilities::shared::wide_event::record_upstream_status(
+                response.status().as_u16(),
+            );
             return None;
         }
         response.json().await.ok()
@@ -233,7 +235,8 @@ impl AuthSessions {
         user_agent: &str,
     ) -> reqwest::RequestBuilder {
         let url = format!("{}/v1/sessions/current", self.current_session_origin);
-        let builder = crate::shared::wide_event::attach_traceparent(http.get(&url), &url);
+        let builder =
+            puzzled_capabilities::shared::wide_event::attach_traceparent(http.get(&url), &url);
         self.session_request(builder, token, user_agent)
     }
 

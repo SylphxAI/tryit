@@ -102,7 +102,7 @@ impl TryitReporter {
             "event": event.as_str(),
             "occurred_at": occurred_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         });
-        let response = crate::shared::wide_event::attach_traceparent(
+        let response = puzzled_capabilities::shared::wide_event::attach_traceparent(
             self.client
                 .post(&self.url)
                 .bearer_auth(&self.key)
@@ -113,7 +113,9 @@ impl TryitReporter {
         .await;
         match response {
             Ok(response) => {
-                crate::shared::wide_event::record_upstream_status(response.status().as_u16());
+                puzzled_capabilities::shared::wide_event::record_upstream_status(
+                    response.status().as_u16(),
+                );
                 match response.status().as_u16() {
                     200 | 201 => Outcome::Reported,
                     status @ (429 | 500..=599) => Outcome::Retry(format!("http {status}")),

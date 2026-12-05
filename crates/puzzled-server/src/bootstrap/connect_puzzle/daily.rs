@@ -11,13 +11,13 @@ use puzzled_core::puzzle_play::game_flows::build_daily_status;
 use puzzled_core::puzzle_play::game_slugs::{canonicalize_game_slug, is_valid_game_slug};
 
 use super::{admission::Admission, date_from_string, PuzzleConnectService, TRACE_TARGET};
-use crate::capabilities::daily_pipeline;
-use crate::capabilities::puzzle_play::adapters::daily_snapshot;
-use crate::capabilities::puzzle_play::adapters::game_sessions_db::{
-    load_completed_session_on_connection, CompletedSession,
-};
 use crate::proto::puzzled::v1::{
     DailyCompletion, GetDailyRequest, GetDailyResponse, StartDailyRequest, StartDailyResponse,
+};
+use puzzled_capabilities::daily_pipeline;
+use puzzled_capabilities::puzzle_play::adapters::daily_snapshot;
+use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::{
+    load_completed_session_on_connection, CompletedSession,
 };
 
 const SLICE_DAILY: &str = "S2-daily-connect";
@@ -41,10 +41,12 @@ impl PuzzleConnectService {
         request: ServiceRequest<'_, StartDailyRequest>,
     ) -> ServiceResult<StartDailyResponse> {
         if !crate::bootstrap::native::ranked(ctx.headers()) {
-            let origin = crate::shared::public_origin::public_origin().map_err(|_| {
-                ConnectError::new(ErrorCode::Unavailable, "public_origin_unavailable")
-            })?;
-            if !crate::shared::public_origin::admits_browser(ctx.headers(), &origin) {
+            let origin =
+                puzzled_capabilities::shared::public_origin::public_origin().map_err(|_| {
+                    ConnectError::new(ErrorCode::Unavailable, "public_origin_unavailable")
+                })?;
+            if !puzzled_capabilities::shared::public_origin::admits_browser(ctx.headers(), &origin)
+            {
                 return Err(ConnectError::new(
                     ErrorCode::PermissionDenied,
                     "same_origin_required",
@@ -259,7 +261,7 @@ impl PuzzleConnectService {
                     today,
                     super::admission::pick_claim(
                         ctx,
-                        crate::capabilities::puzzle_play::adapters::daily_free_picks::Via::Start,
+                        puzzled_capabilities::puzzle_play::adapters::daily_free_picks::Via::Start,
                     ),
                 )
                 .await?

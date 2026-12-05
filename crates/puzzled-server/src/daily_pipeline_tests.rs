@@ -14,9 +14,9 @@ use puzzled_core::puzzle_play::daily_time::product_day_key;
 use puzzled_core::puzzle_play::game_slugs::all_game_slugs;
 use puzzled_core::puzzle_play::generate::difficulties_for;
 
-use crate::capabilities::daily_pipeline::{self, store};
 use crate::test_support::fresh_database;
 use crate::{router, AppState};
+use puzzled_capabilities::daily_pipeline::{self, store};
 
 const GUEST_COOKIE: &str = "__Host-puzzled_guest=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 

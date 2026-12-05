@@ -16,7 +16,7 @@ pub(super) async fn record_signup_attribution(
     // Every new account is one signup in the first-party funnel, tagged or not.
     if let Some(pool) = &state.pool {
         if let Err(error) =
-            crate::capabilities::funnel::record_signup(pool, &identity.user_id).await
+            puzzled_capabilities::funnel::record_signup(pool, &identity.user_id).await
         {
             tracing::warn!(target: TRACE_TARGET, %error, "funnel signup not recorded");
         }
@@ -33,7 +33,7 @@ pub(super) async fn record_signup_attribution(
     // does not use up the account's one first-touch row.
     let (Some(tags), Some(pool)) = (
         tags.filter(|tags| {
-            !crate::capabilities::money::checkout_attribution::gpc(ctx.headers()) && tags.has_tag()
+            !puzzled_capabilities::money::checkout_attribution::gpc(ctx.headers()) && tags.has_tag()
         }),
         &state.pool,
     ) else {

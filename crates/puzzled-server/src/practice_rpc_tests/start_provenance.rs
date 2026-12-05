@@ -14,13 +14,13 @@ pub(super) async fn accepted_starts_record_provenance_and_refused_starts_record_
     let today = puzzled_core::puzzle_play::daily_time::product_day_key(chrono::Utc::now());
     let mut cookies = Vec::new();
     for _ in 0..4 {
-        let set = crate::capabilities::identity_access::adapters::guest_credentials::issue_with_first_candidate(&pool, uuid::Uuid::now_v7()).await.unwrap();
+        let set = puzzled_capabilities::identity_access::adapters::guest_credentials::issue_with_first_candidate(&pool, uuid::Uuid::now_v7()).await.unwrap();
         cookies.push(set.split(';').next().unwrap().to_string());
     }
     let start = |cookie: String, date: String, extra: Option<(&'static str, &'static str)>| {
         let mut req = Request::builder().method(Method::POST).uri("/puzzled.v1.PuzzleService/StartDaily")
             .header("content-type", "application/json").header("connect-protocol-version", "1")
-            .header("origin", crate::shared::public_origin::public_origin().unwrap())
+            .header("origin", puzzled_capabilities::shared::public_origin::public_origin().unwrap())
             .header("cookie", cookie);
         if let Some((k, v)) = extra { req = req.header(k, v); }
         let body = json!({"gameSlug": "sudoku", "puzzleDate": date}).to_string();

@@ -1,6 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/puzzled-core", "crates/puzzled-server"]
+members = [
+  "crates/puzzled-core",
+  "crates/puzzled-capabilities",
+  "crates/puzzled-server",
+]
 
 [workspace.package]
 edition = "2021"

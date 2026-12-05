@@ -8,13 +8,13 @@ use chrono::NaiveDate;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::capabilities::puzzle_play::adapters::game_sessions_db::{
+use crate::test_support::fresh_database;
+use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::{
     persist_validated_session, ValidatedSession,
 };
-use crate::capabilities::puzzle_play::adapters::result_shares_db::{
+use puzzled_capabilities::puzzle_play::adapters::result_shares_db::{
     adopt_guest_shares, load_shared_result, record_share, set_share_streak,
 };
-use crate::test_support::fresh_database;
 
 const DAY: &str = "2026-09-28";
 

@@ -5,10 +5,10 @@ use axum::http::StatusCode;
 use uuid::Uuid;
 
 pub(super) async fn account_erasure_includes_retained_adopted_guest_collisions_and_provenance() {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
     use crate::capabilities::preferences::adapters::account_deletion::{
         delete_account_data, USER_KEYED_COLUMNS,
     };
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
     let Some(pool) = fresh_database().await else {
         return;
     };
@@ -78,9 +78,9 @@ pub(super) async fn account_erasure_includes_retained_adopted_guest_collisions_a
 
 pub(super) async fn raced_adoption_and_erasure_preserve_only_unclaimed_guest_or_erase_linked_sources(
 ) {
-    use crate::capabilities::identity_access::adapters::guest_credentials;
     use crate::capabilities::preferences::adapters::account_deletion::delete_account_data;
-    use crate::capabilities::puzzle_play::adapters::game_sessions_db::{
+    use puzzled_capabilities::identity_access::adapters::guest_credentials;
+    use puzzled_capabilities::puzzle_play::adapters::game_sessions_db::{
         adopt_guest_sessions, adopt_guest_sessions_on_connection,
     };
     let Some(pool) = fresh_database().await else {
@@ -105,7 +105,7 @@ pub(super) async fn raced_adoption_and_erasure_preserve_only_unclaimed_guest_or_
             sqlx::query("INSERT INTO game_sessions(user_id,game_slug,status,attempts,mode,is_ritual,day_key) VALUES($1,'word-guess','won',1,'daily',true,'2026-09-30')")
                 .bind(owner).execute(&pool).await.unwrap();
         }
-        let identity = crate::VerifiedIdentity {
+        let identity = crate::capabilities::identity_access::contract::VerifiedIdentity {
             user_id: account.to_string(),
             display_name: None,
             email: None,
