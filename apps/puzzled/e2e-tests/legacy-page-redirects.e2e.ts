@@ -169,3 +169,59 @@ test('retired content redirects in one hop without redirecting retired images or
 	expect(og.status()).toBe(200)
 	expect(og.headers()['content-type']).toBe('image/png')
 })
+
+test('account billing deep links 308 permanently to canonical subscription settings and keep unknown subpaths 404', async ({
+	request,
+}) => {
+	const options = { maxRedirects: 0 }
+	const query = '?from=email'
+	for (const [prefix, target] of [
+		['', '/settings/subscription'],
+		['/en-US', '/settings/subscription'],
+		['/en-GB', '/en-GB/settings/subscription'],
+		['/zh-hk', '/zh-HK/settings/subscription'],
+		['/zh-HK', '/zh-HK/settings/subscription'],
+		['/zh-TW', '/zh-TW/settings/subscription'],
+		['/zh-CN', '/zh-CN/settings/subscription'],
+		['/ja', '/ja/settings/subscription'],
+		['/es', '/es/settings/subscription'],
+		['/pt-br', '/pt-BR/settings/subscription'],
+		['/pt-BR', '/pt-BR/settings/subscription'],
+	]) {
+		for (const method of ['get', 'head'] as const) {
+			const response = await request[method](`${prefix}/account/billing${query}`, options)
+			expect(response.status(), `${method.toUpperCase()} ${prefix}/account/billing`).toBe(308)
+			expect(response.headers().location, `${prefix}/account/billing`).toBe(`${target}${query}`)
+			expect(response.headers()['cache-control'], `${prefix}/account/billing`).toBe(
+				'private, no-store',
+			)
+		}
+	}
+
+	const trailing = await request.get(`/account/billing/${query}`, options)
+	expect(trailing.status()).toBe(308)
+	expect(trailing.headers().location).toBe(`/settings/subscription${query}`)
+
+	const canonicalGuest = await request.get(`/settings/subscription${query}`, options)
+	expect(canonicalGuest.status()).toBe(302)
+	expect(canonicalGuest.headers().location).toBe('/sign-in?next=%2Fsettings%2Fsubscription')
+
+	const jaCanonicalGuest = await request.get(`/ja/settings/subscription${query}`, options)
+	expect(jaCanonicalGuest.status()).toBe(302)
+	expect(jaCanonicalGuest.headers().location).toBe(
+		'/ja/sign-in?next=%2Fja%2Fsettings%2Fsubscription',
+	)
+
+	for (const path of [
+		'/account/billing/unknown',
+		'/ja/account/billing/unknown',
+		'/account/billing/invoices',
+		'/de/account/billing',
+	]) {
+		for (const method of ['get', 'head'] as const) {
+			const response = await request[method](path, options)
+			expect(response.status(), `${method.toUpperCase()} ${path}`).toBe(404)
+			expect(response.headers().location, path).toBeUndefined()
+		}
+	}
+})
