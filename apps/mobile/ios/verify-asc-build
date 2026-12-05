@@ -133,7 +133,7 @@ def main() -> int:
         f"/v1/builds?filter[app]={urllib.parse.quote(app_id)}"
         f"&filter[version]={urllib.parse.quote(build_number)}"
         f"&include=buildBetaDetail"
-        f"&fields[builds]=version,processingState,usesNonExemptEncryption,uploadedDate,expired"
+        f"&fields[builds]=version,processingState,usesNonExemptEncryption,uploadedDate,expired,buildBetaDetail"
         f"&fields[buildBetaDetails]=internalBuildState,externalBuildState,autoNotifyEnabled"
     )
 
@@ -165,16 +165,27 @@ def main() -> int:
 
         if builds:
             build = builds[0]
+            build_id = build.get("id", "")
             attrs = build.get("attributes", {})
             proc = attrs.get("processingState")
             enc = attrs.get("usesNonExemptEncryption")
             expired = attrs.get("expired")
             beta_rel = build.get("relationships", {}).get("buildBetaDetail", {}).get("data") or {}
             beta = included.get(("buildBetaDetails", beta_rel.get("id")), {})
+            if not beta.get("internalBuildState") and build_id:
+                try:
+                    detail = asc_get(
+                        f"/v1/builds/{urllib.parse.quote(build_id)}/buildBetaDetail"
+                        f"?fields[buildBetaDetails]=internalBuildState,externalBuildState,autoNotifyEnabled",
+                        get_token(),
+                    )
+                    beta = detail.get("data", {}).get("attributes", {}) or beta
+                except (urllib.error.HTTPError, urllib.error.URLError) as exc:
+                    print(f"ASC buildBetaDetail fallback error ({exc}); continuing...", flush=True)
             internal = beta.get("internalBuildState")
             external = beta.get("externalBuildState")
             summary = (
-                f"ASC build {BUNDLE_ID} ({build_number}) id={build.get('id')} · "
+                f"ASC build {BUNDLE_ID} ({build_number}) id={build_id} · "
                 f"processingState={proc} · usesNonExemptEncryption={enc} · "
                 f"internalBuildState={internal} · externalBuildState={external} · expired={expired}"
             )
